@@ -43,9 +43,10 @@ public class Users {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    @Column(name = "refresh_token", length = 45)
+    @Column(name = "refresh_token", length = 255)
     private String refreshToken;
 
+    @Builder
     public Users(String email, String password, String nickname) {
         this.email = email;
         this.password = password;
