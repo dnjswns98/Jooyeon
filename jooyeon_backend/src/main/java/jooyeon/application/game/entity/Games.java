@@ -1,7 +1,6 @@
 package jooyeon.application.game.entity;
 
 import jakarta.persistence.*;
-import jooyeon.application.user.entity.Users;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,11 +20,6 @@ public class Games {
     @Id
     @Column(name = "user_id")
     private Long userId;
-
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
-    @MapsId
-    @JoinColumn(name = "user_id")
-    private Users user;
 
     @Column(name = "now_date", nullable = false)
     private LocalDate nowDate;
