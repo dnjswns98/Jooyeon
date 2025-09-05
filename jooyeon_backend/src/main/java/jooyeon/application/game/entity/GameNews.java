@@ -6,10 +6,7 @@ import lombok.*;
 @Entity
 @Table(name = "game_news")
 @Getter
-@Setter
 @NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class GameNews {
 
     @Id
@@ -33,5 +30,12 @@ public class GameNews {
 
     public enum Status {
         POSITIVE, NEGATIVE
+    }
+
+    @Builder
+    public GameNews(String title, String content, String review){
+        this.title = title;
+        this.content = content;
+        this.review = review;
     }
 }
