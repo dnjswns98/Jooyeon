@@ -19,6 +19,11 @@ public class GameHoldings {
     @EmbeddedId
     private GameHoldingsId id;
 
+    @MapsId("userId")
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name="user_id", nullable=false)
+    private Users user;
+
     @MapsId("stockCode")
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "stock_code", nullable = false)
@@ -38,7 +43,6 @@ public class GameHoldings {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    // db에서 자동계산
     @Column(name = "avg_price", insertable = false, updatable = false)
     private Long avgPrice;
 
@@ -55,6 +59,7 @@ public class GameHoldings {
         if (pricePerShare < 0) throw new IllegalArgumentException("price must be >= 0");
         quantity += qty;
         totalPrice += pricePerShare * qty;
+        avgPrice = totalPrice/quantity;
     }
 
     public long sell(long qty, long sellPricePerShare) {
