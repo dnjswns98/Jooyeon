@@ -33,9 +33,10 @@ public class GameNews {
     }
 
     @Builder
-    public GameNews(String title, String content, String review){
+    public GameNews(String title, String content, String review, Status status){
         this.title = title;
         this.content = content;
         this.review = review;
+        this.status = status;
     }
 }
