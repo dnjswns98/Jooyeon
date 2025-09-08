@@ -15,12 +15,12 @@ public class GameStocks {
     @Column(name = "stock_code", length = 6, nullable = false)
     private String stockCode;
 
-    @Column(name = "name", length = 100, nullable = false)
+    @Column(name = "name", length = 50, nullable = false)
     private String name;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "sector", length = 50, nullable = false)
-    private String sector;
+    private Sector sector;
 
     public enum Sector {
         ENERGY,                 // 에너지
