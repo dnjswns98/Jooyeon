@@ -1,6 +1,7 @@
 package jooyeon.application.game.entity;
 
 import jakarta.persistence.*;
+import jooyeon.application.user.entity.Users;
 import lombok.*;
 
 import java.time.LocalDate;
@@ -13,10 +14,11 @@ public class Turns {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "turn_id")
-    private Long id;
+    private Long turnId;
 
-    @Column(name = "user_id", nullable = false)
-    private Long userId;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name="user_id", nullable=false)
+    private Users user;
 
     @Column(name = "turn_date", nullable = false)
     private LocalDate turnDate;
@@ -36,4 +38,8 @@ public class Turns {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "news4")
     private GameNews news4;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "buy_news")
+    private GameNews buyNews;
 }
