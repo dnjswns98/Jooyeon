@@ -1,6 +1,7 @@
 package jooyeon.application.game.entity;
 
 import jakarta.persistence.*;
+import jooyeon.application.user.entity.Users;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -22,6 +23,11 @@ public class Games {
     @Column(name = "user_id")
     private Long userId;
 
+    @MapsId
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private Users user;
+
     @Column(name = "now_date", nullable = false)
     private LocalDate nowDate;
 
@@ -40,10 +46,11 @@ public class Games {
     private Long withholding = 0L;
 
     @Builder
-    public Games(Long userId, LocalDate startDate, Long withholding, int days) {
-        this.userId = userId;
+    public Games(Users user, LocalDate startDate, Long withholding, int days) {
+        this.user = user;
+        this.userId = user.getUserId();
         this.nowDate = startDate;
-        this.withholding = (withholding != null ? withholding : 0L);
+        this.withholding = withholding;
         this.finishedAt = startDate.plusDays(days);
     }
 
