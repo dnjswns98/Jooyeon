@@ -21,20 +21,33 @@ public class GameCharts {
 
     @MapsId("stockCode")
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "stock_code", nullable = false)
+    @JoinColumn(name = "stock_code", referencedColumnName = "stock_code", nullable = false)
     private GameStocks stock;
 
-    @Column(name = "`open`", nullable = false)   // 예약어 충돌 방지
+    @Column(name = "open", nullable = false)   // 예약어 충돌 방지
     private Long open;
 
-    @Column(name = "`close`", nullable = false)
+    @Column(name = "close", nullable = false)
     private Long close;
 
-    @Column(name = "`high`", nullable = false)
+    @Column(name = "high", nullable = false)
     private Long high;
 
-    @Column(name = "`low`", nullable = false)
+    @Column(name = "low", nullable = false)
     private Long low;
+
+    public static GameCharts of(Turns turn, GameStocks stock,
+                                Long open, Long close, Long high, Long low) {
+        GameCharts gc = new GameCharts();
+        gc.turn  = turn;
+        gc.stock = stock;
+        gc.id    = new GameChartsId(turn.getTurnId(), stock.getStockCode());
+        gc.open  = open;
+        gc.close = close;
+        gc.high  = high;
+        gc.low   = low;
+        return gc;
+    }
 
     @PrePersist
     @PreUpdate
@@ -43,7 +56,7 @@ public class GameCharts {
             throw new IllegalStateException("최저가는 open/close/high 보다 작거나 같아야합니다.");
         }
         if (high < open || high < close || high < low) {
-            throw new IllegalStateException("최고가는 open/clost/low 보다 크거나 같아야합니다.");
+            throw new IllegalStateException("최고가는 open/close/low 보다 크거나 같아야합니다.");
         }
     }
 }
