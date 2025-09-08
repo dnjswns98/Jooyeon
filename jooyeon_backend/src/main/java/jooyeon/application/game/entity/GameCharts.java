@@ -1,6 +1,7 @@
 package jooyeon.application.game.entity;
 
 import jakarta.persistence.*;
+import jooyeon.application.game.entity.id.GameChartsId;
 import lombok.*;
 
 @Entity

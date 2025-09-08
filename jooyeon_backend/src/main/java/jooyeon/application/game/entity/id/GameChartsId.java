@@ -1,4 +1,4 @@
-package jooyeon.application.game.entity;
+package jooyeon.application.game.entity.id;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;

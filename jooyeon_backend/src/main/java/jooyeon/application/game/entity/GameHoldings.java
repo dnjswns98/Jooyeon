@@ -1,6 +1,7 @@
 package jooyeon.application.game.entity;
 
 import jakarta.persistence.*;
+import jooyeon.application.game.entity.id.GameHoldingsId;
 import jooyeon.application.user.entity.Users;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
