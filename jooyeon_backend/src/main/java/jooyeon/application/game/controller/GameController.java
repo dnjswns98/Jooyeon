@@ -1,5 +1,7 @@
 package jooyeon.application.game.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.service.GameService;
 import jooyeon.config.security.CustomUserDetails;
@@ -13,10 +15,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/game")
 @RequiredArgsConstructor
+@Tag(name = "Game API", description = "주식 게임 관련 API")
 public class GameController {
 
     private final GameService gameService;
 
+    @Operation(summary = "주가 목록 조회", description = "로그인한 유저의 최신 턴에서 모든 종목 정보 조회")
     @GetMapping("/stocks")
     public ResponseEntity<List<StockListResponseDto>> getStocks(
             @AuthenticationPrincipal CustomUserDetails user
