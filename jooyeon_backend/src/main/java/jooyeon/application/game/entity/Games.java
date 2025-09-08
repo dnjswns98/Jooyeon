@@ -1,6 +1,7 @@
 package jooyeon.application.game.entity;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,7 +16,7 @@ import java.time.LocalDateTime;
 @Table(name = "games")
 @EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Games {
     @Id
     @Column(name = "user_id")
@@ -39,14 +40,11 @@ public class Games {
     private Long withholding = 0L;
 
     @Builder
-    public Games(LocalDate startDate, Long withholding, int days) {
+    public Games(Long userId, LocalDate startDate, Long withholding, int days) {
+        this.userId = userId;
         this.nowDate = startDate;
         this.withholding = (withholding != null ? withholding : 0L);
         this.finishedAt = startDate.plusDays(days);
-    }
-
-    public void bindUserId(Long userId) {
-        this.userId = userId;
     }
 
     public void nextDay() {
