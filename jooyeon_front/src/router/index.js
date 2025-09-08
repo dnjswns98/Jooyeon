@@ -9,6 +9,11 @@ const router = createRouter({
       name: 'game',
       component: game,
     },
+    {
+      path: '/stock',
+      name: 'stock',
+      component: stock,
+    }
   ],
 })
 
