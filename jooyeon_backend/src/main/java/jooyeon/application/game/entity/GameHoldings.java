@@ -13,18 +13,11 @@ import java.time.LocalDateTime;
 @Table(name = "game_holdings")
 @EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class GameHoldings {
 
     @EmbeddedId
     private GameHoldingsId id;
-
-    @MapsId("userId")
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private Users user;
 
     @MapsId("stockCode")
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -48,6 +41,14 @@ public class GameHoldings {
     // db에서 자동계산
     @Column(name = "avg_price", insertable = false, updatable = false)
     private Long avgPrice;
+
+    @Builder
+    private GameHoldings(Long userId, GameStocks stock, Long quantity, Long totalPrice) {
+        this.id = new GameHoldingsId(userId, stock.getStockCode());
+        this.stock = stock;
+        this.quantity = quantity;
+        this.totalPrice = totalPrice;
+    }
 
     public void buy(int qty, long pricePerShare) {
         if (qty <= 0) throw new IllegalArgumentException("qty must be > 0");

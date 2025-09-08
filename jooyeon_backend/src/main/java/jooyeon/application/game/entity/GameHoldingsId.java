@@ -13,7 +13,7 @@ import java.io.Serializable;
 @EqualsAndHashCode
 public class GameHoldingsId implements Serializable {
 
-    @Column(name = "user_id", nullable = false, insertable = false, updatable = false)
+    @Column(name = "user_id", nullable = false)
     private Long userId;
 
     @Column(name = "stock_code", length = 6, nullable = false)
