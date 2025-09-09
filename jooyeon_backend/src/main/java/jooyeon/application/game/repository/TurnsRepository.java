@@ -8,9 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 public interface TurnsRepository extends JpaRepository<Turns, Long> {
 
     @Query("""
-        select max(t.turnId)
+        select max(t.turnDate)
         from Turns t
         where t.user.id = :userId
     """)
-    Long findLatestTurnIdByUserId(@Param("userId") Long userId);
+    java.time.LocalDate findLatestTurnDateByUserId(@Param("userId") Long userId);
 }
