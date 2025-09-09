@@ -24,9 +24,9 @@ public class GameService {
         LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
 
         LocalDate prev = latest.minusDays(1);
-        var todayList = gameChartsRepository.findStockListAtDate(latest);
+        var todayList = gameChartsRepository.findStockListByDateAndUserId(latest, userId);
 
-        var prevCloseMap = gameChartsRepository.findCloseAtDate(prev).stream()
+        var prevCloseMap = gameChartsRepository.findCloseByDateAndUserId(prev, userId).stream()
                 .collect(Collectors.toMap(
                         r -> (String) r[0],
                         r -> ((Number) r[1]).longValue()
@@ -39,7 +39,8 @@ public class GameService {
             Double changeRate = changeRate(prevCloseMap.get(r.stockCode()), r.closePrice());
             filled.add(new StockListResponseDto(
                     r.stockCode(), r.stockName(),
-                    r.openPrice(), r.highPrice(), r.lowPrice(), r.closePrice(),
+                    r.openPrice(), r.highPrice(),
+                    r.lowPrice(), r.closePrice(),
                     changePrice, changeRate
             ));
         }

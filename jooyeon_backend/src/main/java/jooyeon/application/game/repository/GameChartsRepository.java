@@ -13,22 +13,20 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
 
     @Query("""
         select new jooyeon.application.game.dto.response.StockListResponseDto(
-          s.stockCode, s.name, gc.open, gc.high, gc.low, gc.close, 0L, 0.0
+          gc.stock.stockCode, gc.stock.name, gc.open, gc.high, gc.low, gc.close, 0L, 0.0
         )
         from GameCharts gc
-        join gc.stock s
-        join gc.turn  t
-        where t.turnDate = :date
-        order by s.stockCode asc
+        where gc.turn.user.id = :userId
+        and gc.turn.turnDate = :date
+        order by gc.stock.stockCode asc
     """)
-    List<StockListResponseDto> findStockListAtDate(@Param("date") LocalDate date);
+    List<StockListResponseDto> findStockListByDateAndUserId(LocalDate date, Long userId);
 
-    // 특정 날짜의 (코드, 종가) — 전일 대비 계산용 맵
     @Query("""
         select gc.stock.stockCode, gc.close
         from GameCharts gc
-        join gc.turn t
-        where t.turnDate = :date
+        where gc.turn.user.id = :userId
+        and gc.turn.turnDate = :date
     """)
-    List<Object[]> findCloseAtDate(@Param("date") LocalDate date);
+    List<Object[]> findCloseByDateAndUserId(LocalDate date, Long userId);
 }
