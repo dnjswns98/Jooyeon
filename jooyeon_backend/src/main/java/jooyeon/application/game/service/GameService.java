@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,6 +33,7 @@ public class GameService {
     private final GameRepository gameRepository;
     private final GameHoldingsRepository gameHoldingsRepository;
     private final GameStockRepository gameStockRepository;
+
     public List<StockListResponseDto> getStocksAtUserLatestDate(Long userId) {
         LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
 
@@ -60,7 +62,7 @@ public class GameService {
     }
     
     private double changeRate(Long prevClose, Long currClose) {
-        return Math.round(((currClose - prevClose) * 1000.0 / prevClose)) / 10.0;
+        return Math.round(((currClose - prevClose) * 10000.0 / prevClose)) / 100.0;
     }
     
     @Transactional
@@ -114,12 +116,46 @@ public class GameService {
                 holding.getStock().getStockCode(),
                 holding.getStock().getName(),
                 holding.getQuantity(),
+                holding.getTotalPrice(),
                 holding.getAvgPrice(),
                 diffAmount,
                 plRate
         );
-        
-        
+    }
+
+    public List<HoldingResponseDto> getHoldings(Long userId) {
+        // 최신 날짜
+        LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
+        if (latest == null) return List.of();
+
+        // 보유 목록: 이름, 수량, 총매입, 코드
+        List<Object[]> rows = gameHoldingsRepository.findUserHoldingsRaw(userId);
+        if (rows.isEmpty()) return List.of();
+
+        // 현재가 맵 로딩 (최신 날짜 종가)
+        List<String> codes = rows.stream().map(r -> (String) r[3]).toList();
+        Map<String, Long> priceMap = gameChartsRepository.findCloseByDateAndCodes(latest, codes)
+                .stream()
+                .collect(Collectors.toMap(
+                        r -> (String) r[0],
+                        r -> ((Number) r[1]).longValue()
+                ));
+
+        List<HoldingResponseDto> list = new ArrayList<>(rows.size());
+        for (Object[] r : rows) {
+            String name = (String) r[0];
+            long qty    = ((Number) r[1]).longValue();
+            long total  = ((Number) r[2]).longValue();
+            long avg    = ((Number) r[3]).longValue();
+            String code = (String) r[4];
+
+            long curr   = priceMap.getOrDefault(code, 0L);
+            long diff   = curr - avg;                 // 현재시세 - 평단가
+            double rate = changeRate(avg, curr);          // 수익률(%)
+
+            list.add(new HoldingResponseDto(code, name, qty, total, avg, diff, rate));
+        }
+        return list;
     }
     
 }

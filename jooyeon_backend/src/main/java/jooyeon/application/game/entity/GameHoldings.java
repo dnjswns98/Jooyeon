@@ -44,7 +44,7 @@ public class GameHoldings {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
-    @Column(name = "avg_price", insertable = false, updatable = false)
+    @Column(name = "avg_price", nullable = false)
     private Long avgPrice;
 
     @Builder
@@ -73,6 +73,8 @@ public class GameHoldings {
 
         // 남은 총 원가 재계산 (평단가 * 남은 수량)
         totalPrice = (quantity == 0) ? 0L : avgPrice * quantity;
+
+        if (this.quantity == 0) this.avgPrice = 0L;
 
         // 매도 손익 = (실제 매도가 - 평단가) × 매도 수량
         return (sellPricePerShare - avgPrice) * qty;

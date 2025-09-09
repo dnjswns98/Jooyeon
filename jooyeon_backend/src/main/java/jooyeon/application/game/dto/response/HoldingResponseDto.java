@@ -4,6 +4,7 @@ public record HoldingResponseDto(
         String stockCode,
         String stockName,
         Long quantity,
+        Long totalPrice,
         Long avgPrice,
         Long diffAmount,
         Double plRate
