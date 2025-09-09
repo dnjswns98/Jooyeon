@@ -7,7 +7,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -17,9 +20,31 @@ public class GameService {
     private final TurnsRepository turnsRepository;
     private final GameChartsRepository gameChartsRepository;
 
-    public List<StockListResponseDto> getStocksAtUserLatestTurn(Long userId) {
-        Long latestTurnId = turnsRepository.findLatestTurnIdByUserId(userId);
+    public List<StockListResponseDto> getStocksAtUserLatestDate(Long userId) {
+        LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
 
-        return gameChartsRepository.findStockListAtTurn(latestTurnId);
+        LocalDate prev = latest.minusDays(1);
+        var todayList = gameChartsRepository.findStockListAtDate(latest);
+
+        var prevCloseMap = gameChartsRepository.findCloseAtDate(prev).stream()
+                .collect(Collectors.toMap(
+                        r -> (String) r[0],
+                        r -> ((Number) r[1]).longValue()
+                ));
+
+        List<StockListResponseDto> filled = new ArrayList<>(todayList.size());
+        for (var r : todayList) {
+            Double chg = changeRate(prevCloseMap.get(r.stockCode()), r.closePrice());
+            filled.add(new StockListResponseDto(
+                    r.stockCode(), r.stockName(),
+                    r.openPrice(), r.highPrice(), r.lowPrice(), r.closePrice(),
+                    chg
+            ));
+        }
+        return filled;
+    }
+
+    private double changeRate(Long prevClose, Long currClose) {
+        return Math.round(((currClose - prevClose) * 1000.0 / prevClose)) / 10.0;
     }
 }
