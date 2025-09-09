@@ -1,7 +1,17 @@
 package jooyeon.application.game.service;
 
+import jooyeon.application.game.dto.request.BuyStockRequestDto;
+import jooyeon.application.game.dto.response.HoldingResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
+import jooyeon.application.game.entity.GameCharts;
+import jooyeon.application.game.entity.GameHoldings;
+import jooyeon.application.game.entity.GameStocks;
+import jooyeon.application.game.entity.Games;
+import jooyeon.application.game.entity.id.GameHoldingsId;
 import jooyeon.application.game.repository.GameChartsRepository;
+import jooyeon.application.game.repository.GameHoldingsRepository;
+import jooyeon.application.game.repository.GameRepository;
+import jooyeon.application.game.repository.GameStockRepository;
 import jooyeon.application.game.repository.TurnsRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,7 +29,9 @@ public class GameService {
 
     private final TurnsRepository turnsRepository;
     private final GameChartsRepository gameChartsRepository;
-
+    private final GameRepository gameRepository;
+    private final GameHoldingsRepository gameHoldingsRepository;
+    private final GameStockRepository gameStockRepository;
     public List<StockListResponseDto> getStocksAtUserLatestDate(Long userId) {
         LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
 
@@ -46,8 +58,68 @@ public class GameService {
         }
         return filled;
     }
-
+    
     private double changeRate(Long prevClose, Long currClose) {
         return Math.round(((currClose - prevClose) * 1000.0 / prevClose)) / 10.0;
     }
+    
+    @Transactional
+    public HoldingResponseDto buyStock(Long userId, BuyStockRequestDto request) {
+    	
+    	//유저의 현재 게임 정보와 최신 턴 날짜 조회
+    	Games game = gameRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalArgumentException("해당 유저의 게임 정보를 찾을 수 없습니다."));
+        LocalDate latestTurnDate = turnsRepository.findLatestTurnDateByUserId(userId);
+        if (latestTurnDate == null) {
+            throw new IllegalStateException("게임에 참여하고 있지 않습니다.");
+        }
+        
+        
+        // 매수하려는 주식의 현재 가격 정보 조회
+        GameCharts chart = gameChartsRepository.findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(userId, latestTurnDate, request.stockCode())
+                .orElseThrow(() -> new IllegalArgumentException("해당 주식의 차트 정보를 찾을 수 없습니다."));
+     
+        // 종가(close)를 매수 가격으로 결정
+        long purchasePricePerShare = chart.getClose();
+        long totalPurchaseAmount = purchasePricePerShare * request.quantity();
+        
+        // 보유 현금(withholding)이 총 매수 금액보다 많은지 확인
+        if (game.getWithholding() < totalPurchaseAmount) {
+            throw new IllegalStateException("보유 현금이 부족합니다.");
+        }
+        game.updateWithholding(game.getWithholding() - totalPurchaseAmount);
+        GameHoldings holding = gameHoldingsRepository.findById(new GameHoldingsId(userId, request.stockCode()))
+                .map(h -> {
+                    // 이미 보유한 주식이면, 수량 및 평단가 업데이트
+                    h.buy(request.quantity().intValue(), purchasePricePerShare);
+                    return h;
+                })
+                .orElseGet(() -> {
+                    // 새로 매수하는 주식이면, GameHoldings 엔티티 생성
+                    GameStocks stock = gameStockRepository.findById(request.stockCode())
+                            .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 주식 코드입니다."));
+
+                    GameHoldings newHolding = GameHoldings.builder()
+                            .userId(userId)
+                            .stock(stock)
+                            .quantity(request.quantity())
+                            .totalPrice(totalPurchaseAmount)
+                            .build();
+                    return gameHoldingsRepository.save(newHolding);
+                });
+        long diffAmount = (chart.getClose() - holding.getAvgPrice()) * holding.getQuantity();
+        double plRate = ((double) chart.getClose() / holding.getAvgPrice() - 1) * 100;
+
+        return new HoldingResponseDto(
+                holding.getStock().getStockCode(),
+                holding.getStock().getName(),
+                holding.getQuantity(),
+                holding.getAvgPrice(),
+                diffAmount,
+                plRate
+        );
+        
+        
+    }
+    
 }
