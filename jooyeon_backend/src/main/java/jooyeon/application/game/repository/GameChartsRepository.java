@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 public interface GameChartsRepository extends JpaRepository<GameCharts, GameChartsId> {
 
@@ -29,4 +30,14 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
         and gc.turn.turnDate = :date
     """)
     List<Object[]> findCloseByDateAndUserId(LocalDate date, Long userId);
+    
+    @Query("""
+    		select gc.close
+    		from GameCharts gc
+    		Where gc.turn.user.id = :userId
+    		and gc.turn.turnDate= :date
+    		and gc.stock.stockCode = :stockCode
+    		""")
+    Optional<GameCharts> findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(Long userId, LocalDate date, String stockCode);
+    
 }
