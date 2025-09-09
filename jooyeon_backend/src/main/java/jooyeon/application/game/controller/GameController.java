@@ -25,6 +25,6 @@ public class GameController {
     public ResponseEntity<List<StockListResponseDto>> getStocks(
             @AuthenticationPrincipal CustomUserDetails user
     ) {
-        return ResponseEntity.ok(gameService.getStocksAtUserLatestTurn(user.getUserId()));
+        return ResponseEntity.ok(gameService.getStocksAtUserLatestDate(user.getUserId()));
     }
 }
