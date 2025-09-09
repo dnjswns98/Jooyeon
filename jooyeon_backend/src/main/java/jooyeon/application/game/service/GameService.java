@@ -34,11 +34,13 @@ public class GameService {
 
         List<StockListResponseDto> filled = new ArrayList<>(todayList.size());
         for (var r : todayList) {
-            Double chg = changeRate(prevCloseMap.get(r.stockCode()), r.closePrice());
+            Long prevClose = prevCloseMap.get(r.stockCode());
+            long changePrice = r.closePrice() - prevClose;
+            Double changeRate = changeRate(prevCloseMap.get(r.stockCode()), r.closePrice());
             filled.add(new StockListResponseDto(
                     r.stockCode(), r.stockName(),
                     r.openPrice(), r.highPrice(), r.lowPrice(), r.closePrice(),
-                    chg
+                    changePrice, changeRate
             ));
         }
         return filled;

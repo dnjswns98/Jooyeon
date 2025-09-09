@@ -13,7 +13,7 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
 
     @Query("""
         select new jooyeon.application.game.dto.response.StockListResponseDto(
-          s.stockCode, s.name, gc.open, gc.high, gc.low, gc.close, 0.0
+          s.stockCode, s.name, gc.open, gc.high, gc.low, gc.close, 0L, 0.0
         )
         from GameCharts gc
         join gc.stock s
