@@ -14,6 +14,10 @@ public class GameNews {
     @Column(name = "news_id")
     private Long id;
 
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "group_id", nullable = false)
+    private GameNewsGroup group;
+
     @Column(name = "title", nullable = false)
     private String title;
 
@@ -26,7 +30,7 @@ public class GameNews {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private Status status; // DB 기본값과 동일하게
+    private Status status;
 
     public enum Status {
         POSITIVE, NEGATIVE

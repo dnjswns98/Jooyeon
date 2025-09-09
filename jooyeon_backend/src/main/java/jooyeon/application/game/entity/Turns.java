@@ -24,22 +24,6 @@ public class Turns {
     private LocalDate turnDate;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "news1")
-    private GameNews news1;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "news2")
-    private GameNews news2;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "news3")
-    private GameNews news3;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "news4")
-    private GameNews news4;
-
-    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "buy_news")
     private GameNews buyNews;
 }
