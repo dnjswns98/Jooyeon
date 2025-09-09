@@ -12,7 +12,7 @@ import java.util.List;
 public interface GameChartsRepository extends JpaRepository<GameCharts, GameChartsId> {
 
     @Query("""
-        select new jooyeon.application.game.dto.response.StockListItemResponse(
+        select new jooyeon.application.game.dto.response.StockListResponseDto(
           s.stockCode, s.name, gc.open, gc.high, gc.low, gc.close, 0.0
         )
         from GameCharts gc
