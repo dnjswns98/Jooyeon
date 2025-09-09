@@ -5,6 +5,8 @@ import jooyeon.application.game.entity.Turns;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDate;
+
 public interface TurnsRepository extends JpaRepository<Turns, Long> {
 
     @Query("""
@@ -12,5 +14,5 @@ public interface TurnsRepository extends JpaRepository<Turns, Long> {
         from Turns t
         where t.user.id = :userId
     """)
-    java.time.LocalDate findLatestTurnDateByUserId(@Param("userId") Long userId);
+    LocalDate findLatestTurnDateByUserId(@Param("userId") Long userId);
 }
