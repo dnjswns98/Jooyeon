@@ -14,10 +14,6 @@ public class GameNews {
     @Column(name = "news_id")
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "group_id", nullable = false)
-    private GameNewsGroup group;
-
     @Column(name = "title", nullable = false)
     private String title;
 
