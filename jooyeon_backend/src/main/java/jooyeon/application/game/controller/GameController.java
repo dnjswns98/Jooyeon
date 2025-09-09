@@ -38,4 +38,12 @@ public class GameController {
     ) {
         return ResponseEntity.ok(gameService.buyStock(user.getUserId(), request));
     }
+
+    @Operation(summary = "보유 주식 조회", description = "로그인한 유저의 보유 주식 조회")
+    @GetMapping("/holdings")
+    public ResponseEntity<List<HoldingResponseDto>> getHoldingsSimple(
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        return ResponseEntity.ok(gameService.getHoldings(user.getUserId()));
+    }
 }
