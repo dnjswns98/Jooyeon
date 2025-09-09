@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT}:${PORT}"
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT}
+      - DEBUG=${DEBUG}
+      - HOST=${HOST}
+      - PORT=${PORT}
+      - SENTIMENT_MODEL_PATH=${SENTIMENT_MODEL_PATH}
+      - PREDICTION_MODEL_PATH=${PREDICTION_MODEL_PATH}
+      - LOG_LEVEL=${LOG_LEVEL}
+    env_file:
+      - .env
