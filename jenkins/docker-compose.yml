@@ -1,0 +1,23 @@
+services:
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins-main
+    networks:
+      - jenkins-network
+    environment:
+      JENKINS_HOST_PORT: ${JENKINS_HOST_PORT}
+      JENKINS_CONTAINER_PORT: ${JENKINS_CONTAINER_PORT}
+    ports:
+      - "${JENKINS_HOST_PORT}:${JENKINS_CONTAINER_PORT}"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+
+networks:
+  jenkins-network:
+      driver: bridge
+
+volumes:
+  jenkins_home:
+    external: true
+    name: s13p21d205_jenkins_home
