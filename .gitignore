@@ -178,3 +178,6 @@ $RECYCLE.BIN/
 # env
 *.env
 
+# secrets
+secrets/
+
