@@ -59,7 +59,6 @@ public class App {
      }
 
     // ===== Db keys & sessions =====
-    /*
     List<DbApiKey> dbKeys = mapper.readValue(
         Files.readAllBytes(Path.of(dbKeysPath)),
         new TypeReference<List<DbApiKey>>() {}
@@ -75,8 +74,8 @@ public class App {
       catch (Exception e) { System.err.println("[DB] token prefetch failed: " + e.getMessage()); }
 
       // 같은 키로 여러 세션 만들면 같은 tokenSup 주입 (DB증권은 세션 2개에 각각 50종목)
-      dbSessions.add(new DbSession(kafkaBootstrap, tradesTopic, quotesTopic, dbBaseUrl, dbWsUrl, tokenSup));
-      dbSessions.add(new DbSession(kafkaBootstrap, tradesTopic, quotesTopic, dbBaseUrl, dbWsUrl, tokenSup));
+      dbSessions.add(new DbSession(kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
+      dbSessions.add(new DbSession(kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
     }
 
     // ★ 6TPM(분당 6) 보호: 연결 사이에 약간 간격
@@ -94,7 +93,7 @@ public class App {
           i, target.size(), withQuotes);
       dbSessions.get(i).applyPlan(target, withQuotes);
     }
-    */
+    
     Thread.currentThread().join();
   }
 

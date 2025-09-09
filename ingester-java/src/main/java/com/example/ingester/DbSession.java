@@ -21,7 +21,7 @@ public class DbSession implements WebSocket.Listener {
 
   private static final ObjectMapper M = new ObjectMapper();
   private static final int L = 10;                  // 호가 레벨
-  private static final long REG_SEND_INTERVAL_MS = 70L; // 등록 프레임 간 간격
+  private static final long REG_SEND_INTERVAL_MS = 150L; // 등록 프레임 간 간격
 
   // ===== deps =====
   private final KafkaProducer<String, byte[]> producer;
@@ -29,7 +29,7 @@ public class DbSession implements WebSocket.Listener {
   private final String quoteTopic;
 
   // ===== endpoints =====
-  private final String dbWsUrl, dbBaseUrl;
+  private final String dbWsUrl;
 
   // ===== token supplier (외부 주입) =====
   private final Supplier<DbAuth.AccessToken> tokenSupplier;
@@ -49,13 +49,11 @@ public class DbSession implements WebSocket.Listener {
   public DbSession(String kafkaBootstrap,
                    String tradeTopic,
                    String quoteTopic,
-                   String dbBaseUrl,
                    String dbWsUrl,
                    Supplier<DbAuth.AccessToken> tokenSupplier) {
     this.producer = KafkaFactory.binaryProducer(kafkaBootstrap);
     this.tradeTopic = tradeTopic;
     this.quoteTopic = quoteTopic;
-    this.dbBaseUrl = dbBaseUrl;
     this.dbWsUrl = dbWsUrl;
     this.tokenSupplier = tokenSupplier;
   }
@@ -108,10 +106,15 @@ public class DbSession implements WebSocket.Listener {
 
       if ("S00".equalsIgnoreCase(trcd))      onTrade(body);
       else if ("S01".equalsIgnoreCase(trcd)) {
-        if (header != null && "Y".equalsIgnoreCase(header.get("tr_cont").asText(""))) {
-            System.out.println("[DB-WS][QUOTE][ACK] " + body.toString());
+        boolean isAck =
+          body != null && (
+              body.has("tr_key") || body.has("TR_KEY") || body.has("Tr_Key")
+          );
+
+        if (isAck) {
+          System.out.println("[DB-WS][QUOTE][ACK] " + body.toString());
         } else {
-            onQuote(body);
+          onQuote(body);
         }
       }
       else System.out.println("[DB-WS][CTRL] " + s);
@@ -154,17 +157,14 @@ public class DbSession implements WebSocket.Listener {
       return;
     }
 
-    // 체결 등록
     for (String sym : lastTarget) {
-      sendRegWith(tokenStr, "S00", formatTrKey(sym));
-      sleepSilently(REG_SEND_INTERVAL_MS);
-    }
-    // 호가 등록
-    if (lastWithQuotes) {
-      for (String sym : lastTarget) {
-        sendRegWith(tokenStr, "S01", formatTrKey(sym));
+      String key = formatTrKey(sym);
+      sendRegWith(tokenStr, "S00", key);
+      if (lastWithQuotes) {
         sleepSilently(REG_SEND_INTERVAL_MS);
+        sendRegWith(tokenStr, "S01", key);
       }
+      sleepSilently(REG_SEND_INTERVAL_MS);
     }
 
     System.out.printf("[DB-WS] REG sent: S00 x%d, S01 x%d (symbols=%d)%n",
