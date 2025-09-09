@@ -6,5 +6,6 @@ public record StockListResponseDto(
         Long openPrice,
         Long highPrice,
         Long lowPrice,
-        Long closePrice
+        Long closePrice,
+        Double changeRate
 ) { }
