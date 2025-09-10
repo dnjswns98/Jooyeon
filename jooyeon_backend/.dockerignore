@@ -1,0 +1,17 @@
+# Gradle / build artifacts
+.gradle/
+build/
+out/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# others
+**/node_modules/
+
+.env
