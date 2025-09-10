@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface GameHoldingsRepository extends JpaRepository<GameHoldings, GameHoldingsId> {
     @Query("""
-        select h.stock.name, h.quantity, h.totalPrice, h.stock.stockCode
+        select h.stock.name, h.quantity, h.totalPrice, h.avgPrice, h.stock.stockCode
         from GameHoldings h
         where h.user.id = :userId
         order by h.stock.stockCode asc
