@@ -18,7 +18,7 @@ public class GameNews {
     private String title;
 
     @Lob
-    @Column(name = "content")
+    @Column(name = "content", length = 500)
     private String content;
 
     @Column(name = "review", length = 255)
@@ -26,6 +26,9 @@ public class GameNews {
 
     @Column(name = "group_id", nullable = false)
     private Long groupId;
+
+    @Column(name = "price", nullable = false)
+    private Integer price;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
