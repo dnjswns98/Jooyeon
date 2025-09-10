@@ -48,19 +48,21 @@ public class GameHoldings {
     private Long avgPrice;
 
     @Builder
-    private GameHoldings(Long userId, GameStocks stock, Long quantity, Long totalPrice) {
-        this.id = new GameHoldingsId(userId, stock.getStockCode());
+    private GameHoldings(Users user, GameStocks stock, Long quantity, Long totalPrice) {
+        this.id = new GameHoldingsId(user.getUserId(), stock.getStockCode());
+        this.user = user;
         this.stock = stock;
         this.quantity = quantity;
         this.totalPrice = totalPrice;
+        this.avgPrice = totalPrice / quantity;
     }
 
-    public void buy(int qty, long pricePerShare) {
+    public void buy(Long qty, long pricePerShare) {
         if (qty <= 0) throw new IllegalArgumentException("qty must be > 0");
         if (pricePerShare < 0) throw new IllegalArgumentException("price must be >= 0");
-        quantity += qty;
-        totalPrice += pricePerShare * qty;
-        avgPrice = totalPrice/quantity;
+        this.quantity += qty;
+        this.totalPrice += pricePerShare * qty;
+        this.avgPrice = this.totalPrice / this.quantity;
     }
 
     public long sell(long qty, long sellPricePerShare) {
@@ -68,15 +70,19 @@ public class GameHoldings {
         if (sellPricePerShare < 0) throw new IllegalArgumentException("sellPricePerShare must be >= 0");
         if (quantity < qty) throw new IllegalStateException("insufficient quantity");
 
+        // 매도 손익 = (실제 매도가 - 평단가) × 매도 수량
+        long profitLoss = (sellPricePerShare - this.avgPrice) * qty;
+
         // 매도 후 남은 수량
-        quantity -= qty;
+        this.quantity -= qty;
 
         // 남은 총 원가 재계산 (평단가 * 남은 수량)
-        totalPrice = (quantity == 0) ? 0L : avgPrice * quantity;
+        this.totalPrice = (this.quantity == 0) ? 0L : this.avgPrice * this.quantity;
 
-        if (this.quantity == 0) this.avgPrice = 0L;
+        if (this.quantity == 0) {
+            this.avgPrice = 0L;
+        }
 
-        // 매도 손익 = (실제 매도가 - 평단가) × 매도 수량
-        return (sellPricePerShare - avgPrice) * qty;
+        return profitLoss;
     }
 }
