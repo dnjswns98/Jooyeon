@@ -35,7 +35,7 @@ public class GameNews {
     private Status status;
 
     public enum Status {
-        POSITIVE, NEGATIVE
+        POSITIVE, NEUTRAL, NEGATIVE
     }
 
     @Builder
