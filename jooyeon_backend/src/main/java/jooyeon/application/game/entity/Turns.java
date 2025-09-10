@@ -26,4 +26,7 @@ public class Turns {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "buy_news")
     private GameNews buyNews;
+
+    @Column(name = "group_id", nullable = false)
+    private Long groupId;
 }

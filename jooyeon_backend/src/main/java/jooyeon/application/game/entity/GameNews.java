@@ -24,6 +24,9 @@ public class GameNews {
     @Column(name = "review", length = 255)
     private String review;
 
+    @Column(name = "group_id", nullable = false)
+    private Long groupId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private Status status;
