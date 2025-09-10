@@ -3,7 +3,7 @@ services:
     image: bitnami/kafka:4.0
     container_name: kafka
     hostname: kafka
-    ports: ["${KAFKA_CONTAINER_PORT}"]
+    expose: ["${KAFKA_CONTAINER_PORT}"]
     environment:
       - KAFKA_ENABLE_KRAFT=${KAFKA_ENABLE_KRAFT}
       - KAFKA_CFG_NODE_ID=${KAFKA_CFG_NODE_ID}
@@ -43,7 +43,7 @@ services:
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
-    ports: ["${KAFKA_UI_CONTAINER_PORT}"]
+    expose: ["${KAFKA_UI_CONTAINER_PORT}"]
     environment:
       - SERVER_PORT=${SERVER_PORT}
       - KAFKA_CLUSTERS_0_NAME=${KAFKA_CLUSTER_O_NAME}
@@ -58,7 +58,7 @@ services:
   redis:
     image: redis:8
     container_name: redis
-    ports: ["${REDIS_CONTAINER_PORT}"]
+    expose: ["${REDIS_CONTAINER_PORT}"]
     environment:
       - REDIS_PASSWORD=${REDIS_PASSWORD}
     command: redis-server --requirepass ${REDIS_PASSWORD}
@@ -69,7 +69,7 @@ services:
     container_name: hdfs-name
     hostname: hdfs-name
     user: "0:0"
-    ports: ["${HDFS_WEB_CONTAINER_PORT}","${HDFS_CONTAINER_PORT}"]
+    expose: ["${HDFS_WEB_CONTAINER_PORT}","${HDFS_CONTAINER_PORT}"]
     volumes:
       - hdfs-name:/hadoop/dfs/name
       - ./hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
@@ -84,7 +84,7 @@ services:
     hostname: hdfs-data
     user: "0:0"
     depends_on: [hdfs-name]
-    ports: ["${HDFS_DATA_CONTAINER_PORT}"]
+    expose: ["${HDFS_DATA_CONTAINER_PORT}"]
     volumes:
       - hdfs-data:/hadoop/dfs/data
       - ./hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
@@ -97,7 +97,7 @@ services:
     image: flink:2.0.0-scala_2.12-java17
     container_name: flink-jobmanager
     command: jobmanager
-    ports: ["${FLINK_WEB_CONTAINER_PORT}"]
+    expose: ["${FLINK_WEB_CONTAINER_PORT}"]
     environment:
       - JOB_MANAGER_RPC_ADDRESS=flink-jobmanager
       - HADOOP_CLASSPATH=/opt/flink/hadoop-lib/*
@@ -174,7 +174,7 @@ services:
     volumes:
       - ./hdfs:/opt/conf:ro
       - hadoop_client_jars:/opt/hadoop-lib:ro
-    ports: ["${PUSH_GW_CONTAINER_PORT}"]
+    expose: ["${PUSH_GW_CONTAINER_PORT}"]
     depends_on: [kafka, redis, hdfs-name]
     networks: [app-network]
 
