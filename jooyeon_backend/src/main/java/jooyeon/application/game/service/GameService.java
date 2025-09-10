@@ -1,6 +1,6 @@
 package jooyeon.application.game.service;
 
-import jooyeon.application.game.dto.request.BuyStockRequestDto;
+import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.entity.GameCharts;
@@ -66,7 +66,7 @@ public class GameService {
     }
     
     @Transactional
-    public HoldingResponseDto buyStock(Long userId, BuyStockRequestDto request) {
+    public HoldingResponseDto buyStock(Long userId, StockRequestDto request) {
     	
     	//유저의 현재 게임 정보와 최신 턴 날짜 조회
     	Games game = gameRepository.findByUserId(userId)
@@ -93,7 +93,7 @@ public class GameService {
         GameHoldings holding = gameHoldingsRepository.findById(new GameHoldingsId(userId, request.stockCode()))
                 .map(h -> {
                     // 이미 보유한 주식이면, 수량 및 평단가 업데이트
-                    h.buy(request.quantity().intValue(), purchasePricePerShare);
+                    h.buy(request.quantity(), purchasePricePerShare);
                     return h;
                 })
                 .orElseGet(() -> {
@@ -102,7 +102,7 @@ public class GameService {
                             .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 주식 코드입니다."));
 
                     GameHoldings newHolding = GameHoldings.builder()
-                            .userId(userId)
+                            .user(game.getUser())
                             .stock(stock)
                             .quantity(request.quantity())
                             .totalPrice(totalPurchaseAmount)
@@ -111,6 +111,57 @@ public class GameService {
                 });
         long diffAmount = (chart.getClose() - holding.getAvgPrice()) * holding.getQuantity();
         double plRate = ((double) chart.getClose() / holding.getAvgPrice() - 1) * 100;
+
+        return new HoldingResponseDto(
+        		
+                holding.getStock().getStockCode(),
+                holding.getStock().getName(),
+                holding.getQuantity(),
+                holding.getTotalPrice(),
+                holding.getAvgPrice(),
+                diffAmount,
+                plRate
+        );
+    }
+
+    @Transactional
+    public HoldingResponseDto sellStock(Long userId, StockRequestDto request) {
+        // 유저의 현재 게임 정보와 최신 턴 날짜 조회
+        Games game = gameRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalArgumentException("해당 유저의 게임 정보를 찾을 수 없습니다."));
+        LocalDate latestTurnDate = turnsRepository.findLatestTurnDateByUserId(userId);
+        if (latestTurnDate == null) {
+            throw new IllegalStateException("게임에 참여하고 있지 않습니다.");
+        }
+
+        // 매도하려는 주식의 보유 정보 조회
+        GameHoldings holding = gameHoldingsRepository.findById(new GameHoldingsId(userId, request.stockCode()))
+                .orElseThrow(() -> new IllegalStateException("보유하고 있지 않은 주식입니다."));
+
+        // 매도하려는 주식의 현재 가격 정보 조회
+        GameCharts chart = gameChartsRepository.findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(userId, latestTurnDate, request.stockCode())
+                .orElseThrow(() -> new IllegalArgumentException("해당 주식의 차트 정보를 찾을 수 없습니다."));
+
+        long sellPricePerShare = chart.getClose();
+
+        // 매도 처리
+        holding.sell(request.quantity(), sellPricePerShare);
+
+        // 현금 업데이트
+        long totalSellAmount = sellPricePerShare * request.quantity();
+        game.updateWithholding(game.getWithholding() + totalSellAmount);
+
+        // 매도 후 남은 수량
+        long remainingQuantity = holding.getQuantity();
+
+        // 남은 수량이 0이면 보유 목록에서 삭제
+        if (remainingQuantity == 0) {
+            gameHoldingsRepository.delete(holding);
+        }
+
+        long diffAmount = (chart.getClose() - holding.getAvgPrice()) * holding.getQuantity();
+        double plRate = holding.getAvgPrice() == 0 ? 0 : ((double) chart.getClose() / holding.getAvgPrice() - 1) * 100;
+
 
         return new HoldingResponseDto(
                 holding.getStock().getStockCode(),
@@ -122,6 +173,7 @@ public class GameService {
                 plRate
         );
     }
+
 
     public List<HoldingResponseDto> getHoldings(Long userId) {
         // 최신 날짜

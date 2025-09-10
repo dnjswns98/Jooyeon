@@ -2,7 +2,7 @@ package jooyeon.application.game.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jooyeon.application.game.dto.request.BuyStockRequestDto;
+import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.service.GameService;
@@ -34,9 +34,18 @@ public class GameController {
     @PostMapping("/stocks/buy")
     public ResponseEntity<HoldingResponseDto> buyStock(
             @AuthenticationPrincipal CustomUserDetails user,
-            @RequestBody BuyStockRequestDto request
+            @RequestBody StockRequestDto request
     ) {
         return ResponseEntity.ok(gameService.buyStock(user.getUserId(), request));
+    }
+
+    @Operation(summary = "주식 매도", description = "지정한 종목을 지정한 수량만큼 매도합니다.")
+    @PostMapping("/stocks/sell")
+    public ResponseEntity<HoldingResponseDto> sellStock(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @RequestBody StockRequestDto request
+    ) {
+        return ResponseEntity.ok(gameService.sellStock(user.getUserId(), request));
     }
 
     @Operation(summary = "보유 주식 조회", description = "로그인한 유저의 보유 주식 조회")
