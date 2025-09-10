@@ -287,12 +287,10 @@ public class DbSession implements WebSocket.Listener {
   }
 
   private static String formatTrKey(String symbol) {
-    // DB: 시장 prefix + 공백 + 코드. 일반 주식은 "J " + 6자리
     String s = (symbol == null) ? "" : symbol.trim();
     if (s.isEmpty()) return s;
-    if (s.startsWith("J ") || s.startsWith("E ") || s.startsWith("EN") ||
-        s.startsWith("NJN-") || s.startsWith("UJ")) return s;
-    return "J " + s;
+    if (s.startsWith("UJU-")) return s;
+    return "UJU-" + s;
   }
 
   private static String normalizeSymbol(String code) {

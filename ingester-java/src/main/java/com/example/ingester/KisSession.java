@@ -38,8 +38,8 @@ public class KisSession implements WebSocket.Listener {
   private volatile boolean lastWithQuotes = true;
   private volatile boolean fixedMode = true; // ← 고정 구독 모드
 
-  private static final String TR_TRADE     = "H0STCNT0";
-  private static final String TR_ORDERBOOK = "H0STASP0";
+  private static final String TR_TRADE     = "H0UNCNT0";
+  private static final String TR_ORDERBOOK = "H0UNASP0";
   private static final String SEP_PIPE     = "\\|";
   private static final String SEP_CARET    = "\\^";
   private static final int    PIPE_LIMIT   = 4;   // payload 보존
