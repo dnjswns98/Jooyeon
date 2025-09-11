@@ -1,4 +1,4 @@
-package jooyeon.application.game.dto.start;
+package jooyeon.application.game.dto.fastapi;
 
 import java.util.List;
 
