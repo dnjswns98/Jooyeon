@@ -61,10 +61,25 @@ public class MonthYearProcess extends KeyedProcessFunction<MonthYearProcess.Key,
 
   private long endOf(long bucketStart, String tf){
     ZonedDateTime z = Instant.ofEpochMilli(bucketStart).atZone(zone);
-    return ("1M".equals(tf)? z.plusMonths(1): z.plusYears(1)).toInstant().toEpochMilli();
+    return switch (tf) {
+      case "1D" -> z.plusDays(1).toInstant().toEpochMilli();
+      case "1M" -> z.plusMonths(1).toInstant().toEpochMilli();
+      case "1Y" -> z.plusYears(1).toInstant().toEpochMilli();
+      default   -> throw new IllegalArgumentException("Unsupported tf: " + tf);
+    };
   }
 
   // 유틸: 버킷 시작 계산
-  public static long monthStart(long ts, ZoneId z){ var d = Instant.ofEpochMilli(ts).atZone(z); return d.withDayOfMonth(1).toLocalDate().atStartOfDay(z).toInstant().toEpochMilli(); }
-  public static long yearStart(long ts, ZoneId z){ var d = Instant.ofEpochMilli(ts).atZone(z); return LocalDate.of(d.getYear(),1,1).atStartOfDay(z).toInstant().toEpochMilli(); }
+  public static long dayStart(long ts, ZoneId z){
+    ZonedDateTime d = Instant.ofEpochMilli(ts).atZone(z);
+    return d.toLocalDate().atStartOfDay(z).toInstant().toEpochMilli();
+  }
+  public static long monthStart(long ts, ZoneId z){ 
+    var d = Instant.ofEpochMilli(ts).atZone(z); 
+    return d.withDayOfMonth(1).toLocalDate().atStartOfDay(z).toInstant().toEpochMilli(); 
+  }
+  public static long yearStart(long ts, ZoneId z){ 
+    var d = Instant.ofEpochMilli(ts).atZone(z); 
+    return LocalDate.of(d.getYear(),1,1).atStartOfDay(z).toInstant().toEpochMilli(); 
+  }
 }
