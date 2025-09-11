@@ -31,17 +31,5 @@ public class GameStocksStarter {
 
     @Column(name = "`low`", nullable = false)
     private Long low;
-
-    @Builder
-    public GameStocksStarter(GameStocks stock, Long turn,
-                             Long open, Long close,
-                             Long high, Long low) {
-        this.stock = stock;
-        this.turn = turn;
-        this.open = open;
-        this.close = close;
-        this.high = high;
-        this.low = low;
-    }
 }
 

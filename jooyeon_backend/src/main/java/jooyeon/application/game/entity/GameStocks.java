@@ -6,7 +6,6 @@ import lombok.*;
 @Entity
 @Table(name = "game_stocks")
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

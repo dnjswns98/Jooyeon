@@ -21,7 +21,7 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
         and gc.turn.turnDate = :date
         order by gc.stock.stockCode asc
     """)
-    List<StockListResponseDto> findStockListByDateAndUserId(LocalDate date, Long userId);
+    List<StockListResponseDto> findStockListByDateAndUserId(@Param("date") LocalDate date,@Param("userId") Long userId);
 
     @Query("""
         select gc.stock.stockCode, gc.close
@@ -29,7 +29,7 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
         where gc.turn.user.id = :userId
         and gc.turn.turnDate = :date
     """)
-    List<Object[]> findCloseByDateAndUserId(LocalDate date, Long userId);
+    List<Object[]> findCloseByDateAndUserId(@Param("date") LocalDate date, @Param("userId") Long userId);
     
     @Query("""
     		select gc.close
@@ -38,7 +38,7 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
     		and gc.turn.turnDate= :date
     		and gc.stock.stockCode = :stockCode
     		""")
-    Optional<GameCharts> findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(Long userId, LocalDate date, String stockCode);
+    Optional<GameCharts> findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(@Param("userId") Long userId,@Param("date") LocalDate date,@Param("stockCode") String stockCode);
 
     @Query("""
         select s.stockCode, gc.close
@@ -48,5 +48,26 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
         where t.turnDate = :date
           and s.stockCode in :codes
     """)
-    List<Object[]> findCloseByDateAndCodes(LocalDate date, List<String> codes);
+    List<Object[]> findCloseByDateAndCodes(@Param("date") LocalDate date,@Param("codes") List<String> codes);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query(value = """
+        INSERT INTO game_charts (`turn_id`,`stock_code`,`open`,`close`,`high`,`low`)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        ON DUPLICATE KEY UPDATE
+          `open`  = VALUES(`open`),
+          `close` = VALUES(`close`),
+          `high`  = VALUES(`high`),
+          `low`   = VALUES(`low`)
+        """, nativeQuery = true)
+    void insert(@Param("turnId") Long turnId, @Param("stockCode") String stockCode, @Param("open") long open, @Param("close") long close, @Param("high") long high, @Param("low") long low);
+
+    @Modifying
+    @Query(value = """
+        DELETE gc
+        FROM game_charts gc
+        JOIN turns t ON gc.turn_id = t.turn_id
+        WHERE t.user_id = :userId
+        """, nativeQuery = true)
+    void deleteAllByUserId(@Param("userId") Long userId);
 }

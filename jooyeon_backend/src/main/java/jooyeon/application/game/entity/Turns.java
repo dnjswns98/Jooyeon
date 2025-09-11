@@ -29,4 +29,16 @@ public class Turns {
 
     @Column(name = "group_id", nullable = false)
     private Long groupId;
+
+    @Builder
+    private Turns(Users user, LocalDate turnDate, GameNews buyNews, Long groupId) {
+        this.user = user;
+        this.turnDate = turnDate;
+        this.buyNews = buyNews;
+        this.groupId = groupId;
+    }
+
+    public void setBuyNews(GameNews buyNews) {
+        this.buyNews = buyNews;
+    }
 }
