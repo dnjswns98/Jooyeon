@@ -79,7 +79,7 @@ public class GameStartService {
         }
 
         // 5) starter 테이블로 FastAPI 요청용 stock payload 구성 (22종목 × 10일)
-        Map<String, StockSeriesDto> stockPayload = payloadFactory.buildStockPayloadFromStarter();
+        Map<String, StockSeriesDto> stockPayload = payloadFactory.buildStartPayloadFromStarter();
 
         // 6) FastAPI 호출 → 22종목 × 10일 OHLC 수신
         Map<String, List<DayBarDto>> respStockMap =

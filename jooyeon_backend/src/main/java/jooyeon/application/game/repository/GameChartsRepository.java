@@ -2,7 +2,10 @@ package jooyeon.application.game.repository;
 
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.entity.GameCharts;
+import jooyeon.application.game.entity.GameStocks;
 import jooyeon.application.game.entity.id.GameChartsId;
+import jooyeon.application.game.repository.projection.RangeBar;
+import jooyeon.application.user.entity.Users;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
@@ -70,4 +73,30 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
         WHERE t.user_id = :userId
         """, nativeQuery = true)
     void deleteAllByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("""
+        DELETE FROM GameCharts gc
+        WHERE gc.turn.user.id = :userId
+        AND gc.turn.turnDate = :date
+    """)
+    void deleteByUserIdAndDate(@Param("userId") Long userId, @Param("date") LocalDate date);
+
+    @Query("""
+        select s.stockCode as code,
+               s.sector    as sector,
+               gc.open     as open,
+               gc.close    as close,
+               gc.high     as high,
+               gc.low      as low
+        from GameCharts gc
+        join gc.turn t
+        join gc.stock s
+        where t.user = :user
+          and t.turnDate between :start and :end
+        order by s.stockCode asc, t.turnDate asc
+    """)
+    List<RangeBar> findBarsByUserAndDateRange(@Param("user") Users user,
+                                              @Param("start") LocalDate start,
+                                              @Param("end") LocalDate end);
 }

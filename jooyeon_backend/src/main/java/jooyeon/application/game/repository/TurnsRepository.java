@@ -23,10 +23,23 @@ public interface TurnsRepository extends JpaRepository<Turns, Long> {
 
     List<Turns> findByUserAndTurnDateBetweenOrderByTurnDateAsc(Users user, LocalDate start, LocalDate end);
 
-    @Query("select t.groupId from Turns t where t.user = :user")
+    @Query("""
+        select t.groupId
+        from Turns t
+        where t.user = :user
+    """)
     List<Long> findUsedGroupIdByUser(@Param("user") Users user);
 
     @Modifying
     @Query("delete from Turns t where t.user = :user")
     void deleteAllByUser(@Param("user") Users user);
+
+    @Modifying
+    @Query("""
+        delete 
+        from Turns t 
+        where t.user = :user 
+        and t.turnDate = :date
+    """)
+    void deleteByUserAndDate(@Param("user") Users user, @Param("date") LocalDate date);
 }

@@ -4,8 +4,10 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
+import jooyeon.application.game.dto.response.NextTurnResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.dto.fastapi.DayBarDto;
+import jooyeon.application.game.service.GameNextTurnService;
 import jooyeon.application.game.service.GameService;
 import jooyeon.application.game.service.GameStartService;
 import jooyeon.config.security.CustomUserDetails;
@@ -25,10 +27,18 @@ public class GameController {
 
     private final GameService gameService;
     private final GameStartService gameStartService;
+    private final GameNextTurnService gameNextTurnService;
 
+    @Operation(summary = "게임 시작", description = "게임 초기 세팅 진행")
     @PostMapping("/start")
     public ResponseEntity<Map<String, List<DayBarDto>>> start(@AuthenticationPrincipal CustomUserDetails user) {
         return ResponseEntity.ok(gameStartService.start(user.getUserId()));
+    }
+
+    @Operation(summary = "다음 턴", description = "다음 턴 진행")
+    @PostMapping("/next")
+    public ResponseEntity<NextTurnResponseDto> next(@AuthenticationPrincipal CustomUserDetails user) {
+        return ResponseEntity.ok(gameNextTurnService.next(user.getUserId()));
     }
 
     @Operation(summary = "주가 목록 조회", description = "로그인한 유저의 최신 턴에서 모든 종목 정보 조회")
