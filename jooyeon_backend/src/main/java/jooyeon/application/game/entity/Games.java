@@ -48,10 +48,16 @@ public class Games {
     @Builder
     public Games(Users user, LocalDate startDate, Long withholding, int days) {
         this.user = user;
-        this.userId = user.getUserId();
         this.nowDate = startDate;
         this.withholding = withholding;
         this.finishedAt = startDate.plusDays(days);
+    }
+
+    @PrePersist
+    void syncPk() {
+        if (this.userId == null && this.user != null) {
+            this.userId = this.user.getUserId();  // persist 직전 PK 동기화
+        }
     }
 
     public void nextDay() {

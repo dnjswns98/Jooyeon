@@ -5,7 +5,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
+import jooyeon.application.game.dto.start.DayBarDto;
+import jooyeon.application.game.dto.start.FastApiStartDto;
 import jooyeon.application.game.service.GameService;
+import jooyeon.application.game.service.GameStartService;
 import jooyeon.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/game")
@@ -21,6 +25,12 @@ import java.util.List;
 public class GameController {
 
     private final GameService gameService;
+    private final GameStartService gameStartService;
+
+    @PostMapping("/start")
+    public ResponseEntity<Map<String, List<DayBarDto>>> start(@AuthenticationPrincipal CustomUserDetails user) {
+        return ResponseEntity.ok(gameStartService.start(user.getUserId()));
+    }
 
     @Operation(summary = "주가 목록 조회", description = "로그인한 유저의 최신 턴에서 모든 종목 정보 조회")
     @GetMapping("/stocks")
