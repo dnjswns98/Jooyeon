@@ -98,6 +98,16 @@ public class CandleJob {
     // 1M / 1Y: 캘린더 버킷 + 타이머 (partial 틱마다, final 타이머)
     ZoneId zone = Util.KST;
 
+    DataStream<CandleUpdate> day = trades
+        .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
+            t, MonthYearProcess.dayStart(t.getTs(), zone), "1D"))
+        .returns(Types.TUPLE(
+            Types.GENERIC(Trade.class), Types.LONG, Types.STRING))
+        .keyBy(t3 -> new MonthYearProcess.Key(
+            t3.f0.getSymbol(), (long) t3.f1, (String) t3.f2))
+        .process(new MonthYearProcess(zone, latenessMs))
+        .returns(TypeInformation.of(CandleUpdate.class));
+
     DataStream<CandleUpdate> mon = trades
         .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
             t, MonthYearProcess.monthStart(t.getTs(), zone), "1M"))
@@ -116,7 +126,7 @@ public class CandleJob {
         .process(new MonthYearProcess(zone, latenessMs))
         .returns(TypeInformation.of(CandleUpdate.class));;
 
-    DataStream<CandleUpdate> allCandles = sec.union(min).union(mon).union(yr);
+    DataStream<CandleUpdate> allCandles = sec.union(min).union(day).union(mon).union(yr);
 
     // === Kafka Sink: candles.krw (Protobuf) ===
     KafkaSink<CandleUpdate> candleSink = KafkaSink.<CandleUpdate>builder()
