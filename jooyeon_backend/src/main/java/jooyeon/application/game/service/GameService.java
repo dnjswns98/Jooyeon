@@ -2,6 +2,7 @@ package jooyeon.application.game.service;
 
 import jakarta.annotation.Nullable;
 import jooyeon.application.game.dto.request.StockRequestDto;
+import jooyeon.application.game.dto.response.ChartDataResponseDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.entity.GameCharts;
@@ -225,4 +226,20 @@ public class GameService {
         }
         return list;
     }
+<<<<<<< HEAD
+    
+    //차트조회
+    public List<ChartDataResponseDto> getChartData(Long userId, String stockCode) {
+        LocalDate endDate = turnsRepository.findLatestTurnDateByUserId(userId);
+        if (endDate == null) {
+            // 게임 시작 전이거나 턴 데이터가 없는 경우 빈 리스트 반환
+            return List.of();
+        }
+        LocalDate startDate = endDate.minusDays(9);
+
+        return gameChartsRepository.findChartData(userId, stockCode, startDate, endDate);
+    }
+    
+=======
+>>>>>>> 1462895653062da6098e2b18399950ee27306805
 }
