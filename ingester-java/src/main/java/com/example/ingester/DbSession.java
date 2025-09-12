@@ -46,6 +46,9 @@ public class DbSession implements WebSocket.Listener {
   private static final class Book { long[] ask = new long[L], bid = new long[L], asksz = new long[L], bidsz = new long[L]; }
   private final Map<String, Book> books = new ConcurrentHashMap<>();
 
+  private final Set<String> regTrades = ConcurrentHashMap.newKeySet();
+  private final Set<String> regQuotes = ConcurrentHashMap.newKeySet();
+
   public DbSession(String kafkaBootstrap,
                    String tradeTopic,
                    String quoteTopic,
@@ -128,11 +131,13 @@ public class DbSession implements WebSocket.Listener {
 
   @Override public void onError(WebSocket webSocket, Throwable error) {
     error.printStackTrace();
+    unsubscribeAllSafely();
     scheduleReconnect();
   }
 
   @Override public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
     opened.set(false);
+    unsubscribeAllSafely();
     scheduleReconnect();
     return null;
   }
@@ -189,6 +194,37 @@ public class DbSession implements WebSocket.Listener {
     }
   }
 
+  private void unsubscribeAllSafely() {
+    if (ws == null) return;
+    final List<String> snapshot = new ArrayList<>(lastTarget);
+    for (String sym : snapshot) {
+      String key = formatTrKey(sym);
+      // S00 체결 해제
+      sendUnreg("S00", key);
+      sleepSilently(80);
+      if (lastWithQuotes) {
+        // S01 호가 해제
+        sendUnreg("S01", key);
+        sleepSilently(80);
+      }
+    }
+    regTrades.clear();
+    regQuotes.clear();
+  }
+
+  private void sendUnreg(String trcd, String trKey) {
+    try {
+      var root = M.createObjectNode();
+      var h = root.putObject("header");
+      h.put("token", tokenSupplier.get().token);
+      h.put("tr_type", "2"); // ★ 해제
+      var b = root.putObject("body");
+      b.put("tr_cd", trcd);
+      b.put("tr_key", trKey);
+      System.out.printf("[DB-WS][UNREG] tr_cd=%s tr_key=%s%n", trcd, trKey);
+      ws.sendText(root.toString(), true);
+    } catch (Exception e) { e.printStackTrace(); }
+  }
 
   // ========= handlers =========
   private void onTrade(JsonNode body) {
@@ -206,8 +242,15 @@ public class DbSession implements WebSocket.Listener {
       String clscode = z(get(body, "CntgClscode")); // "01"=매수, "02"=매도 (문서 기준)
       String side    = mapSideFromCntgClscode(clscode);
 
+      String symbol  = normalizeSymbol(code);
+
+      if (symbol == null || symbol.isEmpty()) {
+        System.err.println("[DB-WS][TRADE][SKIP] empty symbol, body=" + body.toString());
+        return;
+      }
+
       Trade trade = Trade.newBuilder()
-          .setSymbol(normalizeSymbol(code))
+          .setSymbol(symbol)
           .setTs(ts)
           .setPrice(price)
           .setVolume(vol)
@@ -219,7 +262,7 @@ public class DbSession implements WebSocket.Listener {
           .setType(EventType.TRADE).setTrade(trade)
           .build();
 
-      producer.send(new ProducerRecord<>(tradeTopic, null, env.toByteArray()));
+      producer.send(new ProducerRecord<>(tradeTopic, symbol, env.toByteArray()));
     } catch (Exception e) {
       e.printStackTrace();
     }
@@ -238,6 +281,11 @@ public class DbSession implements WebSocket.Listener {
       if (code.isEmpty()) return;
 
       String symbol = normalizeSymbol(code);
+
+      if (symbol == null || symbol.isEmpty()) {
+        System.err.println("[DB-WS][TRADE][SKIP] empty symbol, body=" + body.toString());
+        return;
+      }
 
       long ts = Util.parseBestEffort(null, hms);
 
@@ -268,7 +316,7 @@ public class DbSession implements WebSocket.Listener {
           .setType(EventType.ORDERBOOK).setOrderBookL5(ob.build())
           .build();
 
-      producer.send(new ProducerRecord<>(quoteTopic, null, env.toByteArray()),
+      producer.send(new ProducerRecord<>(quoteTopic, symbol, env.toByteArray()),
         (md, ex) -> {
           if (ex != null) System.err.println("[KAFKA][QUOTE][ERR] " + ex.getMessage());
           else System.out.printf("[KAFKA][QUOTE][OK] %s p=%d o=%d%n",
