@@ -1,5 +1,6 @@
 package jooyeon.application.game.service;
 
+import jakarta.annotation.Nullable;
 import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
@@ -75,7 +76,7 @@ public class GameService {
         if (latestTurnDate == null) {
             throw new IllegalStateException("게임에 참여하고 있지 않습니다.");
         }
-        
+
         
         // 매수하려는 주식의 현재 가격 정보 조회
         GameCharts chart = gameChartsRepository.findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(userId, latestTurnDate, request.stockCode())
@@ -174,19 +175,34 @@ public class GameService {
         );
     }
 
-
+    @Transactional(readOnly = true)
     public List<HoldingResponseDto> getHoldings(Long userId) {
+        return buildHoldings(userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<HoldingResponseDto> searchHoldings(Long userId, String keyword) {
+        return buildHoldings(userId, keyword);
+    }
+
+    @Transactional(readOnly = true)
+    public List<HoldingResponseDto> buildHoldings(Long userId, @Nullable String keyword) {
         // 최신 날짜
         LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
         if (latest == null) return List.of();
 
-        // 보유 목록: 이름, 수량, 총매입, 코드
-        List<Object[]> rows = gameHoldingsRepository.findUserHoldingsRaw(userId);
+        // 보유 목록 로딩
+        final String k = (keyword == null) ? "" : keyword.trim();
+        final List<Object[]> rows = k.isEmpty()
+                ? gameHoldingsRepository.findUserHoldingsRaw(userId)
+                : gameHoldingsRepository.findUserHoldingsRaw(userId, k);
+
         if (rows.isEmpty()) return List.of();
 
-        // 현재가 맵 로딩 (최신 날짜 종가)
+        // 최신 종가 맵 (유저 조건 포함 버전 권장)
         List<String> codes = rows.stream().map(r -> (String) r[4]).toList();
-        Map<String, Long> priceMap = gameChartsRepository.findCloseByDateAndCodes(latest, codes)
+        Map<String, Long> priceMap = gameChartsRepository
+                .findCloseByDateAndUserIdAndCodes(latest, userId, codes)
                 .stream()
                 .collect(Collectors.toMap(
                         r -> (String) r[0],
@@ -201,13 +217,12 @@ public class GameService {
             long avg    = ((Number) r[3]).longValue();
             String code = (String) r[4];
 
-            long curr   = priceMap.getOrDefault(code, 0L);
+            long curr   = priceMap.get(code);
             long diff   = curr - avg;                 // 현재시세 - 평단가
-            double rate = changeRate(avg, curr);          // 수익률(%)
+            Double rate = changeRate(avg, curr);      // 수익률(%)
 
             list.add(new HoldingResponseDto(code, name, qty, total, avg, diff, rate));
         }
         return list;
     }
-    
 }

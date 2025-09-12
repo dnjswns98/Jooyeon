@@ -22,4 +22,31 @@ public interface GameHoldingsRepository extends JpaRepository<GameHoldings, Game
     @Modifying
     @Query("delete from GameHoldings gh where gh.user = :user")
     void deleteAllByUser(@Param("user") Users user);
+
+    @Query("""
+        select h.stock.name,
+               h.quantity,
+               h.totalPrice,
+               h.avgPrice,
+               h.stock.stockCode
+        from GameHoldings h
+        where h.user.userId = :uid
+          and (
+               :k = ''
+               or h.stock.stockCode like concat(:k, '%')
+               or lower(h.stock.name) like lower(concat(:k, '%'))
+               or lower(h.stock.name) like lower(concat('%', :k, '%'))
+          )
+        order by
+          case
+            when h.stock.stockCode = :k then 1
+            when h.stock.stockCode like concat(:k, '%') then 2
+            when lower(h.stock.name) like lower(concat(:k, '%')) then 3
+            when lower(h.stock.name) like lower(concat('%', :k, '%')) then 4
+            else 5
+          end,
+          h.stock.name asc
+        """)
+    List<Object[]> findUserHoldingsRaw(@Param("uid") Long userId,
+                                       @Param("k") String keywordNormalized);
 }

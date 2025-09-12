@@ -1,6 +1,7 @@
 package jooyeon.application.game.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
@@ -69,9 +70,19 @@ public class GameController {
 
     @Operation(summary = "보유 주식 조회", description = "로그인한 유저의 보유 주식 조회")
     @GetMapping("/holdings")
-    public ResponseEntity<List<HoldingResponseDto>> getHoldingsSimple(
+    public ResponseEntity<List<HoldingResponseDto>> getHoldings(
             @AuthenticationPrincipal CustomUserDetails user
     ) {
         return ResponseEntity.ok(gameService.getHoldings(user.getUserId()));
+    }
+
+    @GetMapping("/holdings/search")
+    @Operation(summary = "보유 주식 검색", description = "stockCode 또는 종목명(name)으로 보유 주식 검색")
+    public ResponseEntity<List<HoldingResponseDto>> search(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @Parameter(description = "키워드(종목코드/이름). 없으면 전체")
+            @RequestParam(required = false) String keyword
+    ) {
+        return ResponseEntity.ok(gameService.searchHoldings(user.getUserId(), keyword));
     }
 }

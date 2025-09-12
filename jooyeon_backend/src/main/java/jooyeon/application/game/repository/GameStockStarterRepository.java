@@ -12,6 +12,7 @@ public interface GameStockStarterRepository extends JpaRepository<GameStocksStar
     @Query("""
         select st.stockCode as code,
                st.sector    as sector,
+               st.name      as name,
                s.open       as open,
                s.close      as close,
                s.high       as high,
