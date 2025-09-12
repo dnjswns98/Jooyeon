@@ -163,7 +163,7 @@ public class KisSession implements WebSocket.Listener {
       h.put("tr_type", "1");
       h.put("content-type", "utf-8");
       var b = obj.putObject("body").putObject("input");
-      b.put("tr_id", "H0STCNT0"); // 국내주식 실시간 체결
+      b.put("tr_id", TR_TRADE); // 국내주식 실시간 체결
       b.put("tr_key", symbol);
       ws.sendText(M.writeValueAsString(obj), true);
       subTrades.add(symbol);
@@ -182,7 +182,7 @@ public class KisSession implements WebSocket.Listener {
       h.put("tr_type", "2"); // 해지
       h.put("content-type", "utf-8");
       var b = obj.putObject("body").putObject("input");
-      b.put("tr_id", "H0STCNT0");
+      b.put("tr_id", TR_TRADE);
       b.put("tr_key", symbol);
       ws.sendText(M.writeValueAsString(obj), true);
       subTrades.remove(symbol);
@@ -200,7 +200,7 @@ public class KisSession implements WebSocket.Listener {
       h.put("tr_type", "1");          // 구독
       h.put("content-type", "utf-8");
       var b = obj.putObject("body").putObject("input");
-      b.put("tr_id", "H0STASP0");     // 국내주식 실시간 호가
+      b.put("tr_id", TR_ORDERBOOK);     // 국내주식 실시간 호가
       b.put("tr_key", symbol);        // 종목코드
       String payload = M.writeValueAsString(obj);
       System.out.println("[SUB][OB] " + payload);  // 구독 페이로드 로그
@@ -221,7 +221,7 @@ public class KisSession implements WebSocket.Listener {
       h.put("tr_type", "2");          // 해지
       h.put("content-type", "utf-8");
       var b = obj.putObject("body").putObject("input");
-      b.put("tr_id", "H0STASP0");
+      b.put("tr_id", TR_ORDERBOOK);
       b.put("tr_key", symbol);
       ws.sendText(M.writeValueAsString(obj), true);
       subQuotes.remove(symbol);
@@ -290,7 +290,10 @@ public class KisSession implements WebSocket.Listener {
     Envelope env = Envelope.newBuilder()
         .setSchemaVersion("1").setVendor("KIS").setTrId(trId).setType(EventType.TRADE).setTrade(trade).build();
 
-    producer.send(new ProducerRecord<>(tradeTopic, symbol, env.toByteArray()));
+    producer.send(new ProducerRecord<>(tradeTopic, symbol, env.toByteArray()),
+      (md, ex) -> {
+        if (ex != null) System.err.println("[KAFKA][TRADE][FAIL] " + ex);
+      });
   }
 
   private final java.util.concurrent.atomic.AtomicLong obCount = new java.util.concurrent.atomic.AtomicLong();
@@ -339,7 +342,10 @@ public class KisSession implements WebSocket.Listener {
             .setOrderBookL5(ob.build())
             .build();
 
-    producer.send(new ProducerRecord<>(quoteTopic, symbol, env.toByteArray()));
+    producer.send(new ProducerRecord<>(quoteTopic, symbol, env.toByteArray()),
+      (md, ex) -> {
+        if (ex != null) System.err.println("[KAFKA][QUOTE][FAIL] " + ex);
+      });
   }
 
   private static long parseLongStrict(String s) {
