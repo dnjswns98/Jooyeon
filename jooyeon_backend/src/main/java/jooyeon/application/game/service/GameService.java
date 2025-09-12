@@ -4,6 +4,7 @@ import jakarta.annotation.Nullable;
 import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.ChartDataResponseDto;
 import jooyeon.application.game.dto.response.HoldingResponseDto;
+import jooyeon.application.game.dto.response.PortfolioSummaryResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.entity.GameCharts;
 import jooyeon.application.game.entity.GameHoldings;
@@ -100,27 +101,27 @@ public class GameService {
     private double changeRate(Long prevClose, Long currClose) {
         return Math.round(((currClose - prevClose) * 10000.0 / prevClose)) / 100.0;
     }
-    
+
     @Transactional
     public HoldingResponseDto buyStock(Long userId, StockRequestDto request) {
-    	
-    	//유저의 현재 게임 정보와 최신 턴 날짜 조회
-    	Games game = gameRepository.findByUserId(userId)
+
+        //유저의 현재 게임 정보와 최신 턴 날짜 조회
+        Games game = gameRepository.findByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("해당 유저의 게임 정보를 찾을 수 없습니다."));
         LocalDate latestTurnDate = turnsRepository.findLatestTurnDateByUserId(userId);
         if (latestTurnDate == null) {
             throw new IllegalStateException("게임에 참여하고 있지 않습니다.");
         }
 
-        
+
         // 매수하려는 주식의 현재 가격 정보 조회
         GameCharts chart = gameChartsRepository.findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(userId, latestTurnDate, request.stockCode())
                 .orElseThrow(() -> new IllegalArgumentException("해당 주식의 차트 정보를 찾을 수 없습니다."));
-     
+
         // 종가(close)를 매수 가격으로 결정
         long purchasePricePerShare = chart.getClose();
         long totalPurchaseAmount = purchasePricePerShare * request.quantity();
-        
+
         // 보유 현금(withholding)이 총 매수 금액보다 많은지 확인
         if (game.getWithholding() < totalPurchaseAmount) {
             throw new IllegalStateException("보유 현금이 부족합니다.");
@@ -149,7 +150,7 @@ public class GameService {
         double plRate = ((double) chart.getClose() / holding.getAvgPrice() - 1) * 100;
 
         return new HoldingResponseDto(
-        		
+
                 holding.getStock().getStockCode(),
                 holding.getStock().getName(),
                 holding.getQuantity(),
@@ -261,7 +262,6 @@ public class GameService {
         return list;
     }
 
-
     //차트조회
     public List<ChartDataResponseDto> getChartData(Long userId, String stockCode) {
         LocalDate endDate = turnsRepository.findLatestTurnDateByUserId(userId);
@@ -274,4 +274,57 @@ public class GameService {
         return gameChartsRepository.findChartData(userId, stockCode, startDate, endDate);
     }
 
+    @Transactional(readOnly = true)
+    public PortfolioSummaryResponseDto getSummary(Long userId) {
+        // 1) 현금
+        Games game = gameRepository.findById(userId)
+                .orElseThrow(() -> new IllegalStateException("게임 정보가 없습니다."));
+        long available = game.getWithholding(); // 주문가능(현금)
+
+        // 2) 최신 턴 날짜
+        LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
+
+        long holdingsValue = 0L; // 잔고 평가
+        long totalBuyCost  = 0L; // 총 구매 금액
+
+        if (latest != null) {
+            // 3) 보유 + 현재가 맵
+            List<Object[]> rows = gameHoldingsRepository.findUserHoldingsRaw(userId);
+            Map<String, Long> priceMap = gameChartsRepository.findCloseByDateAndUserId(latest, userId)
+                    .stream().collect(Collectors.toMap(
+                            r -> (String) r[0],
+                            r -> ((Number) r[1]).longValue()
+                    ));
+
+            for (Object[] r : rows) {
+                long qty        = ((Number) r[1]).longValue();
+                long totalPrice = ((Number) r[2]).longValue();
+                String code     = (String) r[4];
+
+                long curr = priceMap.getOrDefault(code, 0L);
+                holdingsValue += curr * qty;
+                totalBuyCost  += totalPrice;
+            }
+        }
+
+        // 4) 합산 지표
+        long estimatedAsset = holdingsValue + available;           // 추정자산
+        long evalProfit     = holdingsValue - totalBuyCost;        // 평가손익
+        long seedMoney = 50_000_000L;
+        double profitRate   = pct(estimatedAsset - seedMoney, seedMoney); // 수익률
+
+        return new PortfolioSummaryResponseDto(
+                profitRate,
+                evalProfit,
+                holdingsValue,
+                seedMoney,
+                available,
+                estimatedAsset
+        );
+    }
+
+    private double pct(long numerator, long denom) {
+        if (denom == 0L) return 0.0;
+        return Math.round((numerator * 10000.0 / denom)) / 100.0;
+    }
 }

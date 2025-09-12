@@ -59,19 +59,6 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
                                             @Param("uid") Long userId,
                                             @Param("codes") List<String> codes);
 
-    @Query("""
-        select s.stockCode, gc.close
-        from GameCharts gc
-          join gc.stock s
-          join gc.turn  t
-        where t.user.userId = :uid
-          and t.turnDate = :date
-          and (:codes is null or s.stockCode in :codes)
-        """)
-    List<Object[]> findCloseByDateAndUserIdAndCodes(@Param("date") LocalDate date,
-                                            @Param("uid") Long userId,
-                                            @Param("codes") List<String> codes);
-
     @Modifying(flushAutomatically = true, clearAutomatically = false)
     @Query(value = """
         INSERT INTO game_charts (`turn_id`,`stock_code`,`open`,`close`,`high`,`low`)
