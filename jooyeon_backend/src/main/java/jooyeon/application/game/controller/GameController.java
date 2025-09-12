@@ -4,10 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jooyeon.application.game.dto.request.StockRequestDto;
-import jooyeon.application.game.dto.response.ChartDataResponseDto;
-import jooyeon.application.game.dto.response.HoldingResponseDto;
-import jooyeon.application.game.dto.response.NextTurnResponseDto;
-import jooyeon.application.game.dto.response.StockListResponseDto;
+import jooyeon.application.game.dto.response.*;
 import jooyeon.application.game.dto.fastapi.DayBarDto;
 import jooyeon.application.game.service.GameNextTurnService;
 import jooyeon.application.game.service.GameService;
@@ -53,7 +50,7 @@ public class GameController {
     ) {
         return ResponseEntity.ok(gameService.getStocksAtUserLatestDate(user.getUserId()));
     }
-    
+
     @GetMapping("/stocks/search")
     @Operation(summary = "주식 종목 검색", description = "stockCode 또는 종목명(name)으로 검색 ")
     public ResponseEntity<List<StockListResponseDto>> searchStocks(
@@ -107,6 +104,13 @@ public class GameController {
             @RequestParam(required = false) String keyword
     ) {
         return ResponseEntity.ok(gameService.searchHoldings(user.getUserId(), keyword));
+    }
 
+    @Operation(summary = "포트폴리오 요약 조회", description = "수익률, 평가손익, 잔고평가, 주문가능, 추정자산 반환")
+    @GetMapping("/summary")
+    public ResponseEntity<PortfolioSummaryResponseDto> summary(
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        return ResponseEntity.ok(gameService.getSummary(user.getUserId()));
     }
 }
