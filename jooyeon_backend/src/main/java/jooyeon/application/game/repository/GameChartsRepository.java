@@ -1,5 +1,6 @@
 package jooyeon.application.game.repository;
 
+import jooyeon.application.game.dto.response.ChartDataResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.entity.GameCharts;
 import jooyeon.application.game.entity.GameStocks;
@@ -113,4 +114,25 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
     List<RangeBar> findBarsByUserAndDateRange(@Param("user") Users user,
                                               @Param("start") LocalDate start,
                                               @Param("end") LocalDate end);
+    
+    
+    // 기간별 차트 데이터를 조회
+    @Query("""
+            select new jooyeon.application.game.dto.response.ChartDataResponseDto(
+                t.turnDate, gc.open, gc.high, gc.low, gc.close
+            )
+            from GameCharts gc
+            join gc.turn t
+            where t.user.id = :userId
+              and gc.stock.stockCode = :stockCode
+              and t.turnDate between :startDate and :endDate
+            order by t.turnDate asc
+        """)
+        List<ChartDataResponseDto> findChartData(
+            @Param("userId") Long userId,
+            @Param("stockCode") String stockCode,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+        );
+    
 }
