@@ -2,9 +2,21 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
+from functools import lru_cache
 
-from app.routers import sentiment, prediction, health
+from app.routers import ai, health
 from app.core.config import settings
+from app.services.prediction.orchestrator import PredictionOrchestrator
+
+# 싱글톤 PredictionOrchestrator 의존성 함수
+@lru_cache(maxsize=1)
+def get_prediction_orchestrator() -> PredictionOrchestrator:
+    """
+    PredictionOrchestrator 싱글톤 인스턴스 반환
+    메모리 누수 방지를 위해 애플리케이션 생명주기 동안 단일 인스턴스만 생성
+    """
+    logger.info("PredictionOrchestrator 싱글톤 인스턴스 생성")
+    return PredictionOrchestrator()
 
 # FastAPI 애플리케이션 생성
 app = FastAPI()
@@ -20,8 +32,7 @@ app.add_middleware(
 
 # 라우터 등록
 app.include_router(health.router, prefix="/health", tags=["health"])
-app.include_router(sentiment.router, prefix="/api/v1/sentiment", tags=["sentiment"])
-app.include_router(prediction.router, prefix="/api/v1/prediction", tags=["prediction"])
+app.include_router(ai.router, prefix="/ai", tags=["ai"])
 
 @app.on_event("startup")
 async def startup_event():
@@ -31,6 +42,17 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     logger.info("AI FastAPI Server Shutting down...")
+    
+    # 싱글톤 인스턴스 리소스 정리
+    try:
+        orchestrator = get_prediction_orchestrator()
+        orchestrator.cleanup_resources()
+    except Exception as e:
+        logger.warning(f"Orchestrator 리소스 정리 중 오류: {e}")
+    
+    # 싱글톤 인스턴스 캐시 정리
+    get_prediction_orchestrator.cache_clear()
+    logger.info("PredictionOrchestrator 싱글톤 인스턴스 정리 완료")
 
 @app.get("/")
 async def root():
