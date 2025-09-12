@@ -54,6 +54,16 @@ public class GameController {
         return ResponseEntity.ok(gameService.getStocksAtUserLatestDate(user.getUserId()));
     }
     
+    @GetMapping("/stocks/search")
+    @Operation(summary = "주식 종목 검색", description = "stockCode 또는 종목명(name)으로 검색 ")
+    public ResponseEntity<List<StockListResponseDto>> searchStocks(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @Parameter(description = "키워드(종목코드/이름). 없으면 전체")
+            @RequestParam(required = false) String keyword
+    ) {
+        return ResponseEntity.ok(gameService.searchStocks(user.getUserId(), keyword));
+    }
+
     @Operation(summary = "주식 매수", description = "지정한 종목을 지정한 수량만큼 매수합니다.")
     @PostMapping("/stocks/buy")
     public ResponseEntity<HoldingResponseDto> buyStock(
