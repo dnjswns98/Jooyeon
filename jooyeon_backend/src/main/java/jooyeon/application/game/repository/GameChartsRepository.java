@@ -35,7 +35,7 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
     List<Object[]> findCloseByDateAndUserId(@Param("date") LocalDate date, @Param("userId") Long userId);
     
     @Query("""
-    		select gc.close
+    		select gc
     		from GameCharts gc
     		Where gc.turn.user.id = :userId
     		and gc.turn.turnDate= :date
