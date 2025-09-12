@@ -1,5 +1,6 @@
 package jooyeon.application.game.repository;
 
+import jooyeon.application.game.dto.response.ChartDataResponseDto;
 import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.entity.GameCharts;
 import jooyeon.application.game.entity.GameStocks;
@@ -35,7 +36,7 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
     List<Object[]> findCloseByDateAndUserId(@Param("date") LocalDate date, @Param("userId") Long userId);
     
     @Query("""
-    		select gc.close
+    		select gc
     		from GameCharts gc
     		Where gc.turn.user.id = :userId
     		and gc.turn.turnDate= :date
@@ -52,6 +53,19 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
           and s.stockCode in :codes
     """)
     List<Object[]> findCloseByDateAndCodes(@Param("date") LocalDate date,@Param("codes") List<String> codes);
+
+    @Query("""
+        select s.stockCode, gc.close
+        from GameCharts gc
+          join gc.stock s
+          join gc.turn  t
+        where t.user.userId = :uid
+          and t.turnDate = :date
+          and (:codes is null or s.stockCode in :codes)
+        """)
+    List<Object[]> findCloseByDateAndUserIdAndCodes(@Param("date") LocalDate date,
+                                            @Param("uid") Long userId,
+                                            @Param("codes") List<String> codes);
 
     @Modifying(flushAutomatically = true, clearAutomatically = false)
     @Query(value = """
@@ -85,6 +99,7 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
     @Query("""
         select s.stockCode as code,
                s.sector    as sector,
+               s.name      as name,
                gc.open     as open,
                gc.close    as close,
                gc.high     as high,
@@ -99,4 +114,25 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
     List<RangeBar> findBarsByUserAndDateRange(@Param("user") Users user,
                                               @Param("start") LocalDate start,
                                               @Param("end") LocalDate end);
+    
+    
+    // 기간별 차트 데이터를 조회
+    @Query("""
+            select new jooyeon.application.game.dto.response.ChartDataResponseDto(
+                t.turnDate, gc.open, gc.high, gc.low, gc.close
+            )
+            from GameCharts gc
+            join gc.turn t
+            where t.user.id = :userId
+              and gc.stock.stockCode = :stockCode
+              and t.turnDate between :startDate and :endDate
+            order by t.turnDate asc
+        """)
+        List<ChartDataResponseDto> findChartData(
+            @Param("userId") Long userId,
+            @Param("stockCode") String stockCode,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+        );
+    
 }
