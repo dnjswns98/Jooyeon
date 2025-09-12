@@ -185,7 +185,7 @@ public class GameService {
         if (rows.isEmpty()) return List.of();
 
         // 현재가 맵 로딩 (최신 날짜 종가)
-        List<String> codes = rows.stream().map(r -> (String) r[3]).toList();
+        List<String> codes = rows.stream().map(r -> (String) r[4]).toList();
         Map<String, Long> priceMap = gameChartsRepository.findCloseByDateAndCodes(latest, codes)
                 .stream()
                 .collect(Collectors.toMap(
