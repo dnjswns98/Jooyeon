@@ -42,17 +42,22 @@ public interface GameChartsRepository extends JpaRepository<GameCharts, GameChar
     		and gc.turn.turnDate= :date
     		and gc.stock.stockCode = :stockCode
     		""")
-    Optional<GameCharts> findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(@Param("userId") Long userId,@Param("date") LocalDate date,@Param("stockCode") String stockCode);
+    Optional<GameCharts> findByTurn_UserIdAndTurn_TurnDateAndStock_StockCode(@Param("userId") Long userId,
+                                                                             @Param("date") LocalDate date,
+                                                                             @Param("stockCode") String stockCode);
 
     @Query("""
         select s.stockCode, gc.close
         from GameCharts gc
-        join gc.turn t
-        join gc.stock s
-        where t.turnDate = :date
-          and s.stockCode in :codes
-    """)
-    List<Object[]> findCloseByDateAndCodes(@Param("date") LocalDate date,@Param("codes") List<String> codes);
+          join gc.stock s
+          join gc.turn  t
+        where t.user.userId = :uid
+          and t.turnDate = :date
+          and (:codes is null or s.stockCode in :codes)
+        """)
+    List<Object[]> findCloseByDateAndUserIdAndCodes(@Param("date") LocalDate date,
+                                            @Param("uid") Long userId,
+                                            @Param("codes") List<String> codes);
 
     @Query("""
         select s.stockCode, gc.close

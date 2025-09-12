@@ -36,33 +36,69 @@ public class GameService {
     private final GameHoldingsRepository gameHoldingsRepository;
     private final GameStockRepository gameStockRepository;
 
+    @Transactional(readOnly = true)
     public List<StockListResponseDto> getStocksAtUserLatestDate(Long userId) {
+        return buildStocksAtLatestDate(userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockListResponseDto> searchStocks(Long userId, String keyword) {
+        String k = (keyword == null) ? "" : keyword.trim();
+
+        if(k.isEmpty()){
+            return buildStocksAtLatestDate(userId, null);
+        }
+
+        List<String> codes = gameStockRepository.searchByKeyword(k)
+                .stream().map(GameStocks::getStockCode).toList();
+
+        if(codes.isEmpty()) return List.of();
+
+        return buildStocksAtLatestDate(userId, new HashSet<>(codes));
+    }
+
+    private List<StockListResponseDto> buildStocksAtLatestDate(Long userId, @Nullable Set<String> codeFilter) {
         LocalDate latest = turnsRepository.findLatestTurnDateByUserId(userId);
+        if (latest == null) return List.of();
 
         LocalDate prev = latest.minusDays(1);
-        var todayList = gameChartsRepository.findStockListByDateAndUserId(latest, userId);
 
+        // 1) 오늘 OHLC 전체 로딩
+        var todayAll = gameChartsRepository.findStockListByDateAndUserId(latest, userId);
+
+        // 2) 검색일 때만 코드 필터링
+        var todayList = (codeFilter == null)
+                ? todayAll
+                : todayAll.stream()
+                .filter(r -> codeFilter.contains(r.stockCode()))
+                .toList();
+
+        if (todayList.isEmpty()) return List.of();
+
+        // 3) 전일 종가 맵
         var prevCloseMap = gameChartsRepository.findCloseByDateAndUserId(prev, userId).stream()
                 .collect(Collectors.toMap(
                         r -> (String) r[0],
                         r -> ((Number) r[1]).longValue()
                 ));
 
-        List<StockListResponseDto> filled = new ArrayList<>(todayList.size());
+        // 4) 등락 계산 (첫 턴 없음 가정 → prevClose 존재)
+        List<StockListResponseDto> out = new ArrayList<>(todayList.size());
         for (var r : todayList) {
-            Long prevClose = prevCloseMap.get(r.stockCode());
+            long prevClose = prevCloseMap.get(r.stockCode());
             long changePrice = r.closePrice() - prevClose;
-            Double changeRate = changeRate(prevCloseMap.get(r.stockCode()), r.closePrice());
-            filled.add(new StockListResponseDto(
+            Double changeRate = changeRate(prevClose, r.closePrice());
+
+            out.add(new StockListResponseDto(
                     r.stockCode(), r.stockName(),
                     r.openPrice(), r.highPrice(),
                     r.lowPrice(), r.closePrice(),
                     changePrice, changeRate
             ));
         }
-        return filled;
+        return out;
     }
-    
+
     private double changeRate(Long prevClose, Long currClose) {
         return Math.round(((currClose - prevClose) * 10000.0 / prevClose)) / 100.0;
     }
@@ -226,8 +262,8 @@ public class GameService {
         }
         return list;
     }
-<<<<<<< HEAD
-    
+
+
     //차트조회
     public List<ChartDataResponseDto> getChartData(Long userId, String stockCode) {
         LocalDate endDate = turnsRepository.findLatestTurnDateByUserId(userId);
@@ -239,7 +275,5 @@ public class GameService {
 
         return gameChartsRepository.findChartData(userId, stockCode, startDate, endDate);
     }
-    
-=======
->>>>>>> 1462895653062da6098e2b18399950ee27306805
+
 }
