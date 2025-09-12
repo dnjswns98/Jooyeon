@@ -79,8 +79,7 @@ public class GameController {
     ) {
         return ResponseEntity.ok(gameService.getHoldings(user.getUserId()));
     }
-<<<<<<< HEAD
-    
+
     @Operation(summary = "종목 차트 조회 (최신 10일)", description = "지정한 종목의 최신 10일간 OHLC 데이터를 조회합니다.")
     @GetMapping("/charts/{stockCode}")
     public ResponseEntity<List<ChartDataResponseDto>> getChartData(
@@ -88,7 +87,7 @@ public class GameController {
             @PathVariable String stockCode
     ) {
         return ResponseEntity.ok(gameService.getChartData(user.getUserId(), stockCode));
-=======
+    }
 
     @GetMapping("/holdings/search")
     @Operation(summary = "보유 주식 검색", description = "stockCode 또는 종목명(name)으로 보유 주식 검색")
@@ -98,6 +97,6 @@ public class GameController {
             @RequestParam(required = false) String keyword
     ) {
         return ResponseEntity.ok(gameService.searchHoldings(user.getUserId(), keyword));
->>>>>>> 1462895653062da6098e2b18399950ee27306805
+
     }
 }
