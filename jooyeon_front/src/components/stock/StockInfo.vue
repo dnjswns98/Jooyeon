@@ -2,10 +2,18 @@
   <div class="stock-card">
     <div class="card-header">
       <div class="stock-icon">
-        <span>{{ stockData.iconInitial }}</span>
+        <img
+          v-if="stockData.iconUrl && !imgErr"
+          :src="stockData.iconUrl"
+          alt="logo"
+          sizes="50px"
+          class="icon-img"
+          @error="imgErr = true"
+        />
+        <span v-else class="icon-fallback">{{ (stockData.iconInitial || stockData.name?.[0] || 'S') }}</span>
       </div>
       <div class="stock-info">
-        <p class="stock-name">{{ stockData.name }} {{ stockData.ticker }}</p>
+        <p class="stock-name">{{ stockData.name }} {{ stockData.stockCode }}</p>
         <div class="price-info">
           <span class="current-price">{{ formatCurrency(stockData.price) }}</span>
           <span class="price-change" :class="getChangeClass(stockData.changeAmount)">
@@ -99,6 +107,7 @@ const getChangeClass = (value) => {
   font-size: 1.75em; /* 28px / 16px */
   font-weight: bold;
   margin-right: 16px;
+  overflow: hidden;
 }
 
 /* 종목명, 가격 정보 */
