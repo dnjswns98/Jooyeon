@@ -40,3 +40,9 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+application.properties
+
+.env
+*/.env
+**/.env
