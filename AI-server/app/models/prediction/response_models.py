@@ -1,6 +1,11 @@
 from pydantic import BaseModel
 from typing import Dict, List
 
+
+def round_to_hundreds(value: float) -> int:
+
+    return int(round(value / 100) * 100)
+
 class GameOHLCResponse(BaseModel):
     """Game Backend OHLC 응답 (정수형)"""
     open: int
@@ -38,10 +43,10 @@ def create_game_response(internal_result: Dict) -> PredictionResponse:
                     game_format[stock_code] = []
                 
                 game_format[stock_code].append(GameOHLCResponse(
-                    open=int(round(pred_data["open"])),
-                    close=int(round(pred_data["close"])),
-                    high=int(round(pred_data["high"])),
-                    low=int(round(pred_data["low"]))
+                    open=round_to_hundreds(pred_data["open"]),
+                    close=round_to_hundreds(pred_data["close"]),
+                    high=round_to_hundreds(pred_data["high"]),
+                    low=round_to_hundreds(pred_data["low"])
                 ))
     
     # next_day 형식 처리 (1일 예측)
@@ -51,10 +56,10 @@ def create_game_response(internal_result: Dict) -> PredictionResponse:
             pred_data = prediction["prediction"]
             
             game_format[stock_code] = [GameOHLCResponse(
-                open=int(round(pred_data["open"])),
-                close=int(round(pred_data["close"])),
-                high=int(round(pred_data["high"])),
-                low=int(round(pred_data["low"]))
+                open=round_to_hundreds(pred_data["open"]),
+                close=round_to_hundreds(pred_data["close"]),
+                high=round_to_hundreds(pred_data["high"]),
+                low=round_to_hundreds(pred_data["low"])
             )]
     
     return game_format
