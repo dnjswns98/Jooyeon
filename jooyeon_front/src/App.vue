@@ -19,7 +19,6 @@ import Header from '@/components/header.vue';
 .app-container {
   display: flex;
   flex-direction: column;
-  height: 100vh; 
 }
 
 .header {
@@ -28,7 +27,6 @@ import Header from '@/components/header.vue';
 }
 
 .main-content {
-  flex-grow: 1; 
   overflow-y: auto;
   padding: 0 1em 0em 1em; 
 }

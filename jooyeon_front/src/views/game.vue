@@ -39,8 +39,7 @@ import StockChartPanel from '@/components/game/StockChartPanel.vue';
   
   grid-template-columns: 380px 1fr 380px; 
   gap: 24px; 
-  height: 100%; 
-  width: 100%;
+
 }
 
 
@@ -48,7 +47,7 @@ import StockChartPanel from '@/components/game/StockChartPanel.vue';
   display: flex;
   flex-direction: column;
   gap: 24px; 
-  height: 100%;
+
   min-height: 0; 
 }
 
@@ -70,7 +69,6 @@ import StockChartPanel from '@/components/game/StockChartPanel.vue';
   border-radius: 12px;
   color: #9CA3AF;
   font-weight: 500;
-  width: 100%;
   box-sizing: border-box;
 }
 .summary-panel {
