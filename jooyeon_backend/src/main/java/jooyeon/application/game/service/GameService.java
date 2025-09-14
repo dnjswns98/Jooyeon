@@ -2,10 +2,20 @@ package jooyeon.application.game.service;
 
 import jakarta.annotation.Nullable;
 import jooyeon.application.game.dto.request.StockRequestDto;
-import jooyeon.application.game.dto.response.*;
-import jooyeon.application.game.entity.*;
+import jooyeon.application.game.dto.response.ChartDataResponseDto;
+import jooyeon.application.game.dto.response.HoldingResponseDto;
+import jooyeon.application.game.dto.response.PortfolioSummaryResponseDto;
+import jooyeon.application.game.dto.response.StockListResponseDto;
+import jooyeon.application.game.entity.GameCharts;
+import jooyeon.application.game.entity.GameHoldings;
+import jooyeon.application.game.entity.GameStocks;
+import jooyeon.application.game.entity.Games;
 import jooyeon.application.game.entity.id.GameHoldingsId;
-import jooyeon.application.game.repository.*;
+import jooyeon.application.game.repository.GameChartsRepository;
+import jooyeon.application.game.repository.GameHoldingsRepository;
+import jooyeon.application.game.repository.GameRepository;
+import jooyeon.application.game.repository.GameStockRepository;
+import jooyeon.application.game.repository.TurnsRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +34,6 @@ public class GameService {
     private final GameRepository gameRepository;
     private final GameHoldingsRepository gameHoldingsRepository;
     private final GameStockRepository gameStockRepository;
-    private final GameNewsRepository gameNewsRepository;
 
     @Transactional(readOnly = true)
     public List<StockListResponseDto> getStocksAtUserLatestDate(Long userId) {
@@ -318,40 +327,4 @@ public class GameService {
         if (denom == 0L) return 0.0;
         return Math.round((numerator * 10000.0 / denom)) / 100.0;
     }
-    /**
-     * 사용자의 현재 턴에 해당하는 뉴스 목록을 조회합니다.
-     * <p>
-     * 1. 사용자의 가장 최근 턴 정보를 조회합니다.
-     * 2. 해당 턴의 'groupId'를 사용해 관련된 모든 뉴스를 조회합니다.
-     * 3. 각 뉴스가 유료인지 무료인지 판별하여 DTO로 변환합니다.
-     * - 유료 뉴스: title, content 등 상세 정보 제외
-     * - 무료 뉴스: 모든 정보 포함
-     *
-     * @param userId 사용자 ID
-     * @return 변환된 뉴스 DTO 목록
-     */
-    public List<NewsResponseDto> getNewsForCurrentTurn(Long userId) {
-        // 1. 사용자의 가장 최근 턴을 조회합니다.
-        Optional<Turns> latestTurnOpt = turnsRepository.findTopByUser_UserIdOrderByTurnDateDesc(userId);
-        if (latestTurnOpt.isEmpty()) {
-            return List.of(); // 게임 진행 정보가 없으면 빈 목록 반환
-        }
-        Turns latestTurn = latestTurnOpt.get();
-        Long groupId = latestTurn.getGroupId();
-
-        // 2. 해당 턴의 groupId로 모든 뉴스를 조회합니다.
-        List<GameNews> newsList = gameNewsRepository.findAllByGroupId(groupId);
-
-        // 3. 뉴스를 DTO로 변환합니다. 유료 여부에 따라 정보가 차등 제공됩니다.
-        return newsList.stream()
-                .map(news -> {
-                    boolean isPaid = news.getPrice() != null && news.getPrice() > 0;
-                    return NewsResponseDto.from(news, isPaid);
-                })
-                .collect(Collectors.toList());
-    }
-
-
-
-
 }

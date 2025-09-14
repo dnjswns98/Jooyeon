@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 public interface TurnsRepository extends JpaRepository<Turns, Long> {
 
@@ -43,10 +42,4 @@ public interface TurnsRepository extends JpaRepository<Turns, Long> {
         and t.turnDate = :date
     """)
     void deleteByUserAndDate(@Param("user") Users user, @Param("date") LocalDate date);
-    /**
-     * 특정 사용자의 가장 최근 턴 정보를 조회합니다.
-     * @param userId 사용자 ID
-     * @return 가장 최근 Turns 엔티티
-     */
-    Optional<Turns> findTopByUser_UserIdOrderByTurnDateDesc(Long userId);
 }

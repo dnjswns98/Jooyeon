@@ -4,10 +4,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jooyeon.application.game.dto.request.StockRequestDto;
-import jooyeon.application.game.dto.response.HoldingResponseDto;
-import jooyeon.application.game.dto.response.NewsResponseDto;
-import jooyeon.application.game.dto.response.NextTurnResponseDto;
-import jooyeon.application.game.dto.response.StockListResponseDto;
 import jooyeon.application.game.dto.response.*;
 import jooyeon.application.game.dto.fastapi.DayBarDto;
 import jooyeon.application.game.service.GameNextTurnService;
@@ -85,7 +81,7 @@ public class GameController {
 
     @Operation(summary = "보유 주식 조회", description = "로그인한 유저의 보유 주식 조회")
     @GetMapping("/holdings")
-    public ResponseEntity<List<HoldingResponseDto>> getHoldingsSimple(
+    public ResponseEntity<List<HoldingResponseDto>> getHoldings(
             @AuthenticationPrincipal CustomUserDetails user
     ) {
         return ResponseEntity.ok(gameService.getHoldings(user.getUserId()));
@@ -116,19 +112,5 @@ public class GameController {
             @AuthenticationPrincipal CustomUserDetails user
     ) {
         return ResponseEntity.ok(gameService.getSummary(user.getUserId()));
-    }
-
-    /**
-     * 현재 턴의 뉴스 목록을 조회합니다.
-     * 무료 뉴스는 전체 정보가, 유료 뉴스는 가격 정보만 제공됩니다.
-     * @param user 인증된 사용자 정보
-     * @return 뉴스 목록
-     */
-    @Operation(summary = "현재 턴 뉴스 조회", description = "현재 턴의 뉴스 목록을 조회합니다. 유료 뉴스는 가격만 제공됩니다.")
-    @GetMapping("/news")
-    public ResponseEntity<List<NewsResponseDto>> getNewsForCurrentTurn(
-            @AuthenticationPrincipal CustomUserDetails user
-    ) {
-        return ResponseEntity.ok(gameService.getNewsForCurrentTurn(user.getUserId()));
     }
 }
