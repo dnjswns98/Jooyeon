@@ -2,6 +2,7 @@ package jooyeon.application.game.entity;
 
 import jakarta.persistence.*;
 import jooyeon.application.user.entity.Users;
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -16,15 +17,15 @@ import java.time.LocalDateTime;
 @Table(name = "games")
 @EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Games {
     @Id
     @Column(name = "user_id")
     private Long userId;
 
-    @OneToOne(fetch = FetchType.LAZY, optional = false)
     @MapsId
-    @JoinColumn(name = "user_id")
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
     private Users user;
 
     @Column(name = "now_date", nullable = false)
@@ -45,14 +46,18 @@ public class Games {
     private Long withholding = 0L;
 
     @Builder
-    public Games(LocalDate startDate, Long withholding, int days) {
+    public Games(Users user, LocalDate startDate, Long withholding, int days) {
+        this.user = user;
         this.nowDate = startDate;
-        this.withholding = (withholding != null ? withholding : 0L);
+        this.withholding = withholding;
         this.finishedAt = startDate.plusDays(days);
     }
 
-    public void bindUserId(Long userId) {
-        this.userId = userId;
+    @PrePersist
+    void syncPk() {
+        if (this.userId == null && this.user != null) {
+            this.userId = this.user.getUserId();  // persist 직전 PK 동기화
+        }
     }
 
     public void nextDay() {
