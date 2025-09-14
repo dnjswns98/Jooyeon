@@ -129,5 +129,11 @@ public class GameController {
         return ResponseEntity.ok(gameService.getNewsForCurrentTurn(user.getUserId()));
     }
 
-
+    @Operation(summary = "뉴스 기록 조회 (최신 10턴)", description = "지난 9턴의 모든 뉴스와 현재 턴의 공개된(무료 또는 구매한) 뉴스를 조회합니다.")
+    @GetMapping("/news/archive")
+    public ResponseEntity<List<NewsResponseDto>> getNewsArchive(
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        return ResponseEntity.ok(gameService.getNewsArchive(user.getUserId()));
+    }
 }

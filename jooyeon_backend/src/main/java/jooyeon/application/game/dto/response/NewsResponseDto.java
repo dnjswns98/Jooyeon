@@ -3,6 +3,8 @@ package jooyeon.application.game.dto.response;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jooyeon.application.game.entity.GameNews;
 
+import java.time.LocalDate;
+
 /**
  * 뉴스 조회 API의 응답을 위한 DTO.
  * 유료 뉴스의 경우 content, review, title 필드는 null이 되어 JSON 직렬화 시 제외됩니다.
@@ -10,6 +12,7 @@ import jooyeon.application.game.entity.GameNews;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record NewsResponseDto(
         Long newsId,
+        LocalDate turnDate,
         String title,
         String content,
         String review,
@@ -23,13 +26,11 @@ public record NewsResponseDto(
      * @param isPaid 유료 뉴스 여부
      * @return 변환된 NewsResponseDto
      */
-    public static NewsResponseDto from(GameNews news, boolean isPaid) {
+    public static NewsResponseDto from(GameNews news, boolean isPaid, LocalDate turnDate) {
         if (isPaid) {
-            // 유료 뉴스: ID, 가격, 상태 정보만 포함
-            return new NewsResponseDto(news.getId(), null, null, null, news.getPrice(),null);
+            return new NewsResponseDto(news.getId(), turnDate, null, null, null, news.getPrice(), null);
         } else {
-            // 무료 뉴스: 모든 정보 포함
-            return new NewsResponseDto(news.getId(), news.getTitle(), news.getContent(), news.getReview(), news.getPrice(), news.getStatus());
+            return new NewsResponseDto(news.getId(), turnDate, news.getTitle(), news.getContent(), news.getReview(), news.getPrice(), news.getStatus());
         }
     }
 }

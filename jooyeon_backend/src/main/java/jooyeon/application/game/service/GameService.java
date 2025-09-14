@@ -6,6 +6,8 @@ import jooyeon.application.game.dto.response.*;
 import jooyeon.application.game.entity.*;
 import jooyeon.application.game.entity.id.GameHoldingsId;
 import jooyeon.application.game.repository.*;
+import jooyeon.application.user.entity.Users;
+import jooyeon.application.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,7 @@ public class GameService {
     private final GameHoldingsRepository gameHoldingsRepository;
     private final GameStockRepository gameStockRepository;
     private final GameNewsRepository gameNewsRepository;
+    private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
     public List<StockListResponseDto> getStocksAtUserLatestDate(Long userId) {
@@ -339,7 +342,7 @@ public class GameService {
         }
         Turns latestTurn = latestTurnOpt.get();
         Long groupId = latestTurn.getGroupId();
-
+        LocalDate turnDate = latestTurn.getTurnDate();
         // 2. 해당 턴의 groupId로 모든 뉴스를 조회합니다.
         List<GameNews> newsList = gameNewsRepository.findAllByGroupId(groupId);
 
@@ -347,9 +350,62 @@ public class GameService {
         return newsList.stream()
                 .map(news -> {
                     boolean isPaid = news.getPrice() != null && news.getPrice() > 0;
-                    return NewsResponseDto.from(news, isPaid);
+                    return NewsResponseDto.from(news, isPaid,turnDate);
                 })
                 .collect(Collectors.toList());
     }
+
+    public List<NewsResponseDto> getNewsArchive(Long userId) {
+        Users user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
+
+        // 1. 최신 10개 턴 조회
+        LocalDate endDate = turnsRepository.findLatestTurnDateByUserId(userId);
+        if (endDate == null) {
+            return List.of();
+        }
+        LocalDate startDate = endDate.minusDays(9);
+        List<Turns> turns = turnsRepository.findByUserAndTurnDateBetweenOrderByTurnDateAsc(user, startDate, endDate);
+
+        if (turns.isEmpty()) {
+            return List.of();
+        }
+
+        // 2. 턴에서 groupId를 추출하여 관련된 모든 뉴스를 한 번에 조회
+        List<Long> groupIds = turns.stream().map(Turns::getGroupId).distinct().toList();
+        Map<Long, List<GameNews>> newsByGroupId = gameNewsRepository.findAllByGroupIdIn(groupIds)
+                .stream()
+                .collect(Collectors.groupingBy(GameNews::getGroupId));
+
+        // 3. 최신 턴 정보 확인 (구매한 뉴스 ID 확인)
+        Turns latestTurn = turns.get(turns.size() - 1);
+        final Long purchasedNewsIdOnLatestTurn = latestTurn.getBuyNews() != null ? latestTurn.getBuyNews().getId() : -1L;
+
+        List<NewsResponseDto> response = new ArrayList<>();
+
+        // 4. 턴을 순회하며 DTO 생성
+        for (Turns turn : turns) {
+            List<GameNews> newsForThisTurn = newsByGroupId.getOrDefault(turn.getGroupId(), List.of());
+            LocalDate turnDate = turn.getTurnDate(); // 해당 턴의 날짜를 가져옴
+
+            if (turn.equals(latestTurn)) {
+                // 현재 턴: 무료 또는 구매한 뉴스만 상세 정보 포함
+                for (GameNews news : newsForThisTurn) {
+                    boolean isFree = news.getPrice() == null || news.getPrice() <= 0;
+                    boolean isPurchased = news.getId().equals(purchasedNewsIdOnLatestTurn);
+                    if (isFree || isPurchased) {
+                        response.add(NewsResponseDto.from(news, false, turnDate)); // 날짜 정보와 함께 DTO 생성
+                    }
+                }
+            } else {
+                // 과거 턴: 모든 뉴스 상세 정보 포함
+                for (GameNews news : newsForThisTurn) {
+                    response.add(NewsResponseDto.from(news, false, turnDate)); // 날짜 정보와 함께 DTO 생성
+                }
+            }
+        }
+        return response;
+    }
+
 
 }
