@@ -168,6 +168,7 @@ services:
       - KAFKA_BOOTSTRAP=kafka:9092
       - REDIS_HOST=redis
       - HTTP_PORT=9001
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
       - HDFS_URI=hdfs://hdfs-name:8020
       - HADOOP_CONF_DIR=/opt/conf
       - HADOOP_CLASSPATH=/opt/hadoop-lib/*
