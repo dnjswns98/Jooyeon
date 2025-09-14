@@ -407,5 +407,40 @@ public class GameService {
         return response;
     }
 
+    @Transactional
+    public NewsResponseDto buyNews(Long userId, Long newsId) {
+        // 1. 최신 턴 조회
+        Turns latestTurn = turnsRepository.findTopByUser_UserIdOrderByTurnDateDesc(userId)
+                .orElseThrow(() -> new IllegalStateException("게임 진행 정보가 없습니다."));
+
+        // 2. 해당 턴에 이미 구매한 뉴스가 있는지 확인
+        if (latestTurn.getBuyNews() != null) {
+            throw new IllegalStateException("이미 이번 턴에 뉴스를 구매했습니다.");
+        }
+
+        // 3. 구매할 뉴스 정보 조회
+        GameNews newsToBuy = gameNewsRepository.findById(newsId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 뉴스입니다."));
+
+        // 4. 무료 뉴스인지 확인
+        if (newsToBuy.getPrice() == null || newsToBuy.getPrice() <= 0) {
+            throw new IllegalArgumentException("무료 뉴스는 구매할 수 없습니다.");
+        }
+
+        // 5. 사용자 게임 정보 및 현금 확인
+        Games game = gameRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalStateException("게임 정보가 없습니다."));
+
+        if (game.getWithholding() < newsToBuy.getPrice()) {
+            throw new IllegalStateException("보유 현금이 부족합니다.");
+        }
+
+        // 6. 구매 처리
+        game.updateWithholding(game.getWithholding() - newsToBuy.getPrice());
+        latestTurn.setBuyNews(newsToBuy);
+
+        // 7. 구매한 뉴스 정보 반환 (전체 내용 공개)
+        return NewsResponseDto.from(newsToBuy, false, latestTurn.getTurnDate());
+    }
 
 }
