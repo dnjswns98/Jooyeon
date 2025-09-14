@@ -67,6 +67,12 @@ onMounted(() => {
     timeScale: {
       borderColor: '#E4E5E7',
       timeVisible: true, secondsVisible: false,
+      tickMarkFormatter: (time) => {
+        const date = new Date(time * 1000);
+        const month = date.getUTCMonth() + 1;
+        const day = date.getUTCDate();
+        return `${month}/${day}`;
+      }
     },
     rightPriceScale: { borderColor: '#E4E5E7' },
     leftPriceScale: { visible: false },

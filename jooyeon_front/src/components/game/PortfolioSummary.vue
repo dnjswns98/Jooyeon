@@ -1,19 +1,40 @@
 <script setup>
-const formatPrice = (num) => num.toLocaleString() + '원';
+import { computed } from 'vue';
+import { useGameStore } from '@/stores/game';
+
+const gameStore = useGameStore();
+
+const summary = computed(() => gameStore.portfolioSummary || {
+  profitRate: 0,
+  evalProfit: 0,
+  holdingsValue: 0,
+  seedMoney: 50000000,
+  availableCash: 50000000,
+  estimatedAsset: 50000000
+});
+
+const formatPrice = (num) => num ? num.toLocaleString() + '원' : '0원';
+const formatRate = (rate) => {
+  if (rate === undefined || rate === null) return '0.00%';
+  const sign = rate > 0 ? '+' : '';
+  return sign + rate.toFixed(2) + '%';
+};
 </script>
 
 <template>
   <div class="summary-container">
     <div class="return-rate-section">
       <span class="label">수익률</span>
-      <span class="rate positive">0.00%</span>
+      <span :class="['rate', summary.profitRate >= 0 ? 'positive' : 'negative']">
+        {{ formatRate(summary.profitRate) }}
+      </span>
     </div>
     <ul class="asset-details">
-      <li><span>평가손익</span><span>{{ formatPrice(0) }}</span></li>
-      <li><span>신고가</span><span>{{ formatPrice(0) }}</span></li>
-      <li><span>시드머니</span><span>{{ formatPrice(50000000) }}</span></li>
-      <li><span>주문가능</span><span>{{ formatPrice(50000000) }}</span></li>
-      <li><span>추정자산</span><span>{{ formatPrice(50000000) }}</span></li>
+      <li><span>평가손익</span><span>{{ formatPrice(summary.evalProfit) }}</span></li>
+      <li><span>잔고평가</span><span>{{ formatPrice(summary.holdingsValue) }}</span></li>
+      <li><span>시드머니</span><span>{{ formatPrice(summary.seedMoney) }}</span></li>
+      <li><span>주문가능</span><span>{{ formatPrice(summary.availableCash) }}</span></li>
+      <li><span>추정자산</span><span>{{ formatPrice(summary.estimatedAsset) }}</span></li>
     </ul>
   </div>
 </template>
