@@ -136,4 +136,13 @@ public class GameController {
     ) {
         return ResponseEntity.ok(gameService.getNewsArchive(user.getUserId()));
     }
+
+    @Operation(summary = "유료 뉴스 구매", description = "현재 턴의 유료 뉴스를 구매합니다. 턴당 한 번만 구매할 수 있습니다.")
+    @PostMapping("/news/buy")
+    public ResponseEntity<NewsResponseDto> buyNews(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @RequestBody jooyeon.application.game.dto.request.BuyNewsRequestDto request
+    ) {
+        return ResponseEntity.ok(gameService.buyNews(user.getUserId(), request.newsId()));
+    }
 }
