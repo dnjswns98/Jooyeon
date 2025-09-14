@@ -1,6 +1,7 @@
 package com.example.pushgw;
 
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.RedisURI;
 import io.lettuce.core.api.sync.RedisCommands;
 
 import java.util.HashMap;
@@ -10,8 +11,26 @@ public class RedisBus {
   private final RedisClient client;
   final RedisCommands<String,String> cmd;
 
+  //public RedisBus(String host, int port) {
+  //  this.client = RedisClient.create("redis://" + host + ":" + port);
+  //  this.cmd = client.connect().sync();
+  //}
+
   public RedisBus(String host, int port) {
-    this.client = RedisClient.create("redis://" + host + ":" + port);
+    String redisPassword = System.getenv("REDIS_PASSWORD");
+    
+    if (redisPassword != null && !redisPassword.trim().isEmpty()) {
+      // 패스워드가 있는 경우 (prod 환경)
+      RedisURI redisUri = RedisURI.Builder
+          .redis(host, port)
+          .withPassword(redisPassword.toCharArray())
+          .build();
+      this.client = RedisClient.create(redisUri);
+    } else {
+      // 패스워드가 없는 경우 (dev 환경)
+      this.client = RedisClient.create("redis://" + host + ":" + port);
+    }
+    
     this.cmd = client.connect().sync();
   }
 
