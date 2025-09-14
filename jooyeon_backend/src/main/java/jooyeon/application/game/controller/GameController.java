@@ -113,4 +113,21 @@ public class GameController {
     ) {
         return ResponseEntity.ok(gameService.getSummary(user.getUserId()));
     }
+
+
+    /**
+     * 현재 턴의 뉴스 목록을 조회합니다.
+     * 무료 뉴스는 전체 정보가, 유료 뉴스는 가격 정보만 제공됩니다.
+     * @param user 인증된 사용자 정보
+     * @return 뉴스 목록
+     */
+    @Operation(summary = "현재 턴 뉴스 조회", description = "현재 턴의 뉴스 목록을 조회합니다. 유료 뉴스는 가격만 제공됩니다.")
+    @GetMapping("/news")
+    public ResponseEntity<List<NewsResponseDto>> getNewsForCurrentTurn(
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        return ResponseEntity.ok(gameService.getNewsForCurrentTurn(user.getUserId()));
+    }
+
+
 }
