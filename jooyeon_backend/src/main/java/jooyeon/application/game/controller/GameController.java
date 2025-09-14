@@ -18,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -118,6 +119,7 @@ public class GameController {
     /**
      * 현재 턴의 뉴스 목록을 조회합니다.
      * 무료 뉴스는 전체 정보가, 유료 뉴스는 가격 정보만 제공됩니다.
+     *
      * @param user 인증된 사용자 정보
      * @return 뉴스 목록
      */
@@ -144,5 +146,25 @@ public class GameController {
             @RequestBody jooyeon.application.game.dto.request.BuyNewsRequestDto request
     ) {
         return ResponseEntity.ok(gameService.buyNews(user.getUserId(), request.newsId()));
+    }
+
+    @Operation(summary = "게임 존재 여부 확인", description = "현재 로그인한 유저의 게임 존재 여부 및 최신 턴 날짜 반환")
+    @GetMapping("/exists")
+    public ResponseEntity<LocalDate> checkGameExists(@AuthenticationPrincipal CustomUserDetails user) {
+        LocalDate latestTurnDate = gameService.checkGameExists(user.getUserId());
+        if (latestTurnDate != null) {
+            return ResponseEntity.ok(latestTurnDate);
+        } else {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @Operation(summary = "뉴스 상세 조회", description = "접근 가능한 뉴스(과거, 무료, 구매한 유료)의 상세 내용을 조회합니다.")
+    @GetMapping("/news/{newsId}")
+    public ResponseEntity<NewsDetailResponseDto> getNewsDetails(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable Long newsId
+    ) {
+        return ResponseEntity.ok(gameService.getNewsDetails(user.getUserId(), newsId));
     }
 }

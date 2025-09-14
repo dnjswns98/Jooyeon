@@ -350,7 +350,7 @@ public class GameService {
         return newsList.stream()
                 .map(news -> {
                     boolean isPaid = news.getPrice() != null && news.getPrice() > 0;
-                    return NewsResponseDto.from(news, isPaid,turnDate);
+                    return NewsResponseDto.from(news, isPaid,turnDate, true);
                 })
                 .collect(Collectors.toList());
     }
@@ -359,13 +359,13 @@ public class GameService {
         Users user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다: " + userId));
 
-        // 1. 최신 10개 턴 조회
+        // 1. 최신 10개 턴 조회 (내림차순)
         LocalDate endDate = turnsRepository.findLatestTurnDateByUserId(userId);
         if (endDate == null) {
             return List.of();
         }
         LocalDate startDate = endDate.minusDays(9);
-        List<Turns> turns = turnsRepository.findByUserAndTurnDateBetweenOrderByTurnDateAsc(user, startDate, endDate);
+        List<Turns> turns = turnsRepository.findByUserAndTurnDateBetweenOrderByTurnDateDesc(user, startDate, endDate);
 
         if (turns.isEmpty()) {
             return List.of();
@@ -377,13 +377,13 @@ public class GameService {
                 .stream()
                 .collect(Collectors.groupingBy(GameNews::getGroupId));
 
-        // 3. 최신 턴 정보 확인 (구매한 뉴스 ID 확인)
-        Turns latestTurn = turns.get(turns.size() - 1);
+        // 3. 최신 턴 정보 확인 (내림차순이므로 첫 번째 요소가 최신 턴)
+        Turns latestTurn = turns.get(0);
         final Long purchasedNewsIdOnLatestTurn = latestTurn.getBuyNews() != null ? latestTurn.getBuyNews().getId() : -1L;
 
         List<NewsResponseDto> response = new ArrayList<>();
 
-        // 4. 턴을 순회하며 DTO 생성
+        // 4. 턴을 순회하며 DTO 생성 (이미 내림차순으로 정렬되어 있음)
         for (Turns turn : turns) {
             List<GameNews> newsForThisTurn = newsByGroupId.getOrDefault(turn.getGroupId(), List.of());
             LocalDate turnDate = turn.getTurnDate(); // 해당 턴의 날짜를 가져옴
@@ -394,13 +394,13 @@ public class GameService {
                     boolean isFree = news.getPrice() == null || news.getPrice() <= 0;
                     boolean isPurchased = news.getId().equals(purchasedNewsIdOnLatestTurn);
                     if (isFree || isPurchased) {
-                        response.add(NewsResponseDto.from(news, false, turnDate)); // 날짜 정보와 함께 DTO 생성
+                        response.add(NewsResponseDto.from(news, false, turnDate,true)); // 날짜 정보와 함께 DTO 생성
                     }
                 }
             } else {
                 // 과거 턴: 모든 뉴스 상세 정보 포함
                 for (GameNews news : newsForThisTurn) {
-                    response.add(NewsResponseDto.from(news, false, turnDate)); // 날짜 정보와 함께 DTO 생성
+                    response.add(NewsResponseDto.from(news, false, turnDate,false)); // 날짜 정보와 함께 DTO 생성
                 }
             }
         }
@@ -440,7 +440,48 @@ public class GameService {
         latestTurn.setBuyNews(newsToBuy);
 
         // 7. 구매한 뉴스 정보 반환 (전체 내용 공개)
-        return NewsResponseDto.from(newsToBuy, false, latestTurn.getTurnDate());
+        return NewsResponseDto.from(newsToBuy, false, latestTurn.getTurnDate(),true);
     }
 
+    public LocalDate checkGameExists(Long userId) {
+        return turnsRepository.findLatestTurnDateByUserId(userId);
+    }
+
+    @Transactional(readOnly = true)
+    public NewsDetailResponseDto getNewsDetails(Long userId, Long newsId) {
+        // 1. 뉴스 정보 조회
+        GameNews newsToView = gameNewsRepository.findById(newsId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 뉴스입니다."));
+
+        // 2. 해당 뉴스가 속한 턴 정보 조회
+        Turns newsTurn = turnsRepository.findByUser_UserIdAndGroupId(userId, newsToView.getGroupId())
+                .orElseThrow(() -> new IllegalStateException("뉴스에 대한 접근 권한을 확인할 수 없습니다."));
+
+        // 3. 사용자의 최신 턴 날짜 조회
+        LocalDate latestTurnDate = turnsRepository.findLatestTurnDateByUserId(userId);
+
+        // 4. 접근 권한 확인
+        boolean hasAccess = false;
+        boolean detail = false;
+        if (newsTurn.getTurnDate().isBefore(latestTurnDate)) {
+            // 과거 턴의 뉴스는 항상 접근 가능
+            hasAccess = true;
+            detail = true;
+        } else if (newsTurn.getTurnDate().equals(latestTurnDate)) {
+            // 현재 턴의 뉴스는 무료이거나 구매한 경우 접근 가능
+            boolean isFree = newsToView.getPrice() == null || newsToView.getPrice() <= 0;
+            boolean isPurchased = newsTurn.getBuyNews() != null && newsTurn.getBuyNews().getId().equals(newsId);
+            if (isFree || isPurchased) {
+                hasAccess = true;
+                detail = false;
+            }
+        }
+
+        if (!hasAccess) {
+            throw new IllegalStateException("이 뉴스에 대한 접근 권한이 없습니다. 먼저 구매해야 할 수 있습니다.");
+        }
+
+        // 5. DTO로 변환하여 반환
+        return NewsDetailResponseDto.from(newsToView, detail);
+    }
 }

@@ -23,6 +23,7 @@ public interface TurnsRepository extends JpaRepository<Turns, Long> {
     boolean existsByUserAndTurnDate(Users user, LocalDate turnDate);
 
     List<Turns> findByUserAndTurnDateBetweenOrderByTurnDateAsc(Users user, LocalDate start, LocalDate end);
+    List<Turns> findByUserAndTurnDateBetweenOrderByTurnDateDesc(Users user, LocalDate start, LocalDate end);
 
     @Query("""
         select t.groupId
@@ -50,4 +51,6 @@ public interface TurnsRepository extends JpaRepository<Turns, Long> {
      * @return 가장 최근 Turns 엔티티
      */
     Optional<Turns> findTopByUser_UserIdOrderByTurnDateDesc(Long userId);
+
+    Optional<Turns> findByUser_UserIdAndGroupId(Long userId, Long groupId);
 }

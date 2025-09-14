@@ -1,34 +1,73 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch, onMounted, computed } from 'vue';
+import { getStocks, getHoldings } from '@/api/game/gameApi';
+import { useGameStore } from '@/stores/game';
 
-// '실시간 주가', '내 보유 주식' 탭의 활성 상태를 관리합니다.
 const activeTab = ref('realtime'); // 'realtime' 또는 'owned'
+const stocks = ref([]);
+const searchQuery = ref('');
+const gameStore = useGameStore();
 
-// 표시할 주식 데이터 예시입니다.
-const stocks = ref([
-  { id: '005930', name: '삼성전자', price: 71200, change: 2.8 },
-  { id: '000660', name: 'SK하이닉스', price: 92300, change: 3.7 },
-  { id: '035420', name: 'NAVER', price: 178500, change: -3.5 },
-  { id: '035720', name: '카카오', price: 45600, change: 1.2 },
-]);
+const selectedStockCode = computed(() => gameStore.selectedStockCode);
 
-// 숫자를 통화 형식(예: 71,200)으로 변환하는 함수입니다.
-const formatPrice = (price) => {
-  return price.toLocaleString();
+const formatPrice = (price) => price ? price.toLocaleString() : '0';
+const formatChange = (rate) => {
+  if (rate === null || rate === undefined) return '0.00%';
+  const sign = rate > 0 ? '+' : '';
+  return sign + rate.toFixed(2) + '%';
 };
+
+let debounceTimer;
+const fetchStocks = async () => {
+  try {
+    const apiCall = activeTab.value === 'realtime' ? getStocks : getHoldings;
+    const response = await apiCall(searchQuery.value);
+    stocks.value = response.data.map(stock => ({
+      id: stock.stockCode,
+      name: stock.stockName,
+      price: activeTab.value === 'realtime' ? stock.closePrice : stock.avgPrice, // 보유주식은 평단가 표시
+      change: stock.changeRate !== undefined ? stock.changeRate : stock.plRate, // 보유주식은 수익률 표시
+    }));
+    // Select the first stock by default if list is not empty
+    if (stocks.value.length > 0 && !gameStore.selectedStockCode) {
+      gameStore.selectStock(stocks.value[0]);
+    }
+  } catch (error) {
+    console.error(`Failed to fetch ${activeTab.value} stocks:`, error);
+    stocks.value = []; // 에러 발생 시 목록 비우기
+  }
+};
+
+const handleStockClick = (stock) => {
+  gameStore.selectStock(stock);
+};
+
+onMounted(fetchStocks);
+
+watch(activeTab, () => {
+    searchQuery.value = ''; // 탭 변경 시 검색어 초기화
+    fetchStocks();
+});
+
+watch(searchQuery, () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    fetchStocks();
+  }, 300); // 300ms 디바운스
+});
 </script>
 
 <template>
   <div class="stock-list-container">
     <div class="tabs">
-      <button 
-        :class="{ active: activeTab === 'realtime' }" 
+      <button
+        :class="{ active: activeTab === 'realtime' }"
         @click="activeTab = 'realtime'"
       >
         실시간 주가
       </button>
-      <button 
-        :class="{ active: activeTab === 'owned' }" 
+      <button
+        :class="{ active: activeTab === 'owned' }"
         @click="activeTab = 'owned'"
       >
         내 보유 주식
@@ -36,15 +75,17 @@ const formatPrice = (price) => {
     </div>
 
     <div class="search-bar">
-      <svg class="search-icon" xmlns="http://www.w.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
-      <input type="text" placeholder="종목을 검색하세요">
+      <input type="text" v-model="searchQuery" placeholder="종목을 검색하세요">
     </div>
 
     <ul class="stock-list">
-      <li v-for="stock in stocks" :key="stock.id" class="stock-item">
+      <li v-for="stock in stocks" :key="stock.id" class="stock-item"
+          :class="{ selected: stock.id === selectedStockCode }"
+          @click="handleStockClick(stock)">
         <div class="stock-info">
           <span class="stock-name">{{ stock.name }}</span>
           <span class="stock-id">{{ stock.id }}</span>
@@ -52,7 +93,7 @@ const formatPrice = (price) => {
         <div class="stock-price-info">
           <span class="price">{{ formatPrice(stock.price) }}원</span>
           <span :class="['change', stock.change >= 0 ? 'positive' : 'negative']">
-            {{ stock.change > 0 ? '+' : '' }}{{ stock.change.toFixed(1) }}%
+            {{ formatChange(stock.change) }}
           </span>
         </div>
       </li>
@@ -71,7 +112,6 @@ const formatPrice = (price) => {
   font-family: "Noto Sans KR", sans-serif;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
   box-sizing: border-box;
-  height: 100%; /* 부모로부터 높이를 100% 받음 */
   display: flex;
   flex-direction: column;
 }
@@ -139,15 +179,26 @@ const formatPrice = (price) => {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  flex-grow: 1; 
-  overflow-y: auto; 
 }
 
 .stock-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 0;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.stock-item:hover {
+  background-color: #f7f8fa;
+}
+
+.stock-item.selected {
+  background-color: #eef2ff;
+  border: 1px solid #4a90e2;
+  padding: 7px; /* Adjust padding because of border */
 }
 
 .stock-info {
