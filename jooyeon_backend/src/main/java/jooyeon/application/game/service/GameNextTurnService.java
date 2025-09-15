@@ -87,6 +87,6 @@ public class GameNextTurnService {
         game.nextDay();
 
         // 7) 응답: 새 턴 날짜 + 선택된 그룹
-        return new NextTurnResponseDto(next, groupId);
+        return new NextTurnResponseDto(next);
     }
 }
