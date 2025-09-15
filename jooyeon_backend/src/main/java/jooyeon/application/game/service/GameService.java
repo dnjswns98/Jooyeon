@@ -322,6 +322,19 @@ public class GameService {
         return Math.round((numerator * 10000.0 / denom)) / 100.0;
     }
 
+    @Transactional
+    public void deleteGame(Long userId) {
+        Users user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자: " + userId));
+
+        if (gameRepository.findById(userId).isPresent()) {
+            gameHoldingsRepository.deleteAllByUser(user);   // 보유종목
+            gameChartsRepository.deleteAllByUserId(userId);  // 차트(턴 FK)
+            turnsRepository.deleteAllByUser(user);          // 턴
+            gameRepository.deleteById(userId);             // 게임
+        }
+    }
+
     /**
      * 사용자의 현재 턴에 해당하는 뉴스 목록을 조회합니다.
      * <p>
