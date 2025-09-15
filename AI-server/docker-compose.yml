@@ -38,7 +38,7 @@ services:
     ports:
       - "${CHROMA_PORT_EXTERNAL}:${CHROMA_PORT_INTERNAL}"
     volumes:
-      - ./chroma_db:/data
+      - ./chroma_db:/data:ro
     environment:
       - CHROMA_SERVER_HOST=${HOST}
       - CHROMA_SERVER_HTTP_PORT=${CHROMA_PORT_INTERNAL}
