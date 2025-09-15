@@ -4,6 +4,9 @@ networks:
 
 services:
   backend:
+    build:
+      context: ./jooyeon_backend
+      dockerfile: Dockerfile
     image: jooyeon-backend:latest
     container_name: backend
     expose:
