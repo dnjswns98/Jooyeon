@@ -147,6 +147,7 @@ public class GameService {
 
                 holding.getStock().getStockCode(),
                 holding.getStock().getName(),
+                chart.getClose(),
                 holding.getQuantity(),
                 holding.getTotalPrice(),
                 holding.getAvgPrice(),
@@ -197,6 +198,7 @@ public class GameService {
         return new HoldingResponseDto(
                 holding.getStock().getStockCode(),
                 holding.getStock().getName(),
+                chart.getClose(),
                 holding.getQuantity(),
                 holding.getTotalPrice(),
                 holding.getAvgPrice(),
@@ -251,7 +253,7 @@ public class GameService {
             long diff   = curr - avg;                 // 현재시세 - 평단가
             Double rate = changeRate(avg, curr);      // 수익률(%)
 
-            list.add(new HoldingResponseDto(code, name, qty, total, avg, diff, rate));
+            list.add(new HoldingResponseDto(code, name, curr, qty, total, avg, diff, rate));
         }
         return list;
     }
