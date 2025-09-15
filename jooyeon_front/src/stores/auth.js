@@ -39,7 +39,6 @@ export const useAuthStore = defineStore('auth', () => {
     const router = useRouter();
 
     function login(newAccessToken, newRefreshToken) {
-        console.log('Saving refreshToken to store:', newRefreshToken);
         localStorage.setItem('accessToken', newAccessToken);
         localStorage.setItem('refreshToken', newRefreshToken);
         accessToken.value = newAccessToken;

@@ -31,8 +31,8 @@ http.interceptors.response.use(
     const originalRequest = error.config;
     const authStore = useAuthStore();
 
-    // 401 에러이고, 재시도한 요청이 아닐 경우
-    if (error.response.status === 401 && !originalRequest._retry) {
+    // 401 에러이고, 재시도한 요청이 아니며, 재발급 요청이 아닌 경우
+    if (error.response.status === 401 && !originalRequest._retry && originalRequest.url !== '/api/v1/auth/reissue') {
       originalRequest._retry = true; // 재시도 플래그 설정
 
       try {

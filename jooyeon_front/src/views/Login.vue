@@ -36,7 +36,6 @@ const authStore = useAuthStore();
 const handleLogin = async () => {
   try {
     const response = await apiLogin(email.value, password.value);
-    console.log('Login API response:', response.data);
     const { accessToken, refreshToken } = response.data;
 
     authStore.login(accessToken, refreshToken);
