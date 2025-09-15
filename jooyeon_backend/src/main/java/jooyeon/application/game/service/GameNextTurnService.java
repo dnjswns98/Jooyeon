@@ -28,6 +28,8 @@ public class GameNextTurnService {
     private final UserRepository userRepo;
     private final FastApiClient fastApi;
 
+    private final GameService gameService;
+
     /**
      * 다음 턴:
      *  - 마지막 턴 +1 생성
@@ -52,6 +54,15 @@ public class GameNextTurnService {
         LocalDate drop = last.minusDays(9);
         LocalDate rangeStart = drop;
         LocalDate rangeEnd   = last;
+
+        LocalDate finishedAt = game.getFinishedAt();
+
+        // last >= finishedAt 이면 종료
+        if (finishedAt != null && !last.isBefore(finishedAt)) {
+            gameService.deleteGame(uid);
+
+            return new NextTurnResponseDto(null, null);
+        }
 
         // 1) 미사용 groupId 선택
         List<Long> all = new ArrayList<>(newsRepo.findAllDistinctGroupIds());
@@ -87,6 +98,6 @@ public class GameNextTurnService {
         game.nextDay();
 
         // 7) 응답: 새 턴 날짜 + 선택된 그룹
-        return new NextTurnResponseDto(next);
+        return new NextTurnResponseDto(next, game.getFinishedAt());
     }
 }
