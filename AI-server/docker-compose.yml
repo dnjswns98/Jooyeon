@@ -35,6 +35,8 @@ services:
 
   chromadb:
     image: chromadb/chroma:1.0.20
+    entrypoint: []
+    command: ["chroma", "run", "--host", "${HOST}", "--port", "${CHROMA_PORT_INTERNAL}", "--path", "/data"]
     ports:
       - "${CHROMA_PORT_EXTERNAL}:${CHROMA_PORT_INTERNAL}"
     volumes:
