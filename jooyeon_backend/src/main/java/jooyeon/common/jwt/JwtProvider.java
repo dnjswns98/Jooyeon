@@ -18,7 +18,11 @@ import jakarta.annotation.PostConstruct;
 @Component
 public class JwtProvider {
 
-    private final long EXPIRE_SECONDS = 60 * 60 * 1000; // 1시간
+    @Value("${spring.jwt.access-token-expiration-ms}")
+    private long ACCESS_TOKEN_EXPIRE_SECONDS;
+
+    @Value("${spring.jwt.refresh-token-expiration-ms}")
+    private long REFRESH_TOKEN_EXPIRE_SECONDS;
 
     @Value("${spring.jwt.secret}")
     private String SECRET_KEY;
@@ -32,7 +36,7 @@ public class JwtProvider {
 
     public String generateToken(JwtUserDto user) {
         Date now = new Date();
-        Date expiry = new Date(now.getTime() + EXPIRE_SECONDS);
+        Date expiry = new Date(now.getTime() + ACCESS_TOKEN_EXPIRE_SECONDS);
 
         return Jwts.builder()
                 .setSubject(String.valueOf(user.getUserId()))
@@ -46,7 +50,7 @@ public class JwtProvider {
 
     public String generateRefreshToken(JwtUserDto user) {
         Date now = new Date();
-        Date expiry = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000); // 7일
+        Date expiry = new Date(now.getTime() + REFRESH_TOKEN_EXPIRE_SECONDS);
 
         return Jwts.builder()
                 .setSubject(String.valueOf(user.getUserId()))

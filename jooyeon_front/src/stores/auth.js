@@ -39,6 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
     const router = useRouter();
 
     function login(newAccessToken, newRefreshToken) {
+        console.log('Saving refreshToken to store:', newRefreshToken);
         localStorage.setItem('accessToken', newAccessToken);
         localStorage.setItem('refreshToken', newRefreshToken);
         accessToken.value = newAccessToken;
@@ -59,5 +60,10 @@ export const useAuthStore = defineStore('auth', () => {
         router.push('/login');
     }
 
-    return { accessToken, refreshToken, nickname, login, logout };
+    function setAccessToken(newAccessToken) {
+        localStorage.setItem('accessToken', newAccessToken);
+        accessToken.value = newAccessToken;
+    }
+
+    return { accessToken, refreshToken, nickname, login, logout, setAccessToken };
 });

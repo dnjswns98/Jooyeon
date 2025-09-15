@@ -93,7 +93,7 @@ const handleLogout = () => {
   border: 1px solid #E4E5E7;
   background: #F7F8FA;
   box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.10), 0 1px 3px 0 rgba(0, 0, 0, 0.10);
-  padding: 0em 1.5em;
+  padding: 1em 1.5em;
   position: relative;
   z-index: 2;
 }

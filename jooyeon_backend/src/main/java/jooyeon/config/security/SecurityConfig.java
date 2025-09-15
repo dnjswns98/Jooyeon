@@ -3,6 +3,7 @@ package jooyeon.config.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -11,6 +12,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -23,12 +25,12 @@ import java.util.List;
 @EnableMethodSecurity(securedEnabled = true)
 @RequiredArgsConstructor
 public class SecurityConfig {
-    private final SecurityHttpConfigurer securityHttpConfigurer;
     private final CustomAuthenticationFilter customAuthenticationFilter;
 
 
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/**",
+            "/api/v1/user/regist"
     };
 
     private static final String[] OPEN_API_ENDPOINT = {
@@ -54,11 +56,11 @@ public class SecurityConfig {
                     auth
                             .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
                             .requestMatchers(OPEN_API_ENDPOINT).permitAll()
-                            .anyRequest().permitAll(); // 임시로 모든 요청 허용
-                });
-
-        http.with(securityHttpConfigurer, configurer -> {
-        });
+                            .anyRequest().authenticated(); // 모든 요청에 인증 요구
+                })
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                );
 
         http.addFilterBefore(customAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

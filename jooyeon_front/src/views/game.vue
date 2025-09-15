@@ -106,19 +106,17 @@ onMounted(checkStatus);
   gap: 24px;
   min-height: 0;
 }
-
 .stock-list-panel {
   flex-grow: 1;
   overflow-y: auto;
 }
 
 .chart-panel {
-  flex-grow: 1;
+  flex: 1 1;
 }
 
 .news-panel {
-  flex: 0 1 350px; /* Do not grow, shrink if needed, start at 350px */
-  min-height: 0;
+  flex: 1 1;
   overflow-y: auto;
   background-color: #FFFFFF;
   border: 1px solid #E4E5E7;
