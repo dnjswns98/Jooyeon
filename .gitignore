@@ -182,3 +182,18 @@ $RECYCLE.BIN/
 secrets/
 
 */target/
+
+
+# SSL 인증서 및 키 파일들
+nginx/ssl/
+*.pem
+*.key
+*.crt
+*.csr
+
+# Let's Encrypt 관련 파일들
+nginx/ssl/accounts/
+nginx/ssl/archive/
+nginx/ssl/live/
+nginx/ssl/renewal/
+nginx/ssl/renewal-hooks/
