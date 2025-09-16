@@ -29,4 +29,12 @@ public class Stocks {
 
     @Column(name = "list_date")
     private LocalDate listDate;
+
+    public enum ExchangeCode {
+        KOSPI, KOSDAQ
+    }
+
+    public enum StockStatus {
+        ACTIVE, HALTED, DELISTED
+    }
 }
