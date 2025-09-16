@@ -26,10 +26,16 @@ public record NewsResponseDto(
      * @param isPaid 유료 뉴스 여부
      * @return 변환된 NewsResponseDto
      */
-    public static NewsResponseDto from(GameNews news, boolean isPaid, LocalDate turnDate) {
-        if (isPaid) {
-            return new NewsResponseDto(news.getId(), turnDate, null, null, null, news.getPrice(), null);
-        } else {
+    public static NewsResponseDto from(GameNews news, boolean isPaid, LocalDate turnDate, boolean now) {
+        if(now)
+        {
+            if (isPaid) {
+                return new NewsResponseDto(news.getId(), turnDate, null, null, null, news.getPrice(), null);
+            } else {
+                return new NewsResponseDto(news.getId(), turnDate, news.getTitle(), news.getContent(), null, news.getPrice(), null);
+            }
+        }
+        else {
             return new NewsResponseDto(news.getId(), turnDate, news.getTitle(), news.getContent(), news.getReview(), news.getPrice(), news.getStatus());
         }
     }

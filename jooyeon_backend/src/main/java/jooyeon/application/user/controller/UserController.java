@@ -1,5 +1,6 @@
 package jooyeon.application.user.controller;
 
+import jooyeon.application.game.service.GameService;
 import jooyeon.application.user.dto.RegistRequestDto;
 import jooyeon.application.user.dto.RegistResponseDto;
 import jooyeon.application.user.service.UserService;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
-    private final JwtProvider jwtProvider;
+    private final GameService gameService;
 
     @PostMapping("/regist")
     public ResponseEntity<RegistResponseDto> registerAmbulance(@RequestBody RegistRequestDto request) {
@@ -30,6 +31,7 @@ public class UserController {
         if (user == null) {
             return ResponseEntity.status(401).build();
         }
+        gameService.deleteGame(user.getUserId());
         userService.deleteUser(user.getUserId());
         return ResponseEntity.ok().build();
     }

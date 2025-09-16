@@ -1,7 +1,7 @@
 
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-
+import "@/asset/reset.css"
 import App from './App.vue'
 import router from './router'
 

@@ -4,5 +4,5 @@ import java.time.LocalDate;
 
 public record NextTurnResponseDto(
         LocalDate turnDate,
-        Long groupId
+        LocalDate finishedAt
 ) {}

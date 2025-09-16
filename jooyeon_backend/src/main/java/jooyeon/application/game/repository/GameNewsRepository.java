@@ -24,7 +24,7 @@ public interface GameNewsRepository extends JpaRepository<GameNews, Long> {
      * @param groupIds 뉴스 그룹 ID 목록
      * @return 해당 그룹들의 모든 GameNews 엔티티 목록
      */
-    @Query("select gn from GameNews gn where gn.groupId in :groupIds")
+    @Query("select gn from GameNews gn where gn.groupId in :groupIds order by gn.id desc")
     List<GameNews> findAllByGroupIdIn(@Param("groupIds") List<Long> groupIds);
 
 }

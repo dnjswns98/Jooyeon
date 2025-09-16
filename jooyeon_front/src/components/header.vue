@@ -1,12 +1,20 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { RouterLink } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
 
 const isMenuOpen = ref(false);
+const authStore = useAuthStore();
 
+const nickname = computed(() => authStore.nickname);
+const isLoggedIn = computed(() => !!authStore.accessToken);
 
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value;
+};
+
+const handleLogout = () => {
+  authStore.logout();
 };
 </script>
 
@@ -28,12 +36,12 @@ const toggleMenu = () => {
 
       <div class="nav-links" :class="{ open: isMenuOpen }">
         <ul class="menu">
-            <li><RouterLink to="/">홈</RouterLink></li>
-            <li><RouterLink to="/news">뉴스</RouterLink></li>
-            <li><RouterLink to="/stock-picker">주식골라보기</RouterLink></li>
-            <li><RouterLink to="/my-account">내계좌</RouterLink></li>
-            <li><RouterLink to="/game">주식게임</RouterLink></li>
-        </ul>        
+          <li><RouterLink to="/">홈</RouterLink></li>
+          <li><RouterLink to="/news">뉴스</RouterLink></li>
+          <li><RouterLink to="/stock-picker">주식골라보기</RouterLink></li>
+          <li><RouterLink to="/my-account">내계좌</RouterLink></li>
+          <li><RouterLink to="/game">주식게임</RouterLink></li>
+        </ul>
 
         <div class="right-actions">
           <button class="theme-toggle">
@@ -58,9 +66,13 @@ const toggleMenu = () => {
             </div>
             <input type="text" placeholder="종목을 검색하세요"/>
           </div>
-          <button class="login">
-            로그인
-          </button>
+          <div v-if="isLoggedIn" class="user-info">
+            <span class="nickname">{{ nickname }}님</span>
+            <button @click="handleLogout" class="login">로그아웃</button>
+          </div>
+          <router-link v-else to="/login" custom v-slot="{ navigate }">
+            <button @click="navigate" class="login">로그인</button>
+          </router-link>
         </div>
       </div>
 
@@ -75,78 +87,78 @@ const toggleMenu = () => {
 
 <style scoped>
 .header{
-    display: flex;
-    align-items: center;
-    border-radius: 12px;
-    border: 1px solid #E4E5E7;
-    background: #F7F8FA; 
-    box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.10), 0 1px 3px 0 rgba(0, 0, 0, 0.10);
-    padding: 0em 1.5em; 
-    position: relative; 
-    z-index: 2; 
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  border: 1px solid #E4E5E7;
+  background: #F7F8FA;
+  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.10), 0 1px 3px 0 rgba(0, 0, 0, 0.10);
+  padding: 1em 1.5em;
+  position: relative;
+  z-index: 2;
 }
 nav{
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
 }
 .header .logo{
-    display: flex;
-    align-items: center;
+  display: flex;
+  align-items: center;
 }
 .header h1{
-    color: #242930;
-    font-family: "Noto Sans KR", sans-serif;
-    font-size: 1.5em; 
-    font-style: normal;
-    font-weight: 700;
+  color: #242930;
+  font-family: "Noto Sans KR", sans-serif;
+  font-size: 1.5em;
+  font-style: normal;
+  font-weight: 700;
 }
 .logo_icon{
-    border-radius: 50%;
-    background: #008D52;
-    padding: 0.5em;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-right :0.5em;
+  border-radius: 50%;
+  background: #008D52;
+  padding: 0.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right :0.5em;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  justify-content: space-between; 
-  flex-grow: 1; 
-  margin: 0 2em; 
+  justify-content: space-between;
+  flex-grow: 1;
+  margin: 0 2em;
 }
 
 .right-actions {
   display: flex;
   align-items: center;
-  gap: 12px; 
+  gap: 12px;
 }
 
 
 .menu{
-    display: flex;
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    gap: 1em; 
+  display: flex;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 1em;
 }
 .menu li{
-    padding: 0.5em 0.25em; 
-    border-bottom: 2px solid transparent; 
+  padding: 0.5em 0.25em;
+  border-bottom: 2px solid transparent;
 }
 .menu li a{
-    text-decoration: none;
-    color: #5E6165; 
-    font-weight: 500;
-    white-space: nowrap;
-    transition: color 0.2s;
+  text-decoration: none;
+  color: #5E6165;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 0.2s;
 }
 .menu li:hover a {
-    color: #242930;
+  color: #242930;
 }
 
 
@@ -158,51 +170,51 @@ nav{
 
 
 .theme-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background-color: #ECEFF1;
-    border: none;
-    cursor: pointer;
-    color: #5E6165;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: #ECEFF1;
+  border: none;
+  cursor: pointer;
+  color: #5E6165;
 }
 .search{
-    display: flex;
-    align-items: center;
-    border-radius: 8px;
-    background: white;
-    padding: 0.5em 1em;
-    border: 1px solid #E4E5E7;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  background: white;
+  padding: 0.5em 1em;
+  border: 1px solid #E4E5E7;
 }
 .search input{
-    border: none;
-    outline: none;
-    margin-left: 5px;
-    width: 150px;
-    background: transparent;
+  border: none;
+  outline: none;
+  margin-left: 5px;
+  width: 150px;
+  background: transparent;
 }
-.search_icon { 
+.search_icon {
   display: flex;
   align-items: center;
 }
 .login{
-    border: none; 
-    border-radius: 6px;
-    background: #2B7FFF;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    color: #FFF;
-    padding: 0.6em 1.2em;
-    text-align: center;
-    font-family: "Noto Sans KR", sans-serif;
-    font-size: 14px;
-    font-style: normal;
-    font-weight: 500;
-    line-height: 20px;
-    cursor: pointer;
-    white-space: nowrap;
+  border: none;
+  border-radius: 6px;
+  background: #2B7FFF;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  color: #FFF;
+  padding: 0.6em 1.2em;
+  text-align: center;
+  font-family: "Noto Sans KR", sans-serif;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 20px;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .hamburger {
@@ -234,7 +246,7 @@ nav{
   .header {
     padding: 0.75em 1em;
   }
-  
+
   .hamburger {
     display: flex;
   }
@@ -256,11 +268,11 @@ nav{
     border-radius: 0 0 12px 12px;
     margin: 0;
   }
-  
+
   .nav-links.open {
     display: flex;
   }
-  
+
   .menu {
     flex-direction: column;
     width: 100%;
@@ -268,17 +280,17 @@ nav{
     padding: 1em 0;
     gap: 0;
   }
-  
+
   .menu li {
     text-align: center;
     margin: 0;
     padding: 0.75em 1em;
     border-bottom: 1px solid #E4E5E7;
   }
-   .menu li.active {
-       border-bottom: 1px solid #E4E5E7; 
-       background-color: #e4e5e7;
-   }
+  .menu li.active {
+    border-bottom: 1px solid #E4E5E7;
+    background-color: #e4e5e7;
+  }
   .menu li:last-child {
     border-bottom: none;
   }
@@ -290,10 +302,10 @@ nav{
     gap: 1em;
     border-top: 1px solid #E4E5E7;
   }
-  
+
   .search {
     width: 100%;
-    box-sizing: border-box; 
+    box-sizing: border-box;
   }
   .search input {
     width: 100%;
@@ -303,7 +315,7 @@ nav{
     width: 100%;
   }
   .theme-toggle {
-      display: none; 
+    display: none;
   }
 }
 </style>

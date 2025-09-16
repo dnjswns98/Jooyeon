@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jooyeon.application.game.dto.request.StockRequestDto;
 import jooyeon.application.game.dto.response.*;
 import jooyeon.application.game.dto.fastapi.DayBarDto;
+import jooyeon.application.game.service.GameNewsService;
 import jooyeon.application.game.service.GameNextTurnService;
 import jooyeon.application.game.service.GameService;
 import jooyeon.application.game.service.GameStartService;
@@ -18,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -30,6 +32,7 @@ public class GameController {
     private final GameService gameService;
     private final GameStartService gameStartService;
     private final GameNextTurnService gameNextTurnService;
+    private final GameNewsService gameNewsService;
 
     @Operation(summary = "게임 시작", description = "게임 초기 세팅 진행")
     @PostMapping("/start")
@@ -114,10 +117,21 @@ public class GameController {
         return ResponseEntity.ok(gameService.getSummary(user.getUserId()));
     }
 
+    @Operation(summary = "게임 존재 여부 확인", description = "현재 로그인한 유저의 게임 존재 여부 및 최신 턴 날짜 반환")
+    @GetMapping("/exists")
+    public ResponseEntity<LocalDate> checkGameExists(@AuthenticationPrincipal CustomUserDetails user) {
+        LocalDate latestTurnDate = gameService.checkGameExists(user.getUserId());
+        if (latestTurnDate != null) {
+            return ResponseEntity.ok(latestTurnDate);
+        } else {
+            return ResponseEntity.notFound().build();
+        }
+    }
 
     /**
      * 현재 턴의 뉴스 목록을 조회합니다.
      * 무료 뉴스는 전체 정보가, 유료 뉴스는 가격 정보만 제공됩니다.
+     *
      * @param user 인증된 사용자 정보
      * @return 뉴스 목록
      */
@@ -126,7 +140,7 @@ public class GameController {
     public ResponseEntity<List<NewsResponseDto>> getNewsForCurrentTurn(
             @AuthenticationPrincipal CustomUserDetails user
     ) {
-        return ResponseEntity.ok(gameService.getNewsForCurrentTurn(user.getUserId()));
+        return ResponseEntity.ok(gameNewsService.getNewsForCurrentTurn(user.getUserId()));
     }
 
     @Operation(summary = "뉴스 기록 조회 (최신 10턴)", description = "지난 9턴의 모든 뉴스와 현재 턴의 공개된(무료 또는 구매한) 뉴스를 조회합니다.")
@@ -134,7 +148,7 @@ public class GameController {
     public ResponseEntity<List<NewsResponseDto>> getNewsArchive(
             @AuthenticationPrincipal CustomUserDetails user
     ) {
-        return ResponseEntity.ok(gameService.getNewsArchive(user.getUserId()));
+        return ResponseEntity.ok(gameNewsService.getNewsArchive(user.getUserId()));
     }
 
     @Operation(summary = "유료 뉴스 구매", description = "현재 턴의 유료 뉴스를 구매합니다. 턴당 한 번만 구매할 수 있습니다.")
@@ -143,6 +157,15 @@ public class GameController {
             @AuthenticationPrincipal CustomUserDetails user,
             @RequestBody jooyeon.application.game.dto.request.BuyNewsRequestDto request
     ) {
-        return ResponseEntity.ok(gameService.buyNews(user.getUserId(), request.newsId()));
+        return ResponseEntity.ok(gameNewsService.buyNews(user.getUserId(), request.newsId()));
+    }
+
+    @Operation(summary = "뉴스 상세 조회", description = "접근 가능한 뉴스(과거, 무료, 구매한 유료)의 상세 내용을 조회합니다.")
+    @GetMapping("/news/{newsId}")
+    public ResponseEntity<NewsDetailResponseDto> getNewsDetails(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable Long newsId
+    ) {
+        return ResponseEntity.ok(gameNewsService.getNewsDetails(user.getUserId(), newsId));
     }
 }

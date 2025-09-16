@@ -66,8 +66,8 @@ public class GameStartService {
         LocalDate endDate = LocalDate.now();
         LocalDate startDate = endDate.minusDays(DAYS - 1);
 
-        // 3) 새 게임 생성 (nowDate=startDate, finishedAt=startDate.plusDays(DAYS))
-        gamesRepository.save(new Games(user, startDate, seedMoney, finishedDays));
+        // 3) 새 게임 생성 (finishedAt=startDate.plusDays(DAYS))
+        gamesRepository.save(new Games(user, endDate, seedMoney, finishedDays));
 
         // 4) 턴 10개 생성
         for (int i = 0; i < DAYS; i++) {

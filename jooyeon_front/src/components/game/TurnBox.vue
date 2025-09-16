@@ -1,44 +1,71 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { computed } from 'vue';
+import { useGameStore } from '@/stores/game';
+import { nextTurn, getNewsForCurrentTurn } from '@/api/game/gameApi';
+import { useToastStore } from '@/stores/toast';
 
-const currentDate = ref(new Date('2025-08-18'));
+const gameStore = useGameStore();
+const toastStore = useToastStore();
 
-const goToNextDay = () => {
-  const nextDay = new Date(currentDate.value);
-  nextDay.setDate(nextDay.getDate() + 1);
-  currentDate.value = nextDay;
-};
+const date = computed(() => gameStore.currentTurnDate);
 
 const formattedDate = computed(() => {
-  const month = currentDate.value.getMonth() + 1;
-  const day = currentDate.value.getDate();
+  if (!date.value) return '-';
+  const d = new Date(date.value);
+  const month = d.getMonth() + 1;
+  const day = d.getDate();
   return `${month}월 ${day}일`;
 });
+
+const handleNextTurn = async () => {
+  try {
+    const nextTurnResponse = await nextTurn();
+    const newDate = nextTurnResponse.data.turnDate;
+    gameStore.setCurrentTurnDate(newDate);
+
+    const newsResponse = await getNewsForCurrentTurn();
+    if (newsResponse.data && newsResponse.data.length > 0) {
+        gameStore.setNextTurnNews(newsResponse.data);
+        gameStore.openNextTurnNewsModal();
+    }
+
+    // Refresh all game data in parallel and increment turn counter
+    await Promise.all([
+        gameStore.fetchPortfolioData(),
+        gameStore.fetchNewsArchive(),
+        gameStore.fetchStockList()
+    ]);
+    gameStore.incrementTurnCounter();
+
+    toastStore.showToast(`${formattedDate.value}으로 이동했습니다.`, 'success');
+  } catch (error) {
+    console.error("Failed to go to next turn:", error);
+    toastStore.showToast('다음 턴으로 진행 중 오류가 발생했습니다.', 'error');
+  }
+};
+
 </script>
 
 <template>
   <div class="turn-container">
     <div class="turn-content">
-    <span class="label">턴 진행률</span>
-    
-    <div class="date-display">
-      <span class="date-text">{{ formattedDate }}</span>
-    </div>
-
-    <div class="next-day-button" @click="goToNextDay">
-      <div class="icon-wrapper">
-       <svg xmlns="http://www.w3.org/2000/svg" width="17" height="16" viewBox="0 0 17 16" fill="none">
-  <path d="M4.67969 2L14.013 8L4.67969 14V2Z" stroke="white" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+      <span class="label">현재 날짜</span>
+      <div class="date-display">
+        <span class="date-text">{{ formattedDate }}</span>
       </div>
-      <span class="button-text">다음 턴</span>
+      <div class="next-day-button" @click="handleNextTurn">
+        <div class="icon-wrapper">
+          <svg xmlns="http://www.w3.org/2000/svg" width="17" height="16" viewBox="0 0 17 16" fill="none">
+            <path d="M4.67969 2L14.013 8L4.67969 14V2Z" stroke="white" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="button-text">다음 턴</span>
+      </div>
     </div>
-  </div>
   </div>
 </template>
 
 <style scoped>
-
 .turn-container {
     max-width: 380px;
     display: flex;
@@ -95,13 +122,13 @@ font-weight: 700;
 }
 
 .next-day-button:hover {
-  background-color: #F9FAFB; 
+  background-color: #333; 
 }
 .next-day-button:hover .button-text{
-  color: #000; 
+  color: #FFF; 
 }
 .next-day-button:hover .icon-wrapper svg path{
-  stroke: #000; 
+  stroke: #FFF; 
 }
 .icon-wrapper {
   display:flex;
