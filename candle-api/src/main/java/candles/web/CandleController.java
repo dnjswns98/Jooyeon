@@ -18,7 +18,7 @@ import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/candles")
+@RequestMapping("/stock/candles")
 public class CandleController {
 
     private final CandleService candleService;

@@ -14,7 +14,7 @@ public class CorsConfig implements WebMvcConfigurer {
 
   @Override
   public void addCorsMappings(CorsRegistry registry) {
-    registry.addMapping("/api/**")
+    registry.addMapping("/stock/**")
         .allowedOrigins(frontOrigins)          // ✅ 배열로 처리
         .allowedMethods("GET", "HEAD", "OPTIONS")
         .allowedHeaders("*")
