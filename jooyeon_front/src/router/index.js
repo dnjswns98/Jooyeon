@@ -31,7 +31,6 @@ const router = createRouter({
       component: game,
     },
     { path: '/stock/:symbol/order', name: 'order', component: stock },
-    { path: '/:pathMatch(.*)*', redirect: '/stock/005930/order' },
   ],
 })
 
