@@ -171,7 +171,7 @@ services:
     hostname: candle-api
     environment:
       # Spring Boot
-      - SERVER_PORT=8080
+      - SERVER_PORT=8085
       # Candle props (application.properties override 가능)
       - CANDLES_HDFS_URI=hdfs://hdfs-name:8020
       - CANDLES_HDFS_ROOT=/lake/candles.krw
@@ -188,9 +188,9 @@ services:
       hdfs-name:
         condition: service_started
     ports:
-      - "8080:8080"
+      - "${CANDLE_API_HOST_PORT}:${CANDLE_API_CONTAINER_PORT}"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/candles/cutoff >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/api/candles/cutoff >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 30
