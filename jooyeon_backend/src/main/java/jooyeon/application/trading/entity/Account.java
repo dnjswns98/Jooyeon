@@ -1,4 +1,4 @@
-package jooyeon.application.stock.entity;
+package jooyeon.application.trading.entity;
 
 import jakarta.persistence.*;
 import jooyeon.application.user.entity.Users;
