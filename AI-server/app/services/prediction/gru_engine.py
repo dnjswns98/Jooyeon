@@ -19,8 +19,8 @@ class GRUEngine:
     def __init__(self):
         self.settings = settings
         self.model = None
-        self.scaler_x = None  # 입력 스케일러 (수익률)
-        self.scaler_y = None  # 출력 스케일러 (수익률)
+        self.scaler_x = None  
+        self.scaler_y = None 
         self.config = None
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self._load_model()
@@ -39,11 +39,10 @@ class GRUEngine:
                 state_dict = torch.load(
                     self.settings.GRU_MODEL_PATH, 
                     map_location=self.device,
-                    weights_only=True  # 보안을 위해 weights_only=True 사용
+                    weights_only=True  
                 )
                 self.model.load_state_dict(state_dict)
             except TypeError:
-                # 구 버전 PyTorch 호환성
                 state_dict = torch.load(self.settings.GRU_MODEL_PATH, map_location=self.device)
                 self.model.load_state_dict(state_dict)
             
@@ -146,7 +145,7 @@ class GRUEngine:
         
         return True
 
-    @torch.inference_mode()  # no_grad()보다 빠름
+    @torch.inference_mode() 
     async def predict_next_day(
         self, 
         stock_code: str, 
@@ -201,7 +200,7 @@ class GRUEngine:
             )
             stage_start = time.perf_counter()
             
-            # 4. GRU 모델 추론 (수익률 예측) - AMP 추론 모드 활용
+            # 4. GRU 모델 추론 (수익률 예측)
             with torch.amp.autocast('cuda', dtype=torch.float16, enabled=self.device.type == 'cuda'):
                 prediction = self.model(model_input)
                 prediction = prediction.detach().cpu().numpy()
@@ -275,7 +274,6 @@ class GRUEngine:
         Returns:
             torch.Tensor: 모델 입력 텐서 (1, 9, 4)
         """
-        # 배치 차원 추가
         tensor_data = torch.FloatTensor(data).unsqueeze(0)
         return tensor_data.to(self.device)
     
@@ -322,12 +320,11 @@ class GRUEngine:
         메모리 누수 방지를 위한 명시적 메모리 정리
         """
         try:
-            # CUDA 캐시 정리 (GPU 사용 시)
+            # CUDA 캐시 정리
             if torch.cuda.is_available() and self.device.type == 'cuda':
                 torch.cuda.empty_cache()
                 logging.debug("CUDA 메모리 캐시 정리 완료")
             
-            # Python 가비지 컬렉션 강제 실행
             gc.collect()
             logging.debug("가비지 컬렉션 실행 완료")
             
@@ -342,5 +339,5 @@ class GRUEngine:
             self.cleanup_memory()
             logging.debug("GRUEngine 인스턴스 소멸 시 메모리 정리 완료")
         except:
-            # __del__에서는 예외를 발생시키지 않음
+
             pass

@@ -14,21 +14,21 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
 
-    # 서버 설정 (.env에서 필수로 받음)
+    # 서버 설정
     HOST: str
     PORT: int
 
-    # AI 모델 설정 (.env에서 받거나 기본값 사용)
+    # AI 모델 설정
     SENTIMENT_MODEL_PATH: str = "models/sentiment"
     PREDICTION_MODEL_PATH: str = "models/prediction"
 
-    # GRU 모델 설정 (.env에서 받거나 기본값 사용)
+    # GRU 모델 설정 
     GRU_MODEL_PATH: str = "app/models/prediction/best_returns_model.pth"
     GRU_CONFIG_PATH: str = "app/models/prediction/returns_config.joblib"
     GRU_SCALER_X_PATH: str = "app/models/prediction/returns_scaler_x.joblib"
     GRU_SCALER_Y_PATH: str = "app/models/prediction/returns_scaler_y.joblib"
 
-    # ChromaDB 설정 (.env에서 필수로 받음)
+    # ChromaDB 설정 
     CHROMA_HOST: str
     CHROMA_PORT: int
     CHROMA_PORT_INTERNAL: int
@@ -41,11 +41,12 @@ class Settings(BaseSettings):
     CHROMA_SERVER_AUTHN_CREDENTIALS: str = ""
     CHROMA_AUTH_TOKEN_TRANSPORT_HEADER: str = "X_CHROMA_TOKEN_YH"
 
-    # OpenAI 설정 (.env에서 필수로 받음)
-    OPENAI_API_KEY: str
+    # OpenAI/GMS 설정 
+    GMS_API_KEY: str
+    GMS_BASE_URL: str
     OPENAI_GPT_MODEL: str
 
-    # 예측 설정 (.env에서 필수로 받음)
+    # 예측 설정 
     SEQUENCE_LENGTH: int
     NUM_STOCKS: int
     PREDICTION_BATCH_SIZE: int
@@ -53,7 +54,7 @@ class Settings(BaseSettings):
     # 로깅 설정
     LOG_LEVEL: str = "INFO"
 
-    # CORS 설정 (개발 용도 - 운영시 변경 필요)
+    # CORS 설정
     ALLOWED_ORIGINS: List[str] = ["*"]
 
     class Config:

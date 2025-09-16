@@ -77,7 +77,6 @@ class PredictionOrchestrator:
             (time.perf_counter() - stage_start) * 1000,
         )
         
-        # 2. 병렬 GRU 예측 (22개 종목)
         stage_start = time.perf_counter()
         logger.debug("단일 예측 - GRU 추론 시작(stocks={})", len(request_data["stock"]))
         prediction_tasks = []
@@ -139,7 +138,6 @@ class PredictionOrchestrator:
                 (time.perf_counter() - stage_start) * 1000,
             )
             
-            # 2. 단일 예측 (22개 종목 병렬 처리)
             stage_start = time.perf_counter()
             logger.debug(
                 "연속 예측 - GRU 추론 시작(day={}, stocks={})",
@@ -154,7 +152,6 @@ class PredictionOrchestrator:
                 )
                 prediction_tasks.append(task)
             
-            # 병렬로 모든 종목 예측 수행
             raw_predictions = await asyncio.gather(*prediction_tasks)
             logger.debug(
                 "연속 예측 - GRU 추론 완료(day={}, stocks={}): {:.3f} ms",
@@ -163,7 +160,6 @@ class PredictionOrchestrator:
                 (time.perf_counter() - stage_start) * 1000,
             )
             
-            # 3. LLM 조정
             stage_start = time.perf_counter()
             logger.debug("연속 예측 - LLM 조정 시작(day={})", day_idx + 1)
             adjusted_predictions = await self.llm_service.adjust_predictions(
@@ -232,8 +228,7 @@ class PredictionOrchestrator:
         
         for stock_code, ohlc_list in current_data.items():
             if stock_code in prediction_map:
-                # 가상래데이터거고 예측 추정
-                new_ohlc_list = ohlc_list[1:]  # 첫번째 값 제거
+                new_ohlc_list = ohlc_list[1:] 
                 new_prediction = prediction_map[stock_code]
                 new_ohlc_list.append({
                     "open": new_prediction["open"],
@@ -282,11 +277,11 @@ class PredictionOrchestrator:
         애플리케이션 종료 시 호출
         """
         try:
-            # GRU 엔진 메모리 정리
+
             if hasattr(self, 'gru_engine'):
                 self.gru_engine.cleanup_memory()
             
-            # ChromaDB 클라이언트 정리 (필요 시)
+
             if hasattr(self, 'news_service') and hasattr(self.news_service, 'client'):
                 self.news_service.client = None
                 
