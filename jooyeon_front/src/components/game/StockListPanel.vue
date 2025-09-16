@@ -1,14 +1,25 @@
 <script setup>
 import { ref, watch, onMounted, computed } from 'vue';
-import { getStocks, getHoldings } from '@/api/game/gameApi';
 import { useGameStore } from '@/stores/game';
 
 const activeTab = ref('realtime'); // 'realtime' 또는 'owned'
-const stocks = ref([]);
 const searchQuery = ref('');
 const gameStore = useGameStore();
 
 const selectedStockCode = computed(() => gameStore.selectedStockCode);
+
+const realtimeStocks = computed(() => gameStore.stockList);
+const ownedStocks = computed(() => gameStore.holdings);
+
+const filteredStocks = computed(() => {
+    const source = activeTab.value === 'realtime' ? realtimeStocks.value : ownedStocks.value;
+    if (!searchQuery.value) {
+        return source;
+    }
+    return source.filter(stock => 
+        stock.stockName.toLowerCase().includes(searchQuery.value.toLowerCase())
+    );
+});
 
 const formatPrice = (price) => price ? price.toLocaleString() : '0';
 const formatChange = (rate) => {
@@ -17,44 +28,51 @@ const formatChange = (rate) => {
   return sign + rate.toFixed(2) + '%';
 };
 
-let debounceTimer;
-const fetchStocks = async () => {
-  try {
-    const apiCall = activeTab.value === 'realtime' ? getStocks : getHoldings;
-    const response = await apiCall(searchQuery.value);
-    stocks.value = response.data.map(stock => ({
-      id: stock.stockCode,
-      name: stock.stockName,
-      price: activeTab.value === 'realtime' ? stock.closePrice : stock.avgPrice, // 보유주식은 평단가 표시
-      change: stock.changeRate !== undefined ? stock.changeRate : stock.plRate, // 보유주식은 수익률 표시
-    }));
-    // Select the first stock by default if list is not empty
-    if (stocks.value.length > 0 && !gameStore.selectedStockCode) {
-      gameStore.selectStock(stocks.value[0]);
-    }
-  } catch (error) {
-    console.error(`Failed to fetch ${activeTab.value} stocks:`, error);
-    stocks.value = []; // 에러 발생 시 목록 비우기
-  }
-};
-
 const handleStockClick = (stock) => {
-  gameStore.selectStock(stock);
+    gameStore.selectStock({
+        id: stock.stockCode,
+        name: stock.stockName,
+    });
 };
 
-onMounted(fetchStocks);
+onMounted(() => {
+    gameStore.fetchStockList();
+    gameStore.fetchPortfolioData();
+});
+
+watch(realtimeStocks, (list) => {
+    if (list && list.length > 0 && !gameStore.selectedStockCode) {
+        gameStore.selectStock({ id: list[0].stockCode, name: list[0].stockName });
+    }
+});
 
 watch(activeTab, () => {
-    searchQuery.value = ''; // 탭 변경 시 검색어 초기화
-    fetchStocks();
+    searchQuery.value = '';
 });
 
-watch(searchQuery, () => {
-  clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => {
-    fetchStocks();
-  }, 300); // 300ms 디바운스
+const stocksToDisplay = computed(() => {
+    if (!filteredStocks.value) return [];
+    return filteredStocks.value.map(stock => {
+        if (activeTab.value === 'realtime') {
+            return {
+                stockCode: stock.stockCode,
+                stockName: stock.stockName,
+                price: stock.closePrice,
+                change: stock.changeRate,
+            };
+        }
+        // '내 보유 주식' 탭
+        return {
+            stockCode: stock.stockCode,
+            stockName: stock.stockName,
+            avgPrice: stock.avgPrice,       // 평단가
+            curPrice: stock.curPrice,       // 현재가
+            quantity: stock.quantity,       // 보유수량
+            plRate: stock.plRate,           // 수익률
+        };
+    });
 });
+
 </script>
 
 <template>
@@ -83,19 +101,48 @@ watch(searchQuery, () => {
     </div>
 
     <ul class="stock-list">
-      <li v-for="stock in stocks" :key="stock.id" class="stock-item"
-          :class="{ selected: stock.id === selectedStockCode }"
+      <li v-for="stock in stocksToDisplay" :key="stock.stockCode" class="stock-item"
+          :class="{ selected: stock.stockCode === selectedStockCode }"
           @click="handleStockClick(stock)">
-        <div class="stock-info">
-          <span class="stock-name">{{ stock.name }}</span>
-          <span class="stock-id">{{ stock.id }}</span>
-        </div>
-        <div class="stock-price-info">
-          <span class="price">{{ formatPrice(stock.price) }}원</span>
-          <span :class="['change', stock.change >= 0 ? 'positive' : 'negative']">
-            {{ formatChange(stock.change) }}
-          </span>
-        </div>
+
+        <!-- 실시간 주가 탭 뷰 -->
+        <template v-if="activeTab === 'realtime'">
+          <div class="stock-info">
+            <span class="stock-name">{{ stock.stockName }}</span>
+            <span class="stock-id">{{ stock.stockCode }}</span>
+          </div>
+          <div class="stock-price-info">
+            <span class="price">{{ formatPrice(stock.price) }}원</span>
+            <span :class="['change', stock.change >= 0 ? 'positive' : 'negative']">
+              {{ formatChange(stock.change) }}
+            </span>
+          </div>
+        </template>
+
+        <!-- 내 보유 주식 탭 뷰 -->
+        <template v-else>
+          <div class="owned-stock-grid">
+            <div class="stock-info">
+              <span class="stock-name">{{ stock.stockName }}</span>
+              <span class="stock-id">{{ stock.stockCode }}</span>
+            </div>
+            <div class="pl-rate" :class="[stock.plRate >= 0 ? 'positive' : 'negative']">
+                {{ formatChange(stock.plRate) }}
+            </div>
+            <div class="owned-info-item">
+                <span class="label">평단가</span>
+                <span class="value">{{ formatPrice(stock.avgPrice) }}원</span>
+            </div>
+            <div class="owned-info-item">
+                <span class="label">현재가</span>
+                <span class="value">{{ formatPrice(stock.curPrice) }}원</span>
+            </div>
+            <div class="owned-info-item">
+                <span class="label">보유수량</span>
+                <span class="value">{{ stock.quantity }}주</span>
+            </div>
+          </div>
+        </template>
       </li>
     </ul>
   </div>
@@ -198,7 +245,7 @@ watch(searchQuery, () => {
 .stock-item.selected {
   background-color: #eef2ff;
   border: 1px solid #4a90e2;
-  padding: 7px; /* Adjust padding because of border */
+  padding: 11px; /* Adjust padding because of border */
 }
 
 .stock-info {
@@ -235,11 +282,60 @@ watch(searchQuery, () => {
   font-weight: 500;
 }
 
-.change.positive {
+.change.positive, .pl-rate.positive {
   color: #D64545; /* 상승 (빨간색) */
 }
 
-.change.negative {
+.change.negative, .pl-rate.negative {
   color: #4575D6; /* 하락 (파란색) */
 }
+
+/* New styles for owned stocks grid */
+.owned-stock-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: auto auto;
+    gap: 8px 12px;
+    align-items: center;
+}
+
+.owned-stock-grid .stock-info {
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+}
+
+.pl-rate {
+    grid-column: 2 / 3;
+    grid-row: 1 / 2;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: right;
+}
+
+.owned-info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    background-color: #F7F8FA;
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+
+.owned-info-item .label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #5E6165;
+}
+
+.owned-info-item .value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #242930;
+}
+
+.owned-stock-grid .owned-info-item:nth-of-type(3) {
+    grid-column: 1 / -1; /* 보유수량은 한 줄 전체 차지 */
+}
+
 </style>

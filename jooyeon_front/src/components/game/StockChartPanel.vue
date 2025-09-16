@@ -57,6 +57,16 @@ watch(selectedStockCode, async (newCode) => {
   }
 });
 
+watch(() => gameStore.turnCounter, async () => {
+    if (!selectedStockCode.value) return;
+    try {
+        const response = await getChartData(selectedStockCode.value);
+        updateChart(response.data);
+    } catch (error) {
+        console.error('Failed to refetch chart data after turn change:', error);
+    }
+});
+
 onMounted(async () => {
   await nextTick();
   if (!chartContainer.value) return;

@@ -23,13 +23,20 @@ const handleNextTurn = async () => {
     const newDate = nextTurnResponse.data.turnDate;
     gameStore.setCurrentTurnDate(newDate);
 
-    // Fetch news for the new turn and open modal
     const newsResponse = await getNewsForCurrentTurn();
-    gameStore.setNextTurnNews(newsResponse.data);
-    gameStore.openNextTurnNewsModal();
+    if (newsResponse.data && newsResponse.data.length > 0) {
+        gameStore.setNextTurnNews(newsResponse.data);
+        gameStore.openNextTurnNewsModal();
+    }
 
-    // Refresh other game data
-    await gameStore.fetchPortfolioData();
+    // Refresh all game data in parallel and increment turn counter
+    await Promise.all([
+        gameStore.fetchPortfolioData(),
+        gameStore.fetchNewsArchive(),
+        gameStore.fetchStockList()
+    ]);
+    gameStore.incrementTurnCounter();
+
     toastStore.showToast(`${formattedDate.value}으로 이동했습니다.`, 'success');
   } catch (error) {
     console.error("Failed to go to next turn:", error);

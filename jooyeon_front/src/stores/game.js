@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import { getSummary, getHoldings, getNewsArchive } from '@/api/game/gameApi';
+import { getSummary, getHoldings, getNewsArchive, getStocks } from '@/api/game/gameApi';
 
 export const useGameStore = defineStore('game', () => {
     const selectedStockCode = ref(null);
@@ -10,6 +10,8 @@ export const useGameStore = defineStore('game', () => {
     const portfolioSummary = ref(null);
     const holdings = ref([]);
     const newsArchive = ref([]);
+    const stockList = ref([]); // 주식 종목 리스트
+    const turnCounter = ref(0); // 턴 변경 감지용 카운터
 
     async function fetchPortfolioData() {
         try {
@@ -34,10 +36,18 @@ export const useGameStore = defineStore('game', () => {
         }
     }
 
+    async function fetchStockList() {
+        try {
+            const response = await getStocks();
+            stockList.value = response.data;
+        } catch (error) {
+            console.error("Failed to fetch stock list:", error);
+        }
+    }
+
     function selectStock(stock) {
         selectedStockCode.value = stock.id;
         selectedStockName.value = stock.name;
-        // The price is now managed by the chart panel, let's add an action for that
     }
 
     function updateSelectedStockPrice(price) {
@@ -65,6 +75,10 @@ export const useGameStore = defineStore('game', () => {
         nextTurnNews.value = [];
     }
 
+    function incrementTurnCounter() {
+        turnCounter.value++;
+    }
+
     return { 
         selectedStockCode, 
         selectedStockName, 
@@ -75,13 +89,17 @@ export const useGameStore = defineStore('game', () => {
         nextTurnNews,
         showNextTurnNewsModal,
         newsArchive,
+        stockList,
+        turnCounter,
         selectStock, 
         updateSelectedStockPrice,
         fetchPortfolioData,
         fetchNewsArchive,
+        fetchStockList,
         setCurrentTurnDate,
         setNextTurnNews,
         openNextTurnNewsModal,
-        closeNextTurnNewsModal
+        closeNextTurnNewsModal,
+        incrementTurnCounter
     };
 });
