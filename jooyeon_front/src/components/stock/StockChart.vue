@@ -1,144 +1,372 @@
+<!-- src/components/CandleChart.vue -->
 <template>
-  <div class="chart-card" ref="wrap">
+  <div class="chart-card" ref="wrap" :class="{ fullscreen: isFull }">
     <div class="toolbar">
       <div class="left">
-        <span class="name">{{ symbol }}</span>
-        <span class="tf">{{ timeframe }}</span>
+        <div class="tf-group" role="tablist" aria-label="timeframe selector">
+          <button
+            class="tf-btn"
+            :class="{ active: props.timeframe === '1s' }"
+            @click="setTf('1s')"
+          >1초</button>
+          <button
+            class="tf-btn"
+            :class="{ active: props.timeframe === '1m' }"
+            @click="setTf('1m')"
+          >1분</button>
+          <button
+            class="tf-btn"
+            :class="{ active: props.timeframe === '1D' }"
+            @click="setTf('1D')"
+          >일</button>
+          <button
+            class="tf-btn"
+            :class="{ active: props.timeframe === '1M' }"
+            @click="setTf('1M')"
+          >월</button>
+          <button
+            class="tf-btn"
+            :class="{ active: props.timeframe === '1Y' }"
+            @click="setTf('1Y')"
+          >년</button>
+        </div>
+      </div>
+
+      <div class="right">
+        <button class="action-btn" @click="toggleFull">
+          {{ isFull ? '차트 작게보기' : '차트 크게보기' }}
+        </button>
       </div>
     </div>
+
     <div class="chart-area" ref="el"></div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts' // ✅ v5
+import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts'
+import { bus } from '@/lib/ws/ws.js'
+import { ndjsonStream } from '@/lib/ndjson/ndjson.js'
+import { streamAllCandles } from '@/api/stock/priorCandles.js'
 
+// TF 정규화: 서버/클라 혼용 대비 (1d/1D -> 1D, 1y/Y -> 1Y, 1m -> 1m, 1M -> 1M)
+function canonTf(tf) {
+  const m = String(tf ?? '').trim().match(/^(\d+)([a-zA-Z])$/)
+  if (!m) return String(tf ?? '').trim()
+  const n = m[1], u = m[2]
+  if (u === 'd' || u === 'D') return n + 'D'
+  if (u === 'y' || u === 'Y') return n + 'Y'
+  if (u === 'M')              return n + 'M'
+  if (u === 'm')              return n + 'm'
+  if (u === 's' || u === 'S') return n + 's'
+  if (u === 'h' || u === 'H') return n + 'h'
+  return n + u
+}
+
+// ===== props & emits =====
+const props = defineProps({
+  symbol:     { type: String, required: true },
+  timeframe:  { type: String, default: '1m' }, // '1m' | '1d' | '1M' | '1Y'
+})
+const emit = defineEmits(['update:timeframe'])
+
+function setTf(tf) {
+  if (tf !== props.timeframe) emit('update:timeframe', tf)
+}
+
+// ===== fullscreen =====
+const isFull = ref(false)
+function toggleFull() {
+  isFull.value = !isFull.value
+  // 리사이즈 재계산
+  requestAnimationFrame(resize)
+}
+
+// ===== 기존 코드 =====
+let abortCtrl
 const wrap = ref(null)
-const el = ref(null)
-let chart, candle, volBuy, volSell
+const el   = ref(null)
+let chart, candle, vol
 
-// ===== 샘플 데이터 (참고: 반드시 먼저 정의) =====
-const prevClosePrice = 72200
-const lastClosePrice = 73350
-const candles = [
-  { time: Date.UTC(2025,7,18)/1000, open:69500, high:70500, low:69200, close:70200 },
-  { time: Date.UTC(2025,7,19)/1000, open:70100, high:70800, low:69900, close:70500 },
-  { time: Date.UTC(2025,7,20)/1000, open:70400, high:71000, low:70200, close:70800 },
-  { time: Date.UTC(2025,7,21)/1000, open:70700, high:71200, low:70500, close:70900 },
-  { time: Date.UTC(2025,7,22)/1000, open:70800, high:70900, low:69800, close:70100 },
-  { time: Date.UTC(2025,7,23)/1000, open:70200, high:71000, low:70000, close:70800 },
-  { time: Date.UTC(2025,7,24)/1000, open:70700, high:71500, low:70600, close:71200 },
-  { time: Date.UTC(2025,7,25)/1000, open:71100, high:72000, low:71000, close:71800 },
-  { time: Date.UTC(2025,7,26)/1000, open:71800, high:72500, low:71500, close: prevClosePrice },
-  { time: Date.UTC(2025,7,27)/1000, open:72300, high:73500, low:72200, close: lastClosePrice },
-]
+let tfMs = 60_000
+let synthFromTicks = true          // 1d 미만에서만 true
+let curTimeSec = null
+let curBar = null
+let curVol = 0
+let prevClose = null
+let lastDir = 'buy'
 
-// 샘플 거래량(매수/매도 분리)
-function buildSplitVolumes(data) {
-  const buys = [], sells = []
-  let refClose = data.length > 1 ? data[data.length - 2].close : data[0].open
-  for (const bar of data) {
-    const vol = Math.max(50000, Math.round((bar.high - bar.low) * 1200 + 80000))
-    const up = bar.close > refClose || (bar.close === refClose) // 동가면 매수 쪽
-    buys.push({ time: bar.time, value: up ? vol : 0, color: 'rgba(214,69,69,0.9)' })   // 빨강
-    sells.push({ time: bar.time, value: up ? 0 : vol, color: 'rgba(69,117,214,0.9)' })  // 파랑
-    refClose = bar.close
+const STORAGE_PREFIX = 'candlestate:'
+const stateKey = () => `${STORAGE_PREFIX}${props.symbol}:${canonTf(props.timeframe)}`
+function savePendingNow() {
+  if (!curBar || curTimeSec == null) return
+  const payload = {
+    time: curTimeSec,       // 초
+    bar: curBar,            // {time, open, high, low, close}
+    vol: curVol,            // 누적 거래량
+    tfMs,
+    ts: Date.now(),
   }
-  return { buys, sells }
+  try { localStorage.setItem(stateKey(), JSON.stringify(payload)) } catch {}
+}
+function savePendingThrottled() {
+  if (savePendingThrottled._t) return
+  savePendingThrottled._t = setTimeout(() => {
+    savePendingThrottled._t = null
+    savePendingNow()
+  }, 300)
+}
+function restorePending() {
+  try {
+    const raw = localStorage.getItem(stateKey())
+    if (!raw) return null
+    const s = JSON.parse(raw)
+    if (!s || typeof s.time !== 'number') return null
+    if (s.tfMs !== tfMs) return null
+    return s                // { time, bar, vol, tfMs, ts }
+  } catch { return null }
+}
+function clearPending(){ try { localStorage.removeItem(stateKey()) } catch {} }
+
+const KST = 'Asia/Seoul'
+const sec = (ms) => Math.floor(ms / 1000)
+
+function parseTf(tf) {
+  const t = String(tf).trim()
+   // s, m, h, d/D, M, Y
+  const m = t.match(/^(\d+)([smhDdMY])$/)
+  if (!m) return { ms: 60_000, calendar: false }
+  const n = +m[1], u = m[2]
+  switch (u) {
+    case 's': case 'S': return { ms: n * 1000,       calendar: false }
+    case 'm':           return { ms: n * 60_000,     calendar: false } // 분(소문자 m)
+    case 'h': case 'H': return { ms: n * 3_600_000,  calendar: false }
+    case 'd': case 'D': return { ms: n * 86_400_000, calendar: false } // 일(대/소문자 모두)
+    case 'M':           return { ms: 30  * 86_400_000, calendar: true } // 월(대문자 M)
+    case 'Y': case 'y': return { ms: 365 * 86_400_000, calendar: true } // 년
+    default:            return { ms: 60_000, calendar: false }
+  }
+}
+function bucketStartSec(tsMs) { return Math.floor(tsMs / tfMs) * (tfMs / 1000) }
+const pickPrice = (m) => { const v = m.p ?? m.price ?? m.last ?? m.close ?? m.c; return v != null ? Number(v) : null }
+const pickTsMs  = (m) => normTsMs(m.t ?? m.ts ?? Date.now())
+const pickVol   = (m) => Number(m.v ?? m.volume ?? 0)
+
+const fmtHM  = new Intl.DateTimeFormat('ko-KR', { hour:'2-digit', minute:'2-digit', hour12:false, timeZone: KST })
+const fmtHMS = new Intl.DateTimeFormat('ko-KR', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false, timeZone: KST })
+const fmtMD  = new Intl.DateTimeFormat('ko-KR', { month:'numeric', day:'numeric', timeZone: KST })
+const fmtYMD = new Intl.DateTimeFormat('ko-KR', { year:'numeric', month:'2-digit', day:'2-digit', timeZone: KST })
+
+function normTsMs(x) { let n = Number(x ?? Date.now()); if (Number.isFinite(n) && n < 1_000_000_000_000) n *= 1000; return n }
+
+function candleDir() { if (!curBar) return lastDir; return curBar.close >= curBar.open ? 'buy' : 'sell' }
+function updateVolumeForCurrentBucket() {
+  if (!curBar) return
+  const color = candleDir() === 'buy' ? '#D64545' : '#4575D6'
+  vol.update({ time: curTimeSec, value: curVol, color })
+  savePendingThrottled()
+}
+function applyTick(tsMs, price, volInc) {
+  if (!synthFromTicks) return
+  const bSec = bucketStartSec(tsMs)
+  if (curTimeSec === null || curTimeSec !== bSec) {
+    curTimeSec = bSec
+    curVol = 0
+    curBar = { time: bSec, open: price, high: price, low: price, close: price }
+    candle.update(curBar)
+    vol.update({ time: bSec, value: 0 })
+  }
+  curBar.close = price
+  curBar.high = Math.max(curBar.high, price)
+  curBar.low  = Math.min(curBar.low,  price)
+  candle.update(curBar)
+  const add = Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0
+  curVol += add
+  updateVolumeForCurrentBucket()
+}
+function onCandleMsg(m) {
+  if (m.type !== 'candle') return
+  if (m.symbol !== props.symbol) return
+  if (m.tf && m.tf !== props.timeframe) return
+  const startMs  = normTsMs(m.windowStart ?? m.time ?? m.ts)
+  const startSec = Math.floor(startMs / 1000)
+  const bar = { time: startSec, open:+m.open, high:+m.high, low:+m.low, close:+m.close }
+  const volumeNum = Number(m.volume ?? 0)
+  candle.update(bar)
+  curTimeSec = startSec
+  curBar = bar
+  curVol = volumeNum
+  updateVolumeForCurrentBucket()
+  savePendingThrottled()
+  const isFinal = m.isFinal === true || m.isFinal === 'true' || m.isFinal === 1 || m.isFinal === '1'
+  if (isFinal) {
+    curTimeSec = Math.floor(normTsMs(m.windowEnd ?? (startMs + tfMs)) / 1000)
+    curBar = { time: curTimeSec, open: bar.close, high: bar.close, low: bar.close, close: bar.close }
+    curVol = 0
+    candle.update(curBar)
+    vol.update({ time: curTimeSec, value: 0 })
+  }
+}
+function onTickMsg(m) {
+  if (m.symbol !== props.symbol) return
+  const price = pickPrice(m)
+  const tsMs  = pickTsMs(m)
+  const vol   = pickVol(m)
+  if (!Number.isFinite(price) || !Number.isFinite(tsMs)) return
+  applyTick(tsMs, price, vol)
+}
+function makeTickFormatter() {
+  const showSeconds = tfMs < 60_000
+  return (time) => {
+    const t = typeof time === 'object' && time.year
+      ? new Date(Date.UTC(time.year, time.month - 1, time.day))
+      : new Date((Number(time) || 0) * 1000)
+    const k = new Date(t.toLocaleString('en-US', { timeZone: KST }))
+    const hh = k.getHours(), mm = k.getMinutes()
+    if (hh === 8 && mm === 0) {
+      const m = k.getMonth() + 1
+      const d = k.getDate()
+      return k.getDate() === 1 ? `${m}월 ${d}일` : `${d}일`
+    }
+    return (showSeconds
+      ? new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:KST})
+      : new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:KST})
+    ).format(k)
+  }
+}
+function makeTimeFormatter() {
+  const showSeconds = tfMs < 60_000
+  return (time) => {
+    const t = typeof time === 'object' && time.year
+      ? new Date(Date.UTC(time.year, time.month - 1, time.day))
+      : new Date((Number(time) || 0) * 1000)
+    const k = new Date(t.toLocaleString('en-US', { timeZone: KST }))
+    const dateStr = fmtYMD.format(k)
+    const timeStr = (showSeconds
+      ? new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:KST})
+      : new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:KST})
+    ).format(k)
+    const [yy, mm, dd] = dateStr.replace(/\./g,'').trim().split(' ')
+    return `${yy}-${mm}-${dd} ${timeStr}`
+  }
+}
+async function loadCandles() {
+  try {
+    abortCtrl?.abort?.(); abortCtrl = new AbortController()
+    candle.setData([]); vol.setData([])
+    const seed = restorePending()
+    const buf = []
+    // ✅ 마지막 미완성 캔들도 받기 위해 includePartial:true
+    const respA = await streamAllCandles(props.symbol, canonTf(props.timeframe), {
+      from: 0, includePartial: true, signal: abortCtrl.signal
+    })
+    for await (const c of ndjsonStream(respA)) {
+      const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
+      if (!Number.isFinite(tSec)) continue
+      buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
+    }
+
+    buf.sort((a,b)=>a.time-b.time)
+
+    const merged = []
+
+    for (let i=0;i<buf.length;i++){
+      if (i===0 || buf[i].time !== buf[i-1].time) merged.push(buf[i])
+      else merged[merged.length-1] = buf[i]
+    }
+
+    candle.setData(merged.map(({time, open, high, low, close}) => ({ time, open, high, low, close })))
+    vol.setData(merged.map(({time, volume, open, close}) => ({
+      time, value: volume, color: (close >= open) ? '#D64545' : '#4575D6',
+    })))
+
+    // ✅ 로컬에 저장된 "진행 중" 바 복원 (서버 partial이 없어도 보이게)
+    if (seed && Number.isFinite(seed.time) && seed.bar) {
+      curTimeSec = seed.time
+      curBar = seed.bar
+      curVol = seed.vol ?? 0
+      // seed를 차트에 반영
+      candle.update(curBar)
+      const color = (curBar.close >= curBar.open) ? '#D64545' : '#4575D6'
+      vol.update({ time: curTimeSec, value: curVol, color })
+      savePendingThrottled()
+    } else if (merged.length) {
+      const last = merged[merged.length - 1]
+      curTimeSec = last.time
+      curBar = { time:last.time, open:last.open, high:last.high, low:last.low, close:last.close }
+      curVol = 0
+      savePendingThrottled()
+    }
+  } catch (e) {
+    if (e?.name !== 'AbortError') console.error('stream error', e)
+  }
+}
+
+// ===== resize =====
+function resize() {
+  if (!wrap.value || !chart) return
+  const w = wrap.value.clientWidth
+  const h = wrap.value.clientHeight
+  chart.applyOptions({ width: w - 48, height: h - 48 - 56 })
 }
 
 onMounted(() => {
+  const parsed = parseTf(props.timeframe)
+  tfMs = parsed.ms
+  synthFromTicks = !parsed.calendar && tfMs < 86_400_000
+
   chart = createChart(el.value, {
-    layout: {
-      background: { color: '#FFFFFF' },
-      textColor: '#5E6165',
-      fontFamily: '"Noto Sans KR", sans-serif',
-      panes: {
-        separatorColor: '#e3e5e8',
-        separatorHoverColor: 'rgba(0,0,0,.08)',
-        enableResize: true,                  // ← 사용자가 드래그로 높이 조절
-      },
-    },
-    grid: {
-      vertLines: { color: '#F0F2F5' },
-      horzLines: { color: '#F0F2F5' },
-    },
-    timeScale: {
-      borderColor: '#E4E5E7',
-      timeVisible: true, secondsVisible: false,
-      tickMarkFormatter: (time) => {
-        const date = new Date(time * 1000);
-        const month = date.getUTCMonth() + 1;
-        const day = date.getUTCDate();
-        return `${month}/${day}`;
-      }
-    },
-    rightPriceScale: { borderColor: '#E4E5E7' },
-    leftPriceScale: { visible: false },
-    alignLabels: false,
-    crosshair: {
-      mode: 0,
-      vertLine: { visible: true, labelVisible: true },
-      horzLine: { visible: true, labelVisible: true },
-    },
-    localization: { locale: 'ko-KR', dateFormat: 'MM월 dd일' },
+    layout: { background: { color:'#FFFFFF' }, textColor:'#5E6165', fontFamily: '"Noto Sans KR", sans-serif',
+              panes:{ separatorColor:'#e3e5e8', separatorHoverColor:'rgba(0,0,0,.08)', enableResize:true } },
+    grid: { vertLines:{ color:'#F0F2F5' }, horzLines:{ color:'#F0F2F5' } },
+    timeScale: { borderColor:'#E4E5E7', timeVisible:true, secondsVisible: tfMs < 60_000, tickMarkFormatter: makeTickFormatter() },
+    rightPriceScale: { borderColor:'#E4E5E7' }, leftPriceScale: { visible:false },
+    alignLabels:false,
+    crosshair:{ mode:0, vertLine:{ visible:true, labelVisible:true }, horzLine:{ visible:true, labelVisible:true } },
+    localization:{ locale:'ko-KR', dateFormat:'MM월 dd일', timeFormatter: makeTimeFormatter() },
   })
+  candle = chart.addSeries(CandlestickSeries,
+    { upColor:'#D64545', downColor:'#4575D6', borderVisible:false, wickUpColor:'#D64545', wickDownColor:'#4575D6',
+      priceFormat:{ type:'price', precision:0, minMove:1 } }, 0)
+  vol = chart.addSeries(HistogramSeries, { priceFormat:{ type:'volume' } }, 1)
 
-  // Pane 0: 캔들 (v5)
-  candle = chart.addSeries(
-    CandlestickSeries,
-    {
-      upColor: '#D64545', downColor: '#4575D6',
-      borderVisible: false,
-      wickUpColor: '#D64545', wickDownColor: '#4575D6',
-      priceScaleId: 'right',
-    },
-    0, // paneIndex
-  )
+  const panes = chart.panes(); if (panes[1]) panes[1].setHeight(160)
 
-  // Pane 1: 거래량 (매수/매도 분리, 같은 priceScaleId='vol'로 겹쳐 보이기)
-  volBuy = chart.addSeries(
-    HistogramSeries,
-    { priceFormat: { type: 'volume' } },
-    1, // paneIndex
-  )
-  volSell = chart.addSeries(
-    HistogramSeries,
-    { priceFormat: { type: 'volume' } },
-    1,
-  )
-
-  // 각 스케일의 표시 영역 분리(한 차트지만 오른쪽 축이 위=가격/아래=거래량로 나뉘어 보이게)
-  chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.05, bottom: 0.00 }, borderVisible: false })
-  // v5 panes API로 하단 높이 직접 제어(원하면 드래그도 가능)
-  const panes = chart.panes()
-  if (panes[1]) panes[1].setHeight(160)
-
-  // 데이터 세팅
-  candle.setData(candles)
-  const { buys, sells } = buildSplitVolumes(candles)
-  volBuy.setData(buys)
-  volSell.setData(sells)
-
-  // 리사이즈
-  const resize = () => {
-    const w = wrap.value.clientWidth
-    const h = wrap.value.clientHeight
-    chart.applyOptions({ width: w - 48, height: h - 48 - 56 }) // 카드 패딩(24*2) + 툴바(56)
-  }
   const ro = new ResizeObserver(resize)
-  ro.observe(wrap.value)
-  chart._ro = ro
-  resize()
+  ro.observe(wrap.value); chart._ro = ro; resize()
 
-  chart.timeScale().fitContent()
+  loadCandles()
+  bus.on('candle', onCandleMsg)
+  bus.on('tick',   onTickMsg)
 })
 
 onBeforeUnmount(() => {
+  bus.off('candle', onCandleMsg)
+  bus.off('tick',   onTickMsg)
   chart?._ro?.disconnect?.()
   chart?.remove?.()
-  chart = candle = volBuy = volSell = null
+  chart = candle = vol = null
+  try { savePendingNow() } catch {}
+})
+
+watch(() => props.timeframe, (tf) => {
+  const parsed = parseTf(tf)
+  tfMs = parsed.ms
+  synthFromTicks = !parsed.calendar && tfMs < 86_400_000
+  curTimeSec = null; curBar = null; curVol = 0; prevClose = null; lastDir='buy'
+  candle?.setData?.([]); vol?.setData?.([]); clearPending()
+  chart?.applyOptions?.({
+    timeScale: { secondsVisible: tfMs < 60_000, tickMarkFormatter: makeTickFormatter() },
+    localization: { locale:'ko-KR', dateFormat:'MM월 dd일', timeFormatter: makeTimeFormatter() },
+  })
+  loadCandles()
+})
+
+watch(() => props.symbol, () => {
+  curTimeSec = null; curBar = null; curVol = 0; prevClose = null; lastDir='buy'
+  candle?.setData?.([]); vol?.setData?.([]); clearPending()
+  loadCandles()
 })
 </script>
 
@@ -146,7 +374,7 @@ onBeforeUnmount(() => {
 .chart-card {
   width: 100%;
   height: 560px;
-  background-color: #FFFFFF;
+  background: #FFFFFF;
   border: 1px solid #E4E5E7;
   border-radius: 12px;
   padding: 24px;
@@ -156,12 +384,28 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
 }
+.chart-card.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  border-radius: 0;
+  padding: 16px;
+}
 .toolbar {
   display: flex; align-items: center; justify-content: space-between;
   height: 56px; padding-bottom: 8px; border-bottom: 1px solid #E4E5E7; margin-bottom: 8px;
 }
-.toolbar .left { display:flex; gap:10px; align-items: baseline; }
-.toolbar .name { font-size: 18px; font-weight: 700; color: #242930; }
-.toolbar .tf   { font-size: 12px; color: #8C9199; }
+.left { display: flex; gap: 10px; align-items: center; }
+.tf-group { display: inline-flex; gap: 6px; background: #F4F6F8; padding: 4px; border-radius: 10px; }
+.tf-btn {
+  border: 0; background: transparent; padding: 6px 10px; border-radius: 8px;
+  font-size: 12px; color: #444; cursor: pointer;
+}
+.tf-btn.active { background: #e9edf2; font-weight: 700; color: #111; }
+.tf-btn:hover { background: #eef2f6; }
+.right .action-btn {
+  border: 0; background: #f3f5f7; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; color: #333;
+}
+.right .action-btn:hover { background: #e9edf2; }
 .chart-area { flex: 1; width: 100%; height: 100%; }
 </style>
