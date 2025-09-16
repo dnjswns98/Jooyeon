@@ -2,13 +2,7 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
-  - job_name: 'backend'
-    metrics_path: '/manage/prometheus'
-    static_configs:
-      - targets: ['backend:8080']
-        labels:
-          application: 'backend'
-
-  - job_name: 'nginx'
+  - job_name: 'backend_active'
+    metrics_path: '/prom-backend'
     static_configs:
       - targets: ['nginx:80']
