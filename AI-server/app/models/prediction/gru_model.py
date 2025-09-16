@@ -29,11 +29,9 @@ class MultiStockGRUReturns(nn.Module):
             bidirectional=bidirectional
         )
         
-        # 추가 정규화 레이어
         self.layer_norm = nn.LayerNorm(hidden_size * self.num_directions)
         self.dropout = nn.Dropout(dropout_prob)
         
-        # 양방향 GRU의 출력은 (hidden_size * 2)
         self.fc = nn.Linear(hidden_size * self.num_directions, output_size)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -56,7 +54,6 @@ class MultiStockGRUReturns(nn.Module):
         
         out, _ = self.gru(x, h0)
         
-        # 마지막 시점의 출력에 정규화와 드롭아웃 적용
         last_output = out[:, -1, :]
         last_output = self.layer_norm(last_output)
         last_output = self.dropout(last_output)

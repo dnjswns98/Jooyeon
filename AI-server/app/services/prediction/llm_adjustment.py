@@ -12,10 +12,14 @@ class LLMAdjustmentService:
     
     def __init__(self):
         self.settings = settings
-        self.client = OpenAI(api_key=self.settings.OPENAI_API_KEY)
+
+        # GMS API 클라이언트 설정
+        self.client = OpenAI(
+            api_key=self.settings.GMS_API_KEY,  
+            base_url=self.settings.GMS_BASE_URL 
+        )
 
         self.model_name = self.settings.OPENAI_GPT_MODEL
-        self.temperature = 0.1
     
     async def adjust_predictions(
         self,
@@ -35,11 +39,12 @@ class LLMAdjustmentService:
             List[Dict]: 조정된 예측 결과
         """
         try:
+
             # 1. LLM 분석을 위한 프롬프트 생성
             prompt = self._create_adjustment_prompt(
                 predictions, news_data, stock_codes
             )
-            
+
             # 2. OpenAI LLM 호출
             response = await self._call_llm_async(prompt)
             
@@ -55,7 +60,6 @@ class LLMAdjustmentService:
             
         except Exception as e:
             logging.error(f"LLM 조정 실패: {e}")
-            # 실패 시 원본 예측값 반환
             return predictions
     
     def _create_adjustment_prompt(
@@ -99,25 +103,24 @@ class LLMAdjustmentService:
             })
 
         instruction = {
-            "task": "CRITICAL MARKET ANALYSIS: Apply STRONG adjustments based on comprehensive OHLC pattern analysis and news impact.",
+            "task": "뉴스 내용을 기반으로 주식 예측값을 조정해주세요.",
             "analysis_focus": [
-                "Gap signals from open vs previous close patterns",
-                "Momentum strength from high-low spread analysis",
-                "Market sentiment from OHLC closing patterns",
-                "News impact severity on price volatility"
+                "뉴스의 긍정적/부정적 sentiment 분석",
+                "게임 관련 뉴스가 주식에 미치는 영향도 평가",
+                "전체적인 시장 분위기 파악"
             ],
-            "adjustment_strategy": "Be AGGRESSIVE for significant news. Apply SUBSTANTIAL ratios (±0.2 to ±0.5) when news clearly indicates major market impact. Conservative small adjustments miss real market movements.",
+            "adjustment_strategy": "뉴스의 sentiment에 따라 적절한 조정값을 적용하되, 너무 급격한 변화는 피해주세요. 일반적으로 -0.1 ~ +0.1 범위 내에서 조정하고, 매우 중요한 뉴스의 경우에만 -0.2 ~ +0.2 범위까지 사용하세요.",
             "rules": {
-                "ratio_range": [-0.5, 0.5],
-                "impact_guidelines": "Strong positive news: +0.3 to +0.5 | Moderate positive: +0.1 to +0.3 | Neutral: -0.05 to +0.05 | Moderate negative: -0.1 to -0.3 | Strong negative: -0.3 to -0.5",
-                "ohlc_constraints": "Maintain High>=max(Open,Close,Low) and Low<=min(Open,Close,High)",
-                "required_outputs": "Return every stock_code with meaningful adjustment_ratio reflecting true market impact"
+                "ratio_range": [-0.3, 0.3],
+                "impact_guidelines": "매우 긍정적: +0.1~+0.3 | 긍정적: +0.05~+0.1 | 중립: -0.02~+0.02 | 부정적: -0.05~-0.1 | 매우 부정적: -0.1~-0.3",
+                "ohlc_constraints": "OHLC 관계 유지: High >= max(Open,Close,Low), Low <= min(Open,Close,High)",
+                "stability": "기존 예측값의 전체적인 패턴을 크게 왜곡하지 않도록 주의"
             },
             "response_schema": {
                 "adjustments": [
                     {
-                        "stock_code": "code",
-                        "adjustment_ratio": "decimal"
+                        "stock_code": "종목코드",
+                        "adjustment_ratio": "조정비율(-0.3~0.3 범위의 소수)"
                     }
                 ]
             }
@@ -131,11 +134,11 @@ class LLMAdjustmentService:
         }
 
         return (
-            "You are an EXPERT financial analyst specializing in rapid market movements and news impact analysis. "
-            "Analyze the COMPLETE OHLC patterns alongside multi-level news data to determine REAL market impact. "
-            "Apply BOLD adjustments that reflect how markets actually move - small adjustments indicate you're being too conservative. "
-            "Focus on the TOTAL picture: news severity + OHLC momentum + market sentiment. "
-            "Respond strictly with JSON matching the response_schema (no extra text).\n"
+            "뉴스 sentiment 분석으로 주식 예측 조정:\n"
+            "- 긍정 뉴스: +0.05~+0.3 조정\n"
+            "- 부정 뉴스: -0.05~-0.3 조정\n"
+            "- 중립: -0.02~+0.02\n"
+            "JSON만 응답:\n"
             + json.dumps(prompt_payload, ensure_ascii=False)
         )
     
@@ -153,17 +156,31 @@ class LLMAdjustmentService:
 
         def _sync_call():
             try:
-                response = self.client.responses.create(
-                    model=self.model_name,
-                    input=prompt,
-                    temperature=self.temperature,
+                response = self.client.chat.completions.create(
+                    model=self.model_name,  
+                    messages=[
+                        {
+                            "role": "developer", 
+                            "content": "Answer in Korean and provide JSON response only."
+                        },
+                        {
+                            "role": "user",
+                            "content": prompt
+                        }
+                    ],
                     response_format={"type": "json_object"},
                 )
-                if response.output and response.output[0].content:
-                    return response.output[0].content[0].text
+
+                if response.choices and len(response.choices) > 0:
+                    message_content = response.choices[0].message.content
+                    if message_content:
+                        return message_content
+
+                logging.warning("OpenAI 응답이 비어있음")
                 return '{"adjustments": []}'
+
             except Exception as e:
-                logging.error(f"OpenAI 모델 호출 실패: {e}")
+                logging.error(f"OpenAI 모델 호출 실패 - 모델: {self.model_name}, 오류: {e}")
                 return '{"adjustments": []}'
 
         response = await loop.run_in_executor(None, _sync_call)
@@ -196,7 +213,7 @@ class LLMAdjustmentService:
                     ratio = float(ratio)
                 except (TypeError, ValueError):
                     ratio = 0.0
-                if not -0.5 <= ratio <= 0.5:
+                if not -0.3 <= ratio <= 0.3:
                     logging.warning(f"조정 비율이 범위를 벗어남: {ratio}, 0으로 설정")
                     ratio = 0.0
                 clean_adjustments.append({
@@ -245,41 +262,51 @@ class LLMAdjustmentService:
             original_low = pred_data.get("low", 0.0)
             original_close = pred_data.get("close", 0.0)
 
-            # 기준가격(Close) 기반 조정
+            # Close 기준으로 조정 및 최소 변화량 보장
             close_adjusted = original_close * (1 + adjustment_ratio)
+            close_adjusted = self._ensure_minimum_change(original_close, close_adjusted)
 
-            # 다른 값들은 Close 기준으로 비례 조정
-            high_adjusted = max(original_high * (1 + adjustment_ratio), close_adjusted)
-            low_adjusted = min(original_low * (1 + adjustment_ratio), close_adjusted)
-            open_adjusted = original_open * (1 + adjustment_ratio)
+            # Close의 실제 변화 비율 계산
+            actual_ratio = (close_adjusted / original_close) - 1 if original_close != 0 else 0
 
-            # OHLC 논리 최종 검증 및 보정
-            high_final = max(high_adjusted, low_adjusted, open_adjusted, close_adjusted)
-            low_final = min(high_adjusted, low_adjusted, open_adjusted, close_adjusted)
+            # 동일한 비율을 다른 값들에 적용
+            open_adjusted = original_open * (1 + actual_ratio)
+            high_candidate = original_high * (1 + actual_ratio)
+            low_candidate = original_low * (1 + actual_ratio)
 
-            # 조정된 값 적용
+            # OHLC 관계 보장
+            high_final = max(high_candidate, open_adjusted, close_adjusted)
+            low_final = min(low_candidate, open_adjusted, close_adjusted)
+
             pred_data["open"] = open_adjusted
             pred_data["high"] = high_final
             pred_data["low"] = low_final
             pred_data["close"] = close_adjusted
 
-            # OHLC 규칙 검증 (디버깅용 - 운영시 제거 가능)
-            try:
-                assert pred_data["high"] >= pred_data["open"], f"High < Open: {stock_code}"
-                assert pred_data["high"] >= pred_data["close"], f"High < Close: {stock_code}"
-                assert pred_data["high"] >= pred_data["low"], f"High < Low: {stock_code}"
-                assert pred_data["low"] <= pred_data["open"], f"Low > Open: {stock_code}"
-                assert pred_data["low"] <= pred_data["close"], f"Low > Close: {stock_code}"
-            except AssertionError as e:
-                logging.warning(f"OHLC 규칙 위반 감지 및 자동 보정: {e}")
 
             adjusted_prediction = prediction.copy()
             adjusted_prediction["prediction"] = pred_data
             adjusted_prediction["llm_adjustment"] = {
                 "ratio": adjustment_ratio,
+                "actual_ratio": actual_ratio,  
                 "ohlc_validated": True
             }
-
             adjusted_predictions.append(adjusted_prediction)
-        
+
         return adjusted_predictions
+
+    def _ensure_minimum_change(
+        self,
+        original_value: float,
+        adjusted_value: float,
+        min_change: float = 100.0,
+    ) -> float:
+        """최소 변화량 보장 """
+        change = abs(adjusted_value - original_value)
+
+        if 0 < change <= min_change:
+            direction = 1 if adjusted_value > original_value else -1
+            return original_value + (direction * min_change)
+
+        return adjusted_value
+
