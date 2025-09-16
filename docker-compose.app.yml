@@ -50,6 +50,32 @@ services:
     networks: [app-network]
     restart: unless-stopped
 
+  candle-api:
+    build: candle-api
+    container_name: candle-api
+    hostname: candle-api
+    environment:
+      - SERVER_PORT=8085
+      - CANDLES_HDFS_URI=hdfs://hdfs-name:8020
+      - CANDLES_HDFS_ROOT=/lake/candles.krw
+      - CANDLES_TIMEZONE=Asia/Seoul
+      - CANDLES_DEFAULT_LOOKBACKDAYS=5
+      - CANDLES_DEFAULT_LIMIT=2000
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    expose: ["${CANDLE_API_CONTAINER_PORT}"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/api/candles/cutoff >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    networks: [app-network]
+    restart: unless-stopped
+
 networks:
   app-network:
     external: true
