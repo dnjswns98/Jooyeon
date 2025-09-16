@@ -1,5 +1,0 @@
-upstream backend_active {
-    # 필요시 load balancing 지시어(least_conn 등) 추가 가능
-    server backend_green:8080 max_fails=3 fail_timeout=5s;
-    keepalive 32;
-}
