@@ -31,7 +31,8 @@ public class SecurityConfig {
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/v1/auth/**",
             "/api/v1/user/regist",
-	    "/manage/health", "/manage/health/**"
+	    "/manage/health", "/manage/health/**",
+            "/manage/info","/manage/prometheus"
     };
 
     private static final String[] OPEN_API_ENDPOINT = {
