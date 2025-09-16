@@ -27,9 +27,14 @@ public class Distributor {
     fields.put("windowEnd",   String.valueOf(c.getWindowEnd()));
     fields.put("isFinal",     String.valueOf(c.getIsFinal()));
     fields.put("wm",          String.valueOf(c.getWm()));
+
+    // ✅ 최신 1개 해시 + pub (기존)
     redis.upsertCandle(c.getTimeframe(), c.getSymbol(), fields);
 
-    // WS 구독자에게 업서트
+    // ✅ 히스토리 버퍼에 누적 (부분 캔들 포함)
+    redis.appendCandleHist(c.getTimeframe(), c.getSymbol(), fields);
+
+    // ✅ WS 브로드캐스트(기존대로)
     ws.enqueueToSubscribers(c.getSymbol(), c.getTimeframe(), Jsons.toJson(fields));
   }
 

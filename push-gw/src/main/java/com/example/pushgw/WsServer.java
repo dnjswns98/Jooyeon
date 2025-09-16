@@ -78,10 +78,20 @@ public class WsServer {
     });
   }
 
+  private static final int SNAP_DEPTH = Integer.parseInt(
+      System.getenv().getOrDefault("SNAP_DEPTH", "300") // 처음에 300개 정도
+  );
+
   private void sendSnapshots(ServerWebSocket ws, String symbol, List<String> tfs, boolean ticks, boolean ob) {
     for (String tf : tfs) {
+      // ✅ 1) 히스토리(N개, 과거→최신) 먼저
+      var hist = redis.lastCandlesAsc(tf, symbol, SNAP_DEPTH);
+      for (String json : hist) {
+        enqueue(ws, json); // json 안에 type:"candle" 포함
+      }
+      // ✅ 2) 최신 1개 해시 (중복이어도 최신상태라 OK)
       var snap = redis.getCandle(tf, symbol);
-      if (snap!=null && !snap.isEmpty()) enqueue(ws, Jsons.toJson(snap)); // type:"candle" 포함됨
+      if (snap!=null && !snap.isEmpty()) enqueue(ws, Jsons.toJson(snap));
     }
     if (ticks) {
       var t = redis.getTick(symbol); // 이제 type:"tick" 포함

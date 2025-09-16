@@ -3,7 +3,9 @@ package com.example.pushgw;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.api.sync.RedisCommands;
 
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class RedisBus {
@@ -15,11 +17,39 @@ public class RedisBus {
     this.cmd = client.connect().sync();
   }
 
+  // 최근 N개 유지 개수 (환경변수로 조절 가능)
+  private static final int KEEP_N = Integer.parseInt(
+      System.getenv().getOrDefault("CANDLE_KEEP", "720")  // 1분봉 기준 12시간
+  );
+
   // candle:{tf}:{symbol} -> HSET(...)
   public void upsertCandle(String tf, String symbol, Map<String,String> fields) {
     String key = "candle:" + tf + ":" + symbol;
     cmd.hset(key, fields);
     cmd.publish("candles:" + tf, Jsons.toJson(fields)); // 브로드캐스트(원하면 끌 수 있음)
+  }
+
+  // ✅ 히스토리 누적 (ZSET: score=windowStart, member=JSON)
+  public void appendCandleHist(String tf, String symbol, Map<String,String> fields) {
+    String zkey = "candles:" + tf + ":" + symbol;
+    String json = Jsons.toJson(fields);
+    double score = Double.parseDouble(fields.get("windowStart"));
+
+    cmd.zadd(zkey, score, json);
+
+    // 용량 제한: 뒤에서 KEEP_N개만 남기기 (오래된 것부터 제거)
+    long size = cmd.zcard(zkey);
+    if (size > KEEP_N) {
+      cmd.zremrangebyrank(zkey, 0, size - KEEP_N - 1);
+    }
+  }
+
+  // ✅ 최근 N개 조회 (오름차순 반환되도록 reverse 후 뒤집기)
+  public List<String> lastCandlesAsc(String tf, String symbol, int n) {
+    String zkey = "candles:" + tf + ":" + symbol;
+    List<String> rev = cmd.zrevrange(zkey, 0, n - 1);  // 최신→과거
+    Collections.reverse(rev);                          // 과거→최신
+    return rev;
   }
 
   // tick:{symbol} -> latest {p,v,t}
