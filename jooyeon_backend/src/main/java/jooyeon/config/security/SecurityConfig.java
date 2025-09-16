@@ -35,6 +35,7 @@ public class SecurityConfig {
     };
 
     private static final String[] OPEN_API_ENDPOINT = {
+	    "/swagger/**",
             "/v3/api-docs/**",
             "/swagger-ui/**",
             "/swagger-ui.html",
