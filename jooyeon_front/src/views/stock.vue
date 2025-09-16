@@ -1,42 +1,36 @@
 <template>
-  <!-- v-cloak로 Vue 마운트 전 FOUC 방지 -->
-  <div v-cloak>
-    <!-- ✅ 전체 게이트: 준비되기 전 풀스크린 로더 -->
-    <div v-if="!ready" class="boot-loader">
-      <div class="spinner" />
-      <div class="boot-text">화면 구성 중…</div>
-    </div>
+  <div class="main-container">
+    <div class="main-content">
+      <div class="stock-container">
+        <div class="info-section">
+          <StockInfo :stock-data="stockData" />
 
-    <!-- ✅ 준비되면 전체 UI 한꺼번에 렌더 -->
-    <div v-else class="main-container">
-      <div class="main-content">
-        <div class="stock-container">
-          <div class="info-section">
-            <StockInfo :stock-data="stockData" />
+          <div v-if="loading" class="hint">불러오는 중…</div>
+          <div v-else-if="error" class="hint error">에러: {{ error }}</div>
 
-            <div v-if="loading" class="hint">불러오는 중…</div>
-            <div v-else-if="error" class="hint error">에러: {{ error }}</div>
-
-            <InfoTabs />
-            <StockChart :symbol="stockData.stockCode" />
-            <DailyPriceTable :symbol="stockData.stockCode" />
-          </div>
-        </div>
-        <div class="order">
-          <OrderBook :symbol="stockData.stockCode" />
-          <OrderPanel :symbol="stockData.stockCode" />
+          <InfoTabs />
+          <StockChart 
+          :key="`c:${symbol}:${timeframe}`"
+          :symbol="symbol"
+          v-model:timeframe="timeframe" />
+          <DailyPriceTable :symbol="stockData.stockCode" />
         </div>
       </div>
-      <SideBar />
+      <div class="order">
+        <OrderBook :symbol="stockData.stockCode" />
+        <OrderPanel :symbol="stockData.stockCode" />
+      </div>
     </div>
 
-    <FooterBar />
   </div>
+
+  <FooterBar />
 </template>
 
 <script setup>
-import { ref, onMounted, watch, computed, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, onMounted, onBeforeUnmount, watch, computed, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { WsClient, bus } from '@/lib/ws/ws.js'
 import { useStockStore } from '@/stores/stock/stockInfo'
 
 import StockInfo from '@/components/stock/StockInfo.vue'
@@ -84,9 +78,26 @@ const stockData = ref({
 
 // 2) 스토어/라우트
 const route = useRoute()
-const store = useStockStore()
+const router = useRouter()
+const store = useStockStore() 
 const loading = computed(() => store.loading)
 const error   = computed(() => store.error)
+
+const ready = ref(false)
+
+const LS_WS = 'krw.ws'
+const LS_TF = 'krw.tf'
+
+// URL 쿼리 사용 안 함(깔끔한 주소 유지)
+const wsUrl = ref(localStorage.getItem(LS_WS) || 'ws://localhost:9001' || 'wss://j13d205a.p.ssafy.io/ws')
+const timeframe = ref(localStorage.getItem(LS_TF) || '1m')
+
+const symbolFromUrl = String(route.params.symbol ?? '').trim() || '005930'
+const symbolDraft = ref(symbolFromUrl)
+const symbol = ref(symbolFromUrl)
+
+const client = ref(null)
+const status = ref('disconnected')
 
 // 3) API 결과를 필요한 필드만 반영(없으면 유지)
 function applyApiToUi(dto) {
@@ -103,38 +114,73 @@ function applyApiToUi(dto) {
   stockData.value.listDate     = dto.listDate
 }
 
-// ✅ 준비 게이트
-const ready = ref(false)
-
-// 4) 라우트 코드로 조회 (+ 아이콘 프리로드) 후 게이트 열기
-async function loadByRoute() {
-  const code = (route.params.stockCode || '').toString()
-  if (!code) return
-
-  // 게이트 닫기 (화면 숨김)
-  ready.value = false
-
-  await store.fetchStock(code)
-  applyApiToUi(store.stock)
-
-  // 이미지/폰트까지 대략 준비
-  await Promise.all([
-    preload(stockData.value.iconUrl),
-    document?.fonts?.ready ?? Promise.resolve(), // 폰트 로딩 대기(지원 브라우저면)
-  ])
-
-  // DOM 반영 + 렌더 안정화 후 열기
-  await nextTick()
-  ready.value = true
+// 주소창엔 심볼만
+function pushUrl() {
+  router.replace({ name: 'order', params: { symbol: symbol.value } })
 }
 
-// stockCode 변경 시 아이콘 URL만 따로 갱신(수동 변경 대비)
-watch(() => stockData.value.stockCode, (code) => {
-  stockData.value.iconUrl = makeIconUrl(code)
+function applySymbol() {
+  symbol.value = (symbolDraft.value || '').trim()
+  pushUrl()
+  resubscribe() // 심볼 바뀌면 즉시 재구독
+}
+
+function reconnect() {
+  status.value = client.value ? 'reconnecting...' : 'connecting...'
+  try { client.value?.destroy?.() } catch {}
+  client.value = new WsClient(wsUrl.value)
+  client.value.connect().then(() => {
+    // 연결되면 전부 구독 (캔들/틱/호가)
+    resubscribe()
+  })
+}
+
+function canonTf(tf) {
+  const m = String(tf ?? '').trim().match(/^(\d+)([a-zA-Z])$/)
+  if (!m) return String(tf ?? '').trim()
+  const n = m[1], u = m[2]
+  if (u === 'd' || u === 'D') return n + 'D'
+  if (u === 'y' || u === 'Y') return n + 'Y'
+  if (u === 'M')              return n + 'M'
+  if (u === 'm')              return n + 'm'
+  if (u === 's' || u === 'S') return n + 's'
+  if (u === 'h' || u === 'H') return n + 'h'
+  return n + u
+}
+
+function resubscribe() {
+  if (!client.value) return
+  // 모든 것을 다 받아와야 하므로 ticks/orderbook = true
+  // 타임프레임은 현재 선택값만 서버에 요청(원하면 여기서 ['1s','1m','1D','1M','1Y']로 전체 구독도 가능)
+  client.value.subscribe(symbol.value, [canonTf(timeframe.value)], true, true)
+}
+
+watch(wsUrl, v => localStorage.setItem(LS_WS, v ?? ''))
+watch(timeframe, v => { localStorage.setItem(LS_TF, v ?? ''); resubscribe() })
+watch(symbol, pushUrl)
+
+onMounted(() => {
+  pushUrl()
+  reconnect()
+  bus.on('open',  () => status.value = 'connected')
+  bus.on('close', () => status.value = 'closed')
+  bus.on('error', () => status.value = 'error')
 })
 
-onMounted(loadByRoute)
-watch(() => route.params.stockCode, loadByRoute)
+onBeforeUnmount(() => {
+  bus.all.clear()
+  try { client.value?.destroy?.() } catch {}
+})
+
+// 뒤/앞으로가기 시 심볼만 반영
+watch(() => route.params.symbol, (v) => {
+  const s = String(v ?? '').trim()
+  if (s && s !== symbol.value) {
+    symbol.value = s
+    symbolDraft.value = s
+    resubscribe()
+  }
+})
 </script>
 
 <style scoped>
