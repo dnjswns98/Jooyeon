@@ -41,9 +41,9 @@ class Settings(BaseSettings):
     CHROMA_SERVER_AUTHN_CREDENTIALS: str = ""
     CHROMA_AUTH_TOKEN_TRANSPORT_HEADER: str = "X_CHROMA_TOKEN_YH"
 
-    # Gemini 설정 (.env에서 필수로 받음)
-    GEMINI_API_KEY: str
-    GEMINI_MODEL: str
+    # OpenAI 설정 (.env에서 필수로 받음)
+    OPENAI_API_KEY: str
+    OPENAI_GPT_MODEL: str
 
     # 예측 설정 (.env에서 필수로 받음)
     SEQUENCE_LENGTH: int

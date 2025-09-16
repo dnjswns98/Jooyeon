@@ -1,5 +1,9 @@
 from typing import Dict, List, Any
 import asyncio
+import time
+
+from loguru import logger
+
 from app.models.prediction.request_models import PredictionRequest
 from app.services.prediction.gru_engine import GRUEngine
 from app.services.prediction.news_service import NewsService
@@ -30,10 +34,26 @@ class PredictionOrchestrator:
             "stock": {code: {"value": info.value} for code, info in request.stock.items()}
         }
         
+        start_ts = time.perf_counter()
+        logger.info(
+            "PredictionOrchestrator 처리 시작(mode={}, news={}, stocks={})",
+            mode,
+            len(request_data["news"]),
+            len(request_data["stock"]),
+        )
+
         if mode == "single":
-            return await self._predict_single_day(request_data)
+            result = await self._predict_single_day(request_data)
         else:
-            return await self._predict_multiple_days(request_data)
+            result = await self._predict_multiple_days(request_data)
+
+        elapsed = (time.perf_counter() - start_ts) * 1000
+        logger.info(
+            "PredictionOrchestrator 처리 완료(mode={}): {:.3f} ms",
+            mode,
+            elapsed,
+        )
+        return result
     
     async def _predict_single_day(self, request_data: Dict) -> Dict[str, Any]:
         """
@@ -48,9 +68,18 @@ class PredictionOrchestrator:
         news_id = request_data["news"][0]
         
         # 1. 뉴스 데이터 조회
+        stage_start = time.perf_counter()
+        logger.debug("단일 예측 - 뉴스 조회 시작(news_id={})", news_id)
         news_data = await self.news_service.get_news_by_id(news_id)
+        logger.debug(
+            "단일 예측 - 뉴스 조회 완료(news_id={}): {:.3f} ms",
+            news_id,
+            (time.perf_counter() - stage_start) * 1000,
+        )
         
         # 2. 병렬 GRU 예측 (22개 종목)
+        stage_start = time.perf_counter()
+        logger.debug("단일 예측 - GRU 추론 시작(stocks={})", len(request_data["stock"]))
         prediction_tasks = []
         for stock_code, stock_data in request_data["stock"].items():
             task = self.gru_engine.predict_next_day(
@@ -60,12 +89,23 @@ class PredictionOrchestrator:
             prediction_tasks.append(task)
         
         raw_predictions = await asyncio.gather(*prediction_tasks)
+        logger.debug(
+            "단일 예측 - GRU 추론 완료(stocks={}): {:.3f} ms",
+            len(raw_predictions),
+            (time.perf_counter() - stage_start) * 1000,
+        )
         
         # 3. LLM을 통한 뉴스 반영 조정
+        stage_start = time.perf_counter()
+        logger.debug("단일 예측 - LLM 조정 시작")
         adjusted_predictions = await self.llm_service.adjust_predictions(
             predictions=raw_predictions,
             news_data=news_data,
             stock_codes=list(request_data["stock"].keys())
+        )
+        logger.debug(
+            "단일 예측 - LLM 조정 완료: {:.3f} ms",
+            (time.perf_counter() - stage_start) * 1000,
         )
         
         # 4. 결과 포맷팅
@@ -86,13 +126,26 @@ class PredictionOrchestrator:
         stock_codes = list(request_data["stock"].keys())
         
         for day_idx, news_id in enumerate(request_data["news"]):
-            import logging
-            logging.info(f"예측 진행: {day_idx + 1}/10일")
+            logger.info("연속 예측 진행: {}/{}일", day_idx + 1, len(request_data["news"]))
             
             # 1. 단일 뉴스 조회
+            stage_start = time.perf_counter()
+            logger.debug("연속 예측 - 뉴스 조회 시작(day={}, news_id={})", day_idx + 1, news_id)
             news_data = await self.news_service.get_news_by_id(news_id)
+            logger.debug(
+                "연속 예측 - 뉴스 조회 완료(day={}, news_id={}): {:.3f} ms",
+                day_idx + 1,
+                news_id,
+                (time.perf_counter() - stage_start) * 1000,
+            )
             
             # 2. 단일 예측 (22개 종목 병렬 처리)
+            stage_start = time.perf_counter()
+            logger.debug(
+                "연속 예측 - GRU 추론 시작(day={}, stocks={})",
+                day_idx + 1,
+                len(stock_codes),
+            )
             prediction_tasks = []
             for stock_code in stock_codes:
                 task = self.gru_engine.predict_next_day(
@@ -103,20 +156,39 @@ class PredictionOrchestrator:
             
             # 병렬로 모든 종목 예측 수행
             raw_predictions = await asyncio.gather(*prediction_tasks)
+            logger.debug(
+                "연속 예측 - GRU 추론 완료(day={}, stocks={}): {:.3f} ms",
+                day_idx + 1,
+                len(raw_predictions),
+                (time.perf_counter() - stage_start) * 1000,
+            )
             
             # 3. LLM 조정
+            stage_start = time.perf_counter()
+            logger.debug("연속 예측 - LLM 조정 시작(day={})", day_idx + 1)
             adjusted_predictions = await self.llm_service.adjust_predictions(
                 predictions=raw_predictions,
                 news_data=news_data,
                 stock_codes=stock_codes
+            )
+            logger.debug(
+                "연속 예측 - LLM 조정 완료(day={}): {:.3f} ms",
+                day_idx + 1,
+                (time.perf_counter() - stage_start) * 1000,
             )
             
             all_predictions.append(adjusted_predictions)
             
             # 4. 다음 입력 데이터 업데이트 (마지막 날 제외)
             if day_idx < len(request_data["news"]) - 1:
+                stage_start = time.perf_counter()
                 current_stock_data = self._update_stock_data_for_next_day(
                     current_stock_data, adjusted_predictions
+                )
+                logger.debug(
+                    "연속 예측 - 입력 업데이트 완료(day={}): {:.3f} ms",
+                    day_idx + 1,
+                    (time.perf_counter() - stage_start) * 1000,
                 )
         
         return self._format_multi_day_result(all_predictions)
@@ -186,6 +258,8 @@ class PredictionOrchestrator:
         Returns:
             Dict: 예측 결과
         """
+        start_ts = time.perf_counter()
+        logger.debug("Game 형식 예측 시작(mode={})", mode)
         try:
             if mode == "single":
                 result = await self._predict_single_day(request_data)
@@ -196,6 +270,11 @@ class PredictionOrchestrator:
         finally:
             # 예측 완료 후 메모리 정리
             self.gru_engine.cleanup_memory()
+            logger.debug(
+                "Game 형식 예측 종료(mode={}): {:.3f} ms",
+                mode,
+                (time.perf_counter() - start_ts) * 1000,
+            )
     
     def cleanup_resources(self):
         """

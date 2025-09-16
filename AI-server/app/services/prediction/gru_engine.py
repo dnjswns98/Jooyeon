@@ -4,7 +4,12 @@ import numpy as np
 import joblib
 import logging
 import gc
+import time
 from typing import List, Dict, Any
+
+import pandas as pd
+from loguru import logger
+
 from app.core.config import settings
 from app.models.prediction.gru_model import MultiStockGRUReturns, create_model_from_config
 
@@ -90,14 +95,33 @@ class GRUEngine:
             return 0.0
     
     def _convert_returns_to_ohlc(self, last_ohlc: Dict[str, float], returns: np.ndarray) -> Dict[str, float]:
-        """수익률을 실제 OHLC 가격으로 변환"""
+        """수익률을 실제 OHLC 가격으로 변환 (갭 로직 적용)"""
         high_return, low_return, open_return, close_return = returns
-        
+
+        # 전날 Close가 다음날 Open이 되는 것이 일반적
+        prev_close = last_ohlc["close"]
+
+        # 갭 계산 (뉴스나 특별한 상황에서만 갭 발생)
+        gap_adjustment = open_return / 100 * 0.3  
+        next_open = prev_close * (1 + gap_adjustment)
+
+        # Close는 Open 기준으로 계산
+        next_close = next_open * (1 + close_return / 100)
+
+        # High/Low는 Open-Close 범위를 고려
+        base_price = (next_open + next_close) / 2
+        next_high = base_price * (1 + abs(high_return) / 100)
+        next_low = base_price * (1 - abs(low_return) / 100)
+
+        # OHLC 논리 보정
+        next_high = max(next_high, next_open, next_close)
+        next_low = min(next_low, next_open, next_close)
+
         return {
-            "high": last_ohlc["high"] * (1 + high_return / 100),
-            "low": last_ohlc["low"] * (1 + low_return / 100), 
-            "open": last_ohlc["open"] * (1 + open_return / 100),
-            "close": last_ohlc["close"] * (1 + close_return / 100)
+            "open": next_open,
+            "high": next_high,
+            "low": next_low,
+            "close": next_close
         }
     
     def _validate_ohlc_data(self, ohlc_data: List[Dict[str, float]]) -> bool:
@@ -138,30 +162,73 @@ class GRUEngine:
         Returns:
             Dict: 예측된 다음날 OHLC 값
         """
+        start_ts = time.perf_counter()
+        stage_start = start_ts
         try:
             # 0. 데이터 유효성 검증
             self._validate_ohlc_data(ohlc_data)
+            logger.debug(
+                "GRU 단계({}) - 데이터 검증 완료: {:.3f} ms",
+                stock_code,
+                (time.perf_counter() - stage_start) * 1000,
+            )
+            stage_start = time.perf_counter()
             
             # 1. OHLC를 수익률로 변환
             returns_data = self._convert_ohlc_to_returns(ohlc_data)
+            logger.debug(
+                "GRU 단계({}) - 수익률 변환 완료: {:.3f} ms",
+                stock_code,
+                (time.perf_counter() - stage_start) * 1000,
+            )
+            stage_start = time.perf_counter()
             
             # 2. 수익률 데이터 전처리 (정규화)
             processed_data = self._preprocess_returns_data(returns_data)
+            logger.debug(
+                "GRU 단계({}) - 정규화 완료: {:.3f} ms",
+                stock_code,
+                (time.perf_counter() - stage_start) * 1000,
+            )
+            stage_start = time.perf_counter()
             
             # 3. 모델 입력 형태로 변환
             model_input = self._prepare_model_input(processed_data)
+            logger.debug(
+                "GRU 단계({}) - 텐서 변환 완료: {:.3f} ms",
+                stock_code,
+                (time.perf_counter() - stage_start) * 1000,
+            )
+            stage_start = time.perf_counter()
             
             # 4. GRU 모델 추론 (수익률 예측) - AMP 추론 모드 활용
             with torch.amp.autocast('cuda', dtype=torch.float16, enabled=self.device.type == 'cuda'):
                 prediction = self.model(model_input)
                 prediction = prediction.detach().cpu().numpy()
+            logger.debug(
+                "GRU 단계({}) - 모델 추론 완료: {:.3f} ms",
+                stock_code,
+                (time.perf_counter() - stage_start) * 1000,
+            )
+            stage_start = time.perf_counter()
             
             # 5. 수익률 예측 결과 역정규화
             predicted_returns = self._postprocess_prediction(prediction)
+            logger.debug(
+                "GRU 단계({}) - 역정규화 완료: {:.3f} ms",
+                stock_code,
+                (time.perf_counter() - stage_start) * 1000,
+            )
+            stage_start = time.perf_counter()
             
             # 6. 수익률을 실제 OHLC 가격으로 변환
             last_day_ohlc = ohlc_data[-1]  # 마지막 날 OHLC 데이터
             final_ohlc = self._convert_returns_to_ohlc(last_day_ohlc, predicted_returns)
+            logger.debug(
+                "GRU 단계({}) - OHLC 변환 완료: {:.3f} ms",
+                stock_code,
+                (time.perf_counter() - stage_start) * 1000,
+            )
             
             return {
                 "stock_code": stock_code,
@@ -176,6 +243,9 @@ class GRUEngine:
             
         except Exception as e:
             raise RuntimeError(f"GRU 예측 실패 ({stock_code}): {e}")
+        finally:
+            elapsed = time.perf_counter() - start_ts
+            logger.info("GRU 예측 시간({}): {:.3f} ms", stock_code, elapsed * 1000)
     
     def _preprocess_returns_data(self, returns_data: np.ndarray) -> np.ndarray:
         """
@@ -187,9 +257,12 @@ class GRUEngine:
         Returns:
             np.ndarray: 정규화된 수익률 데이터 (9, 4)
         """
-        # 입력 스케일러를 사용한 정규화 (수익률 기반)
-        normalized_data = self.scaler_x.transform(returns_data)
-        
+        feature_names = getattr(self.scaler_x, "feature_names_in_", None)
+        data_for_scaler = returns_data
+        if feature_names is not None:
+            data_for_scaler = pd.DataFrame(returns_data, columns=feature_names)
+
+        normalized_data = self.scaler_x.transform(data_for_scaler)
         return normalized_data
     
     def _prepare_model_input(self, data: np.ndarray) -> torch.Tensor:
@@ -216,8 +289,16 @@ class GRUEngine:
         Returns:
             np.ndarray: 실제 OHLC 값
         """
-        # 출력 스케일러로 역정규화
-        denormalized = self.scaler_y.inverse_transform(prediction.reshape(1, -1))
+        feature_names = getattr(self.scaler_y, "feature_names_in_", None)
+        prediction_2d = prediction.reshape(1, -1)
+        data_for_scaler = prediction_2d
+        if feature_names is not None:
+            data_for_scaler = pd.DataFrame(prediction_2d, columns=feature_names)
+
+        denormalized = self.scaler_y.inverse_transform(data_for_scaler)
+        if hasattr(denormalized, "to_numpy"):
+            denormalized = denormalized.to_numpy()
+
         return denormalized.flatten()
     
     def _calculate_confidence(self, data: np.ndarray) -> float:
