@@ -3,7 +3,7 @@ import time
 from fastapi import APIRouter, HTTPException, Depends
 from loguru import logger
 
-from app.models.prediction.request_models import PredictionRequest
+from app.models.prediction.request_models import MultiDayPredictionRequest, SingleDayPredictionRequest
 from app.models.prediction.response_models import PredictionResponse, create_game_response
 from app.services.prediction.orchestrator import PredictionOrchestrator
 
@@ -16,7 +16,7 @@ router = APIRouter(tags=["ai"])
 
 @router.post("/start")
 async def start_multi_day_prediction(
-    request: PredictionRequest,
+    request: MultiDayPredictionRequest,
     orchestrator: PredictionOrchestrator = Depends(get_prediction_orchestrator)
 ) -> PredictionResponse:
     """
@@ -61,7 +61,7 @@ async def start_multi_day_prediction(
 
 @router.post("/predict")
 async def predict_single_day(
-    request: PredictionRequest,
+    request: SingleDayPredictionRequest,
     orchestrator: PredictionOrchestrator = Depends(get_prediction_orchestrator)
 ) -> PredictionResponse:
     """
@@ -76,13 +76,11 @@ async def predict_single_day(
     start_ts = time.perf_counter()
     logger.info(
         "/ai/predict 요청 수신: news={}, stocks={}",
-        len(request.news),
+        request.news,
         len(request.stock),
     )
     try:
-        # 1일 예측 검증
-        if len(request.news) != 1:
-            raise ValueError("predict 엔드포인트는 정확히 1개의 뉴스 ID가 필요합니다")
+        # SingleDayPredictionRequest 모델에서 이미 검증됨
         
         # Game 형식을 내부 형식으로 변환
         internal_request = request.to_internal_format()

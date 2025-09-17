@@ -1,5 +1,5 @@
 {
-  "news": [1],
+  "news": 1,
   "stock": {
     "000001": {"sector": "ENERGY", "value": [
       {"open": 30000, "high": 31000, "low": 29000, "close": 30500},
