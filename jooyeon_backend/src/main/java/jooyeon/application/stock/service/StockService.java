@@ -1,11 +1,15 @@
 package jooyeon.application.stock.service;
 
-import jooyeon.application.stock.dto.StockInfoResponseDto;
+import jooyeon.application.stock.dto.response.HoldingResponseDto;
+import jooyeon.application.stock.dto.response.StockInfoResponseDto;
 import jooyeon.application.stock.entity.Stocks;
+import jooyeon.application.stock.repository.HoldingRepository;
 import jooyeon.application.stock.repository.StockRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,10 +17,10 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class StockService {
 
     private final StockRepository stockRepository;
+    private final HoldingRepository holdingRepository;
 
     @Transactional(readOnly = true)
     public StockInfoResponseDto getStockInfo(String stockCode){
@@ -37,5 +41,37 @@ public class StockService {
     public Page<StockInfoResponseDto> getStockList(Pageable pageable) {
         return stockRepository.findAll(pageable)
                 .map(StockInfoResponseDto::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<StockInfoResponseDto> searchStocks(
+            String query,
+            Stocks.ExchangeCode exchange,   // nullable
+            Stocks.StockStatus status,      // nullable
+            int page,
+            int size,
+            String sort // ex) "name,asc" / "stockCode,asc" / "listDate,desc"
+    ) {
+        // 빈 문자열은 null 처리
+        String q = (query == null || query.isBlank()) ? null : query.trim();
+
+        // 기본 정렬: name asc
+        Sort sortSpec = Sort.by("name").ascending();
+        if (sort != null && !sort.isBlank()) {
+            String[] sp = sort.split(",", 2);
+            String field = sp[0];
+            Sort.Direction dir = (sp.length > 1 && sp[1].equalsIgnoreCase("desc"))
+                    ? Sort.Direction.DESC : Sort.Direction.ASC;
+            sortSpec = Sort.by(dir, field);
+        }
+
+        Pageable pageable = PageRequest.of(page, size, sortSpec);
+
+        return stockRepository.searchStocks(q, exchange, status, pageable)
+                .map(StockInfoResponseDto::fromEntity);
+    }
+
+    public Page<HoldingResponseDto> getMyHoldings(Long userId, Pageable pageable) {
+        return holdingRepository.findHoldingsByUser(userId, pageable);
     }
 }

@@ -1,0 +1,30 @@
+package jooyeon.application.trading.repository;
+
+import jooyeon.application.trading.dto.response.TradeResponseDto;
+import jooyeon.application.trading.entity.Trade;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface TradeRepository extends JpaRepository<Trade, UUID> {
+
+    @Query("""
+        select new jooyeon.application.trading.dto.response.TradeResponseDto(
+            t.tradeId,
+            o.offerId,
+            s.stockCode,
+            t.quantity,
+            t.price,
+            t.createdAt
+        )
+        from Trade t
+        join t.offer o
+        join o.stock s
+        where o.user.userId = :userId
+        order by t.createdAt desc
+    """)
+    List<TradeResponseDto> findTradesByUserId(@Param("userId") Long userId);
+}

@@ -30,6 +30,15 @@ public class Stocks {
     @Column(name = "list_date")
     private LocalDate listDate;
 
+    @Column(name = "company_code")
+    private String companyCode;
+
+    @Column(name = "market_cap")
+    private Long marketCap;
+
+    @Column(name = "last_price")
+    private Integer lastPrice;
+
     public enum ExchangeCode {
         KOSPI, KOSDAQ
     }
