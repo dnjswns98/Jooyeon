@@ -1,4 +1,4 @@
-package jooyeon.application.stock.dto;
+package jooyeon.application.stock.dto.response;
 
 import jooyeon.application.stock.entity.Stocks;
 import jooyeon.application.stock.entity.Stocks.StockStatus;
@@ -15,6 +15,9 @@ public class StockInfoResponseDto {
     private final LocalDate listDate;
     private final StockStatus stockStatus;
     private final ExchangeCode exchangeCode;
+    private final String companyCode;
+    private final Long marketCap;
+    private final Integer lastPrice;
 
     private StockInfoResponseDto(Stocks stocks) {
         this.stockCode = stocks.getStockCode();
@@ -22,6 +25,9 @@ public class StockInfoResponseDto {
         this.stockStatus = stocks.getStockStatus();
         this.name = stocks.getName();
         this.listDate = stocks.getListDate();
+        this.companyCode = stocks.getCompanyCode();
+        this.marketCap = stocks.getMarketCap();
+        this.lastPrice = stocks.getLastPrice();
     }
 
     public static StockInfoResponseDto fromEntity(Stocks stocks) {

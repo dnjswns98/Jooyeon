@@ -1,6 +1,9 @@
 package jooyeon.application.trading.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jooyeon.application.trading.dto.request.OfferRequestDto;
+import jooyeon.application.trading.dto.response.OfferResponseDto;
+import jooyeon.application.trading.dto.response.TradeResponseDto;
 import jooyeon.application.trading.service.TradingService;
 import jooyeon.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
@@ -8,7 +11,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequiredArgsConstructor
@@ -17,6 +22,7 @@ public class TradingController {
 
     private final TradingService tradingService;
 
+    @Operation(summary = "주식 매수 주문")
     @PostMapping("/buy")
     public ResponseEntity<Map<String, String>> buy(
             @AuthenticationPrincipal CustomUserDetails user,
@@ -26,6 +32,7 @@ public class TradingController {
         return ResponseEntity.ok(Map.of("message", "success"));
     }
 
+    @Operation(summary = "주식 매도 주문")
     @PostMapping("/sell")
     public ResponseEntity<Map<String, String>> sell(
             @AuthenticationPrincipal CustomUserDetails user,
@@ -33,5 +40,59 @@ public class TradingController {
     ) {
         tradingService.placeSell(user.getUserId(), request);
         return ResponseEntity.ok(Map.of("message", "success"));
+    }
+
+    @Operation(summary = "주문 취소")
+    @PatchMapping("/{offerId}")
+    public ResponseEntity<Map<String, String>> cancelOrder(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable UUID offerId
+    ) {
+        tradingService.cancelOrder(user.getUserId(), offerId);
+        return ResponseEntity.ok(Map.of("message", "success"));
+    }
+
+    @Operation(
+            summary = "대기 주문 내역 조회",
+            description = "특정 종목에 대한 사용자의 대기 중인(OPEN) 주문 내역을 조회"
+    )
+    @GetMapping("/offers/open/{stockCode}")
+    public ResponseEntity<List<OfferResponseDto>> getOpenOffersByStock(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable String stockCode
+    ) {
+        return ResponseEntity.ok(
+                tradingService.getOpenOffersByStock(user.getUserId(), stockCode)
+        );
+    }
+
+    @Operation(
+            summary = "완료 주문 내역 조회",
+            description = "특정 종목에 대한 사용자의 완료된(FILLED, PARTIAL, CANCELLED) 주문 내역 조회"
+    )
+    @GetMapping("/offers/completed/{stockCode}")
+    public ResponseEntity<List<OfferResponseDto>> getCompletedOrdersByStock(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable String stockCode
+    ) {
+        return ResponseEntity.ok(
+                tradingService.getCompletedOffersByStock(user.getUserId(), stockCode)
+        );
+    }
+
+    @Operation(summary = "모든 주문 내역 조회")
+    @GetMapping("/offers")
+    public ResponseEntity<List<OfferResponseDto>> getAllOrders(
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        return ResponseEntity.ok(tradingService.getAllOffers(user.getUserId()));
+    }
+
+    @Operation(summary = "체결 내역 조회")
+    @GetMapping("/trades")
+    public ResponseEntity<List<TradeResponseDto>> getAllTrades(
+            @AuthenticationPrincipal CustomUserDetails user
+    ) {
+        return ResponseEntity.ok(tradingService.getTradeHistory(user.getUserId()));
     }
 }

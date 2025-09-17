@@ -1,11 +1,34 @@
 package jooyeon.application.stock.repository;
 
+import jooyeon.application.stock.dto.response.HoldingResponseDto;
 import jooyeon.application.stock.entity.Holding;
 import jooyeon.application.stock.entity.id.HoldingId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
 public interface HoldingRepository extends JpaRepository<Holding, HoldingId> {
     Optional<Holding> findByUser_UserIdAndStock_StockCode(Long userId, String stockCode);
+
+    @Query("""
+        select new jooyeon.application.stock.dto.response.HoldingResponseDto(
+            s.stockCode,
+            s.name,
+            h.quantity,
+            h.avgPrice,
+            h.totalPrice,
+            s.listDate
+        )
+        from Holding h
+        join h.stock s
+        where h.user.userId = :userId
+        """)
+    Page<HoldingResponseDto> findHoldingsByUser(
+            @Param("userId") Long userId,
+            Pageable pageable
+    );
 }

@@ -1,18 +1,20 @@
 package jooyeon.application.stock.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
-import jooyeon.application.stock.dto.StockInfoResponseDto;
+import jooyeon.application.stock.dto.response.HoldingResponseDto;
+import jooyeon.application.stock.dto.response.StockInfoResponseDto;
+import jooyeon.application.stock.entity.Stocks.StockStatus;
+import jooyeon.application.stock.entity.Stocks.ExchangeCode;
 import jooyeon.application.stock.service.StockService;
+import jooyeon.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -38,5 +40,32 @@ public class StockController {
             Pageable pageable
     ) {
         return ResponseEntity.ok(stockService.getStockList(pageable));
+    }
+
+    @Operation(summary = "종목 검색", description = "이름/코드로 종목을 검색합니다. 선택적으로 거래소/상태로 필터링 가능합니다.")
+    @GetMapping("/search")
+    public ResponseEntity<Page<StockInfoResponseDto>> search(
+            @RequestParam(required = false) String q,                         // 키워드 (이름/코드)
+            @RequestParam(required = false) ExchangeCode exchange,           // KOSPI/KOSDAQ
+            @RequestParam(required = false) StockStatus status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "name,asc") String sort             // 예: name,asc | stockCode,asc | listDate,desc
+    ) {
+        Page<StockInfoResponseDto> result =
+                stockService.searchStocks(q, exchange, status, page, size, sort);
+        return ResponseEntity.ok(result);
+    }
+
+    @Operation(summary = "보유 주식 전체 조회", description = "로그인한 사용자의 보유 주식 전체 목록을 페이지네이션으로 조회합니다.")
+    @GetMapping("/holdings")
+    public ResponseEntity<Page<HoldingResponseDto>> getMyHoldings(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @ParameterObject
+            @PageableDefault(size = 20, sort = "stockCode") Pageable pageable
+    ) {
+        return ResponseEntity.ok(
+                stockService.getMyHoldings(user.getUserId(), pageable)
+        );
     }
 }
