@@ -89,7 +89,8 @@ const LS_WS = 'krw.ws'
 const LS_TF = 'krw.tf'
 
 // URL 쿼리 사용 안 함(깔끔한 주소 유지)
-const wsUrl = ref(localStorage.getItem(LS_WS) || 'ws://localhost:9001' || 'wss://j13d205a.p.ssafy.io/ws')
+// const wsUrl = ref(localStorage.getItem(LS_WS) || 'ws://localhost:9001' || 'wss://j13d205a.p.ssafy.io/ws')
+const wsUrl = ref('wss://j13d205a.p.ssafy.io/ws')
 const timeframe = ref(localStorage.getItem(LS_TF) || '1m')
 
 const symbolFromUrl = String(route.params.symbol ?? '').trim() || '005930'
