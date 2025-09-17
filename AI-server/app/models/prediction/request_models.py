@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, validator
-from typing import List, Dict
+from typing import List, Dict, Union
 
 class OHLCData(BaseModel):
     """OHLC 가격 데이터 (Game Backend 호환 - 정수형)"""
@@ -27,14 +27,22 @@ class StockInfo(BaseModel):
 
 class MultiDayPredictionRequest(BaseModel):
     """10일 예측 요청 모델 (Game Backend 호환)"""
-    news: List[int] = Field(..., description="뉴스 ID 리스트 (10개)")
+    news: List[Union[int, str]] = Field(..., description="뉴스 ID 리스트 (10개)")
     stock: Dict[str, StockInfo] = Field(..., description="종목별 데이터")
 
     @validator('news')
-    def news_must_have_10_items(cls, v):
+    def news_must_have_10_items_and_convert(cls, v):
         if len(v) != 10:
             raise ValueError('뉴스는 정확히 10개여야 합니다')
-        return v
+
+        # 문자열을 정수로 변환
+        converted = []
+        for item in v:
+            try:
+                converted.append(int(item))
+            except (ValueError, TypeError):
+                raise ValueError(f'뉴스 ID는 정수로 변환 가능해야 합니다: {item}')
+        return converted
 
     @validator('stock')
     def stock_must_have_22_items(cls, v):
@@ -68,8 +76,15 @@ class MultiDayPredictionRequest(BaseModel):
 
 class SingleDayPredictionRequest(BaseModel):
     """단일일 예측 요청 모델 (Game Backend 호환)"""
-    news: int = Field(..., description="뉴스 ID")
+    news: Union[int, str] = Field(..., description="뉴스 ID")
     stock: Dict[str, StockInfo] = Field(..., description="종목별 데이터")
+
+    @validator('news')
+    def convert_news_to_int(cls, v):
+        try:
+            return int(v)
+        except (ValueError, TypeError):
+            raise ValueError(f'뉴스 ID는 정수로 변환 가능해야 합니다: {v}')
 
     @validator('stock')
     def stock_must_have_22_items(cls, v):
