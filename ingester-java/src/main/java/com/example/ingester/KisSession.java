@@ -278,7 +278,7 @@ public class KisSession implements WebSocket.Listener {
 
     String side = mapSide(c[IDX_CCLD_DVSN]);
 
-    String changePercent = c[3].concat(c[5]);
+    String changePercent = c[5];
     long change = parseLongStrict(c[4]);
 
     // if ("U".equals(side)) {
