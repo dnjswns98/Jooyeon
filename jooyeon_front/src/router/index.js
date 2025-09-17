@@ -3,6 +3,7 @@ import game from "@/views/game.vue"
 import stock from "@/views/stock.vue"
 import Login from "@/views/Login.vue"
 import Regist from "@/views/Regist.vue"
+import stocklist from '@/views/StockListView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -30,6 +31,12 @@ const router = createRouter({
       name: 'game',
       component: game,
     },
+      {
+        path : '/stock',
+        name : 'stocklist',
+        component : stocklist
+
+      },
     { path: '/stock/:symbol/order', name: 'order', component: stock },
   ],
 })
