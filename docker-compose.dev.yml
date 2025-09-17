@@ -189,12 +189,6 @@ services:
         condition: service_started
     ports:
       - "${CANDLE_API_HOST_PORT}:${CANDLE_API_CONTAINER_PORT}"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8085/api/candles/cutoff >/dev/null 2>&1 || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
-      start_period: 20s
 
 networks:
   flink-net: {}
