@@ -45,6 +45,9 @@ public class KafkaLoop implements Runnable {
     p.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
         org.apache.kafka.common.serialization.ByteArrayDeserializer.class.getName());
     p.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "latest");
+    p.put(ConsumerConfig.FETCH_MIN_BYTES_CONFIG, 1);
+    p.put(ConsumerConfig.FETCH_MAX_WAIT_MS_CONFIG, 50);   // 기본 500 → 50ms
+    p.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 200); 
 
     try (KafkaConsumer<String, byte[]> c = new KafkaConsumer<>(p)) {
       List<String> topics = new ArrayList<>();
@@ -54,7 +57,7 @@ public class KafkaLoop implements Runnable {
       c.subscribe(topics);
 
       while (true) {
-        ConsumerRecords<String, byte[]> polled = c.poll(Duration.ofMillis(200));
+        ConsumerRecords<String, byte[]> polled = c.poll(Duration.ofMillis(50));
         for (ConsumerRecord<String, byte[]> r : polled) {
           try {
             String topic = r.topic();
