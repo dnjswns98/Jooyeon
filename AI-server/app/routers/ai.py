@@ -29,11 +29,7 @@ async def start_multi_day_prediction(
         Dict[str, List[GameOHLCResponse]]: 종목별 10일 예측 결과
     """
     start_ts = time.perf_counter()
-    logger.info(
-        "/ai/start 요청 수신: news={}, stocks={}",
-        len(request.news),
-        len(request.stock),
-    )
+    logger.info(f"/ai/start 요청 수신: {request}")
     try:
         # 10일 예측 검증
         if len(request.news) != 10:
@@ -74,11 +70,7 @@ async def predict_single_day(
         Dict[str, List[GameOHLCResponse]]: 종목별 1일 예측 결과
     """
     start_ts = time.perf_counter()
-    logger.info(
-        "/ai/predict 요청 수신: news={}, stocks={}",
-        request.news,
-        len(request.stock),
-    )
+    logger.info(f"/ai/predict 요청 수신: {request}")
     try:
         # SingleDayPredictionRequest 모델에서 이미 검증됨
         
