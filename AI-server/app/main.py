@@ -1,6 +1,8 @@
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from loguru import logger
 from functools import lru_cache
 import json
@@ -22,45 +24,35 @@ def get_prediction_orchestrator() -> PredictionOrchestrator:
 # FastAPI 애플리케이션 생성
 app = FastAPI()
 
-# 요청 로깅 미들웨어 (422 에러 디버깅용)
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    # AI 엔드포인트에 대한 요청만 로깅
+# Validation Error Handler (422 에러 디버깅용)
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    # AI 엔드포인트에서 422 에러 발생 시 상세 로깅
     if request.url.path.startswith("/ai/"):
+        logger.error(f"[422_VALIDATION_ERROR] {request.method} {request.url.path}")
+
+        # 요청 body 읽기 시도
         try:
-            # 요청 body 읽기
             body = await request.body()
             if body:
+                body_str = body.decode('utf-8')
+                logger.error(f"[FAILED_REQUEST_BODY] {body_str}")
+
                 try:
-                    body_str = body.decode('utf-8')
-                    logger.info(f"[REQUEST] {request.method} {request.url.path}")
-                    logger.info(f"[RAW_BODY] {body_str}")
-
-                    # JSON 파싱 시도
-                    try:
-                        body_json = json.loads(body_str)
-                        logger.info(f"[PARSED_JSON] {json.dumps(body_json, indent=2, ensure_ascii=False)}")
-                    except json.JSONDecodeError:
-                        logger.warning(f"[INVALID_JSON] JSON 파싱 실패")
-
-                except UnicodeDecodeError:
-                    logger.warning(f"[DECODE_ERROR] Body 디코딩 실패: {body}")
-            else:
-                logger.info(f"[REQUEST] {request.method} {request.url.path} - Empty body")
-
-            # 새로운 Request 객체 생성 (body는 한 번만 읽을 수 있음)
-            request = Request(request.scope, receive=lambda: {"type": "http.request", "body": body})
-
+                    body_json = json.loads(body_str)
+                    logger.error(f"[FAILED_PARSED_JSON] {json.dumps(body_json, indent=2, ensure_ascii=False)}")
+                except json.JSONDecodeError:
+                    logger.error(f"[FAILED_INVALID_JSON] JSON 파싱 실패")
         except Exception as e:
-            logger.error(f"[REQUEST_LOG_ERROR] {e}")
+            logger.error(f"[BODY_READ_ERROR] {e}")
 
-    response = await call_next(request)
+        # 검증 에러 상세 정보
+        logger.error(f"[VALIDATION_ERRORS] {exc.errors()}")
 
-    # 422 에러 응답 로깅
-    if request.url.path.startswith("/ai/") and response.status_code == 422:
-        logger.error(f"[422_ERROR] {request.method} {request.url.path} - Validation failed")
-
-    return response
+    return JSONResponse(
+        status_code=422,
+        content={"detail": exc.errors()}
+    )
 
 # CORS 미들웨어 설정
 app.add_middleware(
