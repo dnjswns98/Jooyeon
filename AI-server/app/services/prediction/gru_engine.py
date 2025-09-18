@@ -101,20 +101,27 @@ class GRUEngine:
         prev_close = last_ohlc["close"]
 
         # 갭 계산 (뉴스나 특별한 상황에서만 갭 발생)
-        gap_adjustment = open_return / 100 * 0.3  
+        gap_adjustment = open_return / 100 * 0.3
         next_open = prev_close * (1 + gap_adjustment)
 
         # Close는 Open 기준으로 계산
         next_close = next_open * (1 + close_return / 100)
 
-        # High/Low는 Open-Close 범위를 고려
-        base_price = (next_open + next_close) / 2
-        next_high = base_price * (1 + abs(high_return) / 100)
-        next_low = base_price * (1 - abs(low_return) / 100)
+        # High/Low 계산 - 수익률 방향성 고려하여 OHLC 규칙 보장
+        # High는 Open 기준으로 계산하되, 항상 max(Open, Close) 이상이어야 함
+        potential_high = next_open * (1 + high_return / 100)
+        next_high = max(next_open, next_close, potential_high)
 
-        # OHLC 논리 보정
-        next_high = max(next_high, next_open, next_close)
-        next_low = min(next_low, next_open, next_close)
+        # Low는 Open 기준으로 계산하되, 항상 min(Open, Close) 이하여야 함
+        potential_low = next_open * (1 + low_return / 100)
+        next_low = min(next_open, next_close, potential_low)
+
+        # OHLC 규칙 강제 보장: High >= Low
+        if next_high < next_low:
+            # High와 Low 순서가 뒤바뀐 경우 중간값으로 조정
+            mid_value = (next_high + next_low) / 2
+            next_high = max(mid_value, next_open, next_close)
+            next_low = min(mid_value, next_open, next_close)
 
         return {
             "open": next_open,
