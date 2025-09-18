@@ -154,35 +154,78 @@ class GRUEngine:
             "close": next_close
         }
     
+    def _sanitize_ohlc_day(self, day: Dict[str, float], day_index: int) -> Dict[str, float]:
+        """Adjust a single OHLC entry to satisfy Open/Close within [Low, High]."""
+        sanitized = day.copy()
+        open_val = sanitized["open"]
+        close_val = sanitized["close"]
+        high_val = sanitized["high"]
+        low_val = sanitized["low"]
+
+        adjusted_high = max(high_val, open_val, close_val)
+        adjusted_low = min(low_val, open_val, close_val)
+
+        if adjusted_high != high_val or adjusted_low != low_val:
+            logger.warning(
+                "OHLC range adjusted (Day {}): high {:.2f} -> {:.2f}, low {:.2f} -> {:.2f}",
+                day_index + 1,
+                high_val,
+                adjusted_high,
+                low_val,
+                adjusted_low,
+            )
+            sanitized["high"] = adjusted_high
+            sanitized["low"] = adjusted_low
+
+        return sanitized
+
     def _validate_ohlc_data(self, ohlc_data: List[Dict[str, float]]) -> bool:
-        """OHLC 데이터 유효성 검사 강화"""
+        """Validate and coerce raw OHLC data into a consistent range."""
         if len(ohlc_data) != 10:
-            raise ValueError(f"정확히 10일의 데이터가 필요합니다. 현재: {len(ohlc_data)}일")
+            raise ValueError(f"Exactly 10 days of data are required. Current: {len(ohlc_data)}")
+
+        required_keys = ["open", "high", "low", "close"]
 
         for i, day in enumerate(ohlc_data):
-            required_keys = ['open', 'high', 'low', 'close']
             missing_keys = [k for k in required_keys if k not in day]
             if missing_keys:
-                raise ValueError(f"Day {i+1}: 누락된 키 {missing_keys}")
+                raise ValueError(f"Day {i + 1}: missing keys {missing_keys}")
 
-            # 가격이 양수인지 확인
-            if any(price <= 0 for price in [day['open'], day['high'], day['low'], day['close']]):
-                negative_prices = [k for k, v in day.items() if v <= 0]
-                raise ValueError(f"Day {i+1}: 음수/0 가격 감지 {negative_prices} - O:{day['open']:.2f}, H:{day['high']:.2f}, L:{day['low']:.2f}, C:{day['close']:.2f}")
+            if any(day[k] <= 0 for k in required_keys):
+                negative_keys = [k for k in required_keys if day[k] <= 0]
+                raise ValueError(
+                    f"Day {i + 1}: non-positive prices {negative_keys} - "
+                    f"O:{day['open']:.2f}, H:{day['high']:.2f}, L:{day['low']:.2f}, C:{day['close']:.2f}"
+                )
 
-            # OHLC 논리 검증 - 더 상세한 에러 메시지
-            open_val, high_val, low_val, close_val = day['open'], day['high'], day['low'], day['close']
+            sanitized_day = self._sanitize_ohlc_day(day, i)
+            ohlc_data[i].update(sanitized_day)
+
+            high_val = sanitized_day["high"]
+            low_val = sanitized_day["low"]
+            open_val = sanitized_day["open"]
+            close_val = sanitized_day["close"]
 
             if high_val < low_val:
-                raise ValueError(f"Day {i+1}: High({high_val:.2f}) < Low({low_val:.2f}) - OHLC 기본 규칙 위반")
+                raise ValueError(
+                    f"Day {i + 1}: High({high_val:.2f}) < Low({low_val:.2f}) - OHLC invariant violated"
+                )
 
             if not (low_val <= open_val <= high_val):
-                raise ValueError(f"Day {i+1}: Open({open_val:.2f})이 범위를 벗어남 - Low({low_val:.2f}) <= Open <= High({high_val:.2f}) 규칙 위반")
+                raise ValueError(
+                    f"Day {i + 1}: Open({open_val:.2f}) outside range - "
+                    f"Low({low_val:.2f}) <= Open <= High({high_val:.2f})"
+                )
 
             if not (low_val <= close_val <= high_val):
-                raise ValueError(f"Day {i+1}: Close({close_val:.2f})이 범위를 벗어남 - Low({low_val:.2f}) <= Close <= High({high_val:.2f}) 규칙 위반")
+                raise ValueError(
+                    f"Day {i + 1}: Close({close_val:.2f}) outside range - "
+                    f"Low({low_val:.2f}) <= Close <= High({high_val:.2f})"
+                )
 
         return True
+
+
 
     @torch.inference_mode() 
     async def predict_next_day(
