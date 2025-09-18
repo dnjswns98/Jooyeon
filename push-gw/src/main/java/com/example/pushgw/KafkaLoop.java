@@ -74,7 +74,7 @@ public class KafkaLoop implements Runnable {
             if (topic.equals(tradesTopic)) {
               if (t == EventType.TRADE && env.hasTrade()) {
                 Trade tr = env.getTrade();
-                dist.onTick(tr.getSymbol(), tr.getTs(), tr.getPrice(), tr.getVolume(), tr.getSide(), tr.change(), tr.changePercent());
+                dist.onTick(tr.getSymbol(), tr.getTs(), tr.getPrice(), tr.getVolume(), tr.getSide(), tr.getChange(), tr.getChangePercent());
               }
               // (optional) 만약 프로듀서가 trades 토픽에 다른 타입도 보낸다면 안전하게 무시
               continue;

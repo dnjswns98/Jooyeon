@@ -110,7 +110,7 @@ public class WsServer {
       Sub sAll = map.get(ALL);
 
       boolean ok = (sSym != null && sSym.tfs().contains(tf))
-                || (sAll != null && (sAll.tfs().isEmpty() || sAll.tfs().contains(tf)));
+          || (sAll != null && (!sAll.tfs().isEmpty() && sAll.tfs().contains(tf)));
 
       if (ok) enqueue(ws, json);
     });
