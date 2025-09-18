@@ -16,8 +16,20 @@
         <p class="stock-name">{{ stockData.name }} {{ stockData.stockCode }}</p>
         <div class="price-info">
           <span class="current-price">{{ formatCurrency(stockData.price) }}</span>
-          <span class="price-change" :class="getChangeClass(stockData.changeAmount)">
-            어제대비 {{ formatChange(stockData.changeAmount) }}({{ stockData.changePercent.toFixed(1) }}%)
+          <span class="price-change">
+            <span class="change-label">어제 대비</span>
+            <span
+              class="change-number"
+              :class="getChangeClass(stockData.changeAmount)"
+            >
+              {{ formatChange(stockData.changeAmount) }}
+            </span>
+            <span
+              class="change-percent"
+              :class="getChangeClass(stockData.changeAmount)"
+            >
+              ({{ stockData.changePercent }}%)
+            </span>
           </span>
         </div>
       </div>
@@ -33,8 +45,9 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
+const imgErr = ref(false)
 // props 정의: 부모 컴포넌트로부터 주식 데이터를 전달받습니다.
 const props = defineProps({
   stockData: {
@@ -139,18 +152,22 @@ const getChangeClass = (value) => {
 
 /* 등락 정보 스타일 */
 .price-change {
-  font-size: 0.875em; /* 14px / 16px */
+  font-size: 0.875em; /* 14px */
   font-weight: 500;
+  color: #5f6368; /* 기본 중립색 */
 }
-.price-change.positive {
-  color: #d93025; /* 상승 */
+.change-label {
+  color: #5f6368 !important;
+  margin-right: 6px;
 }
-.price-change.negative {
-  color: #1a73e8; /* 하락 */
-}
-.price-change.neutral {
-  color: #5f6368; /* 보합 */
-}
+.change-number.positive,
+.change-percent.positive { color: #d93025; } /* 상승 (빨강) */
+
+.change-number.negative,
+.change-percent.negative { color: #1a73e8; } /* 하락 (파랑) */
+
+.change-number.neutral,
+.change-percent.neutral  { color: #5f6368; } /* 보합 (회색) */
 
 
 /* 하단 상세 정보 영역 */

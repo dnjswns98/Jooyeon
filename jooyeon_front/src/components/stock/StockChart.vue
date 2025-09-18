@@ -46,7 +46,6 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts'
-import { bus } from '@/lib/ws/ws.js'
 import { ndjsonStream } from '@/lib/ndjson/ndjson.js'
 import { streamAllCandles } from '@/api/stock/priorCandles.js'
 
@@ -185,7 +184,7 @@ function applyTick(tsMs, price, volInc) {
   curVol += add
   updateVolumeForCurrentBucket()
 }
-function onCandleMsg(m) {
+function pushCandle(m) {
   if (m.type !== 'candle') return
   if (m.symbol !== props.symbol) return
   if (m.tf && m.tf !== props.timeframe) return
@@ -208,7 +207,7 @@ function onCandleMsg(m) {
     vol.update({ time: curTimeSec, value: 0 })
   }
 }
-function onTickMsg(m) {
+function pushTick(m) {
   if (m.symbol !== props.symbol) return
   const price = pickPrice(m)
   const tsMs  = pickTsMs(m)
@@ -337,13 +336,9 @@ onMounted(() => {
   ro.observe(wrap.value); chart._ro = ro; resize()
 
   loadCandles()
-  bus.on('candle', onCandleMsg)
-  bus.on('tick',   onTickMsg)
 })
 
 onBeforeUnmount(() => {
-  bus.off('candle', onCandleMsg)
-  bus.off('tick',   onTickMsg)
   chart?._ro?.disconnect?.()
   chart?.remove?.()
   chart = candle = vol = null
@@ -367,6 +362,12 @@ watch(() => props.symbol, () => {
   curTimeSec = null; curBar = null; curVol = 0; prevClose = null; lastDir='buy'
   candle?.setData?.([]); vol?.setData?.([]); clearPending()
   loadCandles()
+})
+
+// 부모에서 접근할 수 있게 메서드 노출
+defineExpose({
+  pushCandle,
+  pushTick,
 })
 </script>
 

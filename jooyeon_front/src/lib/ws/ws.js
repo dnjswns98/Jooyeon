@@ -22,6 +22,8 @@ export class WsClient {
     // ✅ 연결 중(pending) 소켓들을 모두 추적 → 타임아웃/재시도 전에 전부 닫아버림
     this.inflight = new Set()
     this.connectPromise = null
+
+    this.buf = ''
   }
 
   async connect() {
@@ -79,32 +81,74 @@ export class WsClient {
       }
 
       localWs.onmessage = (ev) => {
-        const looksLikeOrderbook = (o) => {
-          if (!o || typeof o !== 'object') return false
-          const hasAsks = 'asks' in o || 'A' in o || 'ask' in o || 'a' in o
-          const hasBids = 'bids' in o || 'B' in o || 'bid' in o || 'b' in o
-          return hasAsks && hasBids
-        }
-        const looksLikeTick = (o) => ('p' in o || 'price' in o || 'last' in o || 'close' in o || 'c' in o)
-        const looksLikeCandle = (o) => ('open' in o && 'high' in o && 'low' in o && 'close' in o)
-
-        const feed = (val) => {
-          if (!val || typeof val !== 'object') return
-          const t = String(val.type || '').toLowerCase()
-
-          if (t === 'candle')   return bus.emit('candle', val)
-          if (t === 'tick' || t === 'trade' || t === 'last') return bus.emit('tick', val)
-          if (t === 'orderbook' || t === 'ob' || t === 'book') return bus.emit('orderbook', val)
-
-          // 🔁 fallback: type이 없어도 형태로 판별
-          if (looksLikeOrderbook(val)) return bus.emit('orderbook', val)
-          if (looksLikeCandle(val))    return bus.emit('candle', val)
-          if (looksLikeTick(val))      return bus.emit('tick', val)
-        }
         try {
-          const data = JSON.parse(ev.data)
-          if (Array.isArray(data)) data.forEach(feed); else feed(data)
-        } catch { /* ignore non-JSON */ }
+          const fixed = String(ev.data).replace(/}\s*{/g, '}\n{')
+
+          const looksLikeOrderbook = (o) => {
+            if (!o || typeof o !== 'object') return false
+            const hasAsks = 'asks' in o || 'A' in o || 'ask' in o || 'a' in o
+            const hasBids = 'bids' in o || 'B' in o || 'bid' in o || 'b' in o
+            return hasAsks && hasBids
+          }
+          const looksLikeTick = (o) => ('p' in o || 'price' in o || 'last' in o || 'close' in o || 'c' in o)
+          const looksLikeCandle = (o) => ('open' in o && 'high' in o && 'low' in o && 'close' in o)
+
+          const feed = (val) => {
+            if (!val || typeof val !== 'object') return
+            const t = String(val.type || '').toLowerCase()
+
+            if (t === 'candle')   return bus.emit('candle', val)
+            if (t === 'tick' || t === 'trade' || t === 'last') return bus.emit('tick', val)
+            if (t === 'orderbook' || t === 'ob' || t === 'book') return bus.emit('orderbook', val)
+
+            // 🔁 fallback: type이 없어도 형태로 판별
+            if (looksLikeOrderbook(val)) return bus.emit('orderbook', val)
+            if (looksLikeCandle(val))    return bus.emit('candle', val)
+            if (looksLikeTick(val))      return bus.emit('tick', val)
+          }
+          // 1) 배열/단건 JSON 우선 시도
+          try {
+            const maybeJson = JSON.parse(fixed)
+            if (Array.isArray(maybeJson)) {
+              maybeJson.forEach(feed)
+              return
+            }
+            if (maybeJson && typeof maybeJson === 'object') {
+              feed(maybeJson)
+              return
+            }
+          } catch {
+            // 아래 단계로
+          }
+
+          // 2) NDJSON(개행 구분) 시도
+          this.buf += String(ev.data)
+          for (;;) {
+            const i = this.buf.indexOf('\n')
+            if (i < 0) break
+            const line = this.buf.slice(0, i).trim()
+            this.buf = this.buf.slice(i + 1)
+            if (!line) continue
+            try { feed(JSON.parse(line)) } catch {}
+          }
+
+          // 3) 공백만으로 이어붙인 JSON(}{ ...) 스캔
+          const chunks = this.scanConcatenatedJson(this.buf)
+          if (chunks.length > 0) {
+            for (const c of chunks) {
+              try { feed(JSON.parse(c)) } catch {}
+            }
+            // 소비한 부분 제거: 마지막 완결 JSON의 끝 이후 버퍼만 남김
+            const last = chunks[chunks.length - 1]
+            const endIdx = this.buf.lastIndexOf(last) + last.length
+            this.buf = this.buf.slice(endIdx)
+          }
+          // 버퍼 과대 성장 방지
+          if (this.buf.length > 1_000_000) this.buf = this.buf.slice(-1_000_000)
+          } catch (e) {
+            // 프레임 하나 실패해도 다음 프레임은 살려둠
+            // console.warn('ws onmessage error', e)
+        }
       }
 
       const handleDown = () => {
@@ -130,6 +174,43 @@ export class WsClient {
     })
 
     return this.connectPromise
+  }
+
+  scanConcatenatedJson(text) {
+    const out = [];
+    if (!text) return out;
+    const s = String(text);
+
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    let start = -1;
+
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+
+      if (inStr) {
+        if (esc) { esc = false; continue; }
+        if (ch === '\\') { esc = true; continue; }
+        if (ch === '"') inStr = false;
+        continue;
+      }
+
+      if (ch === '"') { inStr = true; if (depth === 0 && start < 0) { /* 문자열이 먼저 와도 시작 아님 */ } }
+
+      if (ch === '{') {
+        if (depth === 0) start = i;
+        depth++;
+      } else if (ch === '}') {
+        depth--;
+        if (depth === 0 && start >= 0) {
+          const slice = s.slice(start, i + 1);
+          out.push(slice);
+          start = -1;
+        }
+      }
+    }
+    return out;
   }
 
   scheduleReconnect() {
@@ -179,24 +260,36 @@ export class WsClient {
 
   // 구독 API
   sendSubscribe(symbol, timeframes, ticks, orderbook) {
-    this.send({ op:'subscribe', symbol, streams:{ candles: timeframes, ticks, orderbook } })
-    this.send({ op:'subscribe', symbol, timeframes, ticks, orderbook })
+    // 서버가 streams → timeframes/ticks/orderbook으로 매핑
+    this.send({ 
+      op: 'subscribe',
+      symbol,
+      streams: { candles: timeframes, ticks, orderbook }
+    })
   }
   sendUnsubscribe(symbol) { this.send({ op:'unsubscribe', symbol }) }
 
-  subscribe(symbol, timeframes = ['1s','1m'], wantTicks = true, wantOrderBook = true) {
+  subscribe(symbol, timeframes, wantTicks = true, wantOrderBook = true) {
     this.subs.set(symbol, { timeframes, ticks: wantTicks, orderbook: wantOrderBook })
     this.sendSubscribe(symbol, timeframes, wantTicks, wantOrderBook)
   }
-  subscribeAll(timeframes = ['1s','1m'], wantTicks = true, wantOrderBook = true) {
+  subscribeAll(timeframes, wantTicks = true, wantOrderBook = false) {
     this.subs.set('*', { timeframes, ticks: wantTicks, orderbook: wantOrderBook })
-    this.send({ op:'subscribe', symbol:'*', streams:{ candles: timeframes, ticks: wantTicks, orderbook: wantOrderBook } })
-    this.send({ op:'subscribe', symbol:'*', timeframes, ticks: wantTicks, orderbook: wantOrderBook })
+    this.sendSubscribe('*', timeframes, wantTicks, wantOrderBook)
   }
   unsubscribe(symbol) {
     this.subs.delete(symbol)
     this.sendUnsubscribe(symbol)
   }
+  unsubscribeAllExcept(keep = []) {
+  const keepSet = new Set(keep)
+  for (const sym of this.subs.keys()) {
+    if (!keepSet.has(sym)) {
+      this.subs.delete(sym)
+      this.sendUnsubscribe(sym)
+    }
+  }
+}
   resubscribeAll() {
     for (const [sym, opt] of this.subs.entries()) {
       this.sendSubscribe(sym, opt.timeframes, opt.ticks, opt.orderbook)
