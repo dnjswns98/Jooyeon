@@ -1,16 +1,31 @@
 package com.example.pushgw;
 
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.util.Map;
 
-public class Jsons {
-  private static final ObjectMapper M = new ObjectMapper();
-  public static String toJson(Object o) {
-    try { return M.writeValueAsString(o); } catch (Exception e) { throw new RuntimeException(e); }
+public final class Jsons {
+  private static final ObjectMapper M = new ObjectMapper()
+      .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
+  private Jsons(){}
+
+  public static String stringify(Object v) {
+    try {
+      return M.writeValueAsString(v);
+    } catch (JsonProcessingException e) {
+      throw new RuntimeException(e);
+    }
   }
+
+  @SuppressWarnings("unchecked")
   public static Map<String,Object> parseMap(String s) {
-    try { return M.readValue(s, new TypeReference<Map<String,Object>>(){}); } catch (Exception e) { throw new RuntimeException(e); }
+    try {
+      return M.readValue(s, Map.class);
+    } catch (Exception e) {
+      throw new RuntimeException(e);
+    }
   }
 }

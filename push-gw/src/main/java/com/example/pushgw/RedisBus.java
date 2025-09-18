@@ -45,13 +45,13 @@ public class RedisBus {
   public void upsertCandle(String tf, String symbol, Map<String,String> fields) {
     String key = "candle:" + tf + ":" + symbol;
     cmd.hset(key, fields);
-    cmd.publish("candles:" + tf, Jsons.toJson(fields)); // 브로드캐스트(원하면 끌 수 있음)
+    cmd.publish("candles:" + tf, Jsons.stringify(fields)); // 브로드캐스트(원하면 끌 수 있음)
   }
 
   // ✅ 히스토리 누적 (ZSET: score=windowStart, member=JSON)
   public void appendCandleHist(String tf, String symbol, Map<String,String> fields) {
     String zkey = "candles:" + tf + ":" + symbol;
-    String json = Jsons.toJson(fields);
+    String json = Jsons.stringify(fields);
     double score = Double.parseDouble(fields.get("windowStart"));
 
     cmd.zadd(zkey, score, json);
@@ -84,12 +84,12 @@ public class RedisBus {
     m.put("changePercent", changePercent);
     m.put("change", String.valueOf(change));
     cmd.hset(key, m);
-    cmd.publish("ticks", Jsons.toJson(m));
+    cmd.publish("ticks", Jsons.stringify(m));
   }
 
   public void upsertOrderBook(String symbol, Map<String,String> fields){
     cmd.hset("ob:"+symbol, fields);           // Hash 저장
-    cmd.publish("orderbook", Jsons.toJson(fields)); // 필요시 pub/sub
+    cmd.publish("orderbook", Jsons.stringify(fields)); // 필요시 pub/sub
   }
 
   public Map<String,String> getCandle(String tf, String symbol) {

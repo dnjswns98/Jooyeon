@@ -7,44 +7,59 @@ import io.vertx.core.http.ServerWebSocket;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.stream.Collectors;
 
 public class WsServer {
   record Sub(Set<String> tfs, boolean wantTicks, boolean wantOb) {}
-
   private static final String ALL = "*";
-  
+
   private final Vertx vertx;
   private final int flushMs;
   private final RedisBus redis;
 
-  // 클라이언트 상태
   private final Map<ServerWebSocket, Map<String,Sub>> subs = new ConcurrentHashMap<>();
   private final Map<ServerWebSocket, ConcurrentLinkedQueue<String>> outBuf = new ConcurrentHashMap<>();
 
-  public WsServer(Vertx vertx, int port, int flushMs, RedisBus redis) {
-    this.vertx = vertx; this.flushMs = flushMs; this.redis = redis;
+  private static final int SNAP_DEPTH = Integer.parseInt(
+      System.getenv().getOrDefault("SNAP_DEPTH", "300")
+  );
+
+  // ★ 드립 속도 제어: 기본 25ms마다 1건
+  private static final int FLUSH_MS = Integer.parseInt(
+      System.getenv().getOrDefault("WS_FLUSH_MS", "25")
+  );
+  private static final int MAX_DRAIN_PER_TICK = Integer.parseInt(
+      System.getenv().getOrDefault("WS_MAX_DRAIN", "1") // ★ 1건씩만!
+  );
+
+  private static final long STALE_TICK_MS = Long.parseLong(
+    System.getenv().getOrDefault("STALE_TICK_MS", "10000") // 10s
+  );
+  private static final long STALE_OB_MS = Long.parseLong(
+      System.getenv().getOrDefault("STALE_OB_MS", "10000") // 10s
+  );
+
+  public WsServer(Vertx vertx, int port, int flushMsIgnored, RedisBus redis) {
+    this.vertx = vertx; this.flushMs = FLUSH_MS; this.redis = redis;
 
     HttpServer http = vertx.createHttpServer();
     http.webSocketHandler(this::onWebSocket).listen(port);
-    // 주기 flush 타이머
-    vertx.setPeriodic(flushMs, tid -> flushAll());
+
+    // 주기적으로 모두 큐에서 "한 건"씩만 빼서 전송
+    vertx.setPeriodic(this.flushMs, tid -> flushAll());
   }
 
   private void onWebSocket(ServerWebSocket ws) {
     subs.put(ws, new ConcurrentHashMap<>());
-    outBuf.put(ws, new java.util.concurrent.ConcurrentLinkedQueue<>());
+    outBuf.put(ws, new ConcurrentLinkedQueue<>());
 
     ws.frameHandler(frame -> {
       if (!frame.isText()) return;
-      var msg = frame.textData();
-      var m = Jsons.parseMap(msg);
+      var m = Jsons.parseMap(frame.textData());
       var op = (String)m.getOrDefault("op", "");
 
       @SuppressWarnings("unchecked")
       Map<String,Object> streams = (Map<String,Object>) m.get("streams");
       if (streams != null) {
-        // streams: { candles:[...], ticks:boolean, orderbook:boolean }
         m.putIfAbsent("timeframes", streams.getOrDefault("candles", List.of("1s","1m")));
         m.putIfAbsent("ticks", streams.getOrDefault("ticks", false));
         m.putIfAbsent("orderbook", streams.getOrDefault("orderbook", false));
@@ -60,109 +75,108 @@ public class WsServer {
           boolean wantOb    = Boolean.parseBoolean(String.valueOf(m.getOrDefault("orderbook","false")));
           subs.get(ws).put(symbol, new Sub(new HashSet<>(tfs), wantTicks, wantOb));
 
-          // ✅ 와일드카드 구독은 스냅샷을 생략(폭탄 방지)
+          // 와일드카드는 스냅샷 생략
           if (!ALL.equals(symbol)) {
             sendSnapshots(ws, symbol, tfs, wantTicks, wantOb);
           }
         }
-        case "unsubscribe" -> {
-          String symbol = (String)m.get("symbol");
-          subs.get(ws).remove(symbol);
-        }
+        case "unsubscribe" -> subs.get(ws).remove((String)m.get("symbol"));
         default -> {}
       }
     });
 
-    ws.closeHandler(v -> {
-      subs.remove(ws);
-      outBuf.remove(ws);
-    });
+    ws.closeHandler(v -> { subs.remove(ws); outBuf.remove(ws); });
   }
-
-  private static final int SNAP_DEPTH = Integer.parseInt(
-      System.getenv().getOrDefault("SNAP_DEPTH", "300") // 처음에 300개 정도
-  );
 
   private void sendSnapshots(ServerWebSocket ws, String symbol, List<String> tfs, boolean ticks, boolean ob) {
+    final long now = System.currentTimeMillis();
+
+    // 1) 캔들: 각 TF 당 '최신 1건'만 보냄 (히스토리 전송 X)
     for (String tf : tfs) {
-      // ✅ 1) 히스토리(N개, 과거→최신) 먼저
-      var hist = redis.lastCandlesAsc(tf, symbol, SNAP_DEPTH);
-      for (String json : hist) {
-        enqueue(ws, json); // json 안에 type:"candle" 포함
+      var snap = redis.getCandle(tf, symbol); // Hash: 최신만
+      if (snap != null && !snap.isEmpty()) {
+        // (선택) 캔들도 너무 오래됐으면 스킵하고 싶다면 여기서 windowEnd/wm 기준으로 필터 가능
+        enqueue(ws, Jsons.stringify(snap));
       }
-      // ✅ 2) 최신 1개 해시 (중복이어도 최신상태라 OK)
-      var snap = redis.getCandle(tf, symbol);
-      if (snap!=null && !snap.isEmpty()) enqueue(ws, Jsons.toJson(snap));
     }
+
+    // 2) 틱: 오래됐으면 스킵
     if (ticks) {
-      var t = redis.getTick(symbol); // 이제 type:"tick" 포함
-      if (t!=null && !t.isEmpty()) enqueue(ws, Jsons.toJson(t));
+      var t = redis.getTick(symbol);
+      if (t != null && !t.isEmpty()) {
+        try {
+          long ts = Long.parseLong(t.getOrDefault("ts", "0"));
+          if (ts > 0 && (now - ts) <= STALE_TICK_MS) {
+            enqueue(ws, Jsons.stringify(t));
+          }
+          // else: 너무 오래된 틱 스냅샷은 전송 안 함
+        } catch (Exception ignore) { /* ts 파싱 실패 시 스킵 */ }
+      }
     }
+
+    // 3) 호가: 오래됐으면 스킵
     if (ob) {
-      var obSnap = redis.hgetAll("ob:"+symbol); // type:"orderbook" 포함
-      if (obSnap!=null && !obSnap.isEmpty()) enqueue(ws, Jsons.toJson(obSnap));
+      var obSnap = redis.hgetAll("ob:" + symbol);
+      if (obSnap != null && !obSnap.isEmpty()) {
+        try {
+          long ts = Long.parseLong(obSnap.getOrDefault("ts", "0"));
+          if (ts > 0 && (now - ts) <= STALE_OB_MS) {
+            enqueue(ws, Jsons.stringify(obSnap));
+          }
+          // else: 오래된 호가 스냅샷 전송 안 함
+        } catch (Exception ignore) { /* ts 파싱 실패 시 스킵 */ }
+      }
     }
   }
 
-  // ✅ 캔들 브로드캐스트: 심볼 일치 OR 와일드카드('*') + TF 일치
+  // 캔들: 심볼/TF 매칭 시 큐 적재
   public void enqueueToSubscribers(String symbol, String tf, String json) {
     for (var e : subs.entrySet()) {
       var map = e.getValue();
       Sub sSym = map.get(symbol);
       Sub sAll = map.get(ALL);
-      boolean ok = (sSym != null && sSym.tfs().contains(tf))
-                || (sAll != null && sAll.tfs().contains(tf));
-      if (ok) { enqueue(e.getKey(), json); }
+      boolean ok = (sSym != null && sSym.tfs().contains(tf)) || (sAll != null && sAll.tfs().contains(tf));
+      if (ok) enqueue(e.getKey(), json);
     }
   }
 
-  // ✅ 틱 브로드캐스트: 심볼 일치 OR 와일드카드('*')
+  // 틱
   public void enqueueToTickSubscribers(String symbol, String json) {
     for (var e : subs.entrySet()) {
       var map = e.getValue();
       Sub sSym = map.get(symbol);
       Sub sAll = map.get(ALL);
       boolean ok = (sSym != null && sSym.wantTicks()) || (sAll != null && sAll.wantTicks());
-      if (ok) { enqueue(e.getKey(), json);}
+      if (ok) enqueue(e.getKey(), json);
     }
   }
 
-  // ✅ 호가 브로드캐스트: 심볼 일치 OR 와일드카드('*')
+  // 호가
   public void enqueueToOrderBookSubscribers(String symbol, String json){
     subs.forEach((ws, map)->{
       Sub sSym = map.get(symbol);
       Sub sAll = map.get(ALL);
-
-      boolean ok = (sSym != null && sSym.wantOb())
-                || (sAll != null && sAll.wantOb());
-
-      if (ok) enqueue(ws, json);
+      if ((sSym != null && sSym.wantOb()) || (sAll != null && sAll.wantOb())) enqueue(ws, json);
     });
   }
 
+  // ★ 즉시 write 금지: 무조건 큐에만 넣는다
   private void enqueue(ServerWebSocket ws, String json) {
     var q = outBuf.get(ws);
-    if (q != null) q.offer(json);  // non-blocking
+    if (q != null) q.offer(json);
   }
 
+  // ★ 병합 없이 한 건씩만 드립
   private void flushAll() {
     outBuf.forEach((ws, q) -> {
       if (q.isEmpty()) return;
-
-      // 1) 안전하게 drain
-      StringBuilder sb = new StringBuilder();
-      String s;
-      int n = 0;
-      while ((s = q.poll()) != null) {  // 완전히 비워서 레이스 제거
-        sb.append(s).append('\n');      // NDJSON: 한 줄 = 한 이벤트
-        n++;
-        // (선택) 너무 크면 프레임 분할
-        if (sb.length() > 256 * 1024) { // 256KB 정도
-          ws.writeTextMessage(sb.toString());
-          sb.setLength(0);
-        }
+      int sent = 0;
+      while (sent < MAX_DRAIN_PER_TICK && !ws.writeQueueFull()) {
+        String s = q.poll();
+        if (s == null) break;
+        ws.writeTextMessage(s); // 1 이벤트 = 1 프레임
+        sent++;
       }
-      if (sb.length() > 0) ws.writeTextMessage(sb.toString());
     });
   }
 }

@@ -1,10 +1,8 @@
+// Distributor.java
 package com.example.pushgw;
 
 import market.EnvelopeOuterClass.CandleUpdate;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class Distributor {
   private final WsServer ws;
@@ -13,77 +11,110 @@ public class Distributor {
   public Distributor(WsServer ws, RedisBus redis) { this.ws = ws; this.redis = redis; }
 
   public void onCandle(CandleUpdate c) {
-    // Redis Hash 업서트
+    // --- Redis: 문자열 맵 유지 ---
     Map<String,String> fields = new HashMap<>();
-    fields.put("type", "candle");
+    fields.put("type","candle");
     fields.put("tf", c.getTimeframe());
     fields.put("symbol", c.getSymbol());
-    fields.put("open", String.valueOf(c.getOpen()));
-    fields.put("high", String.valueOf(c.getHigh()));
-    fields.put("low",  String.valueOf(c.getLow()));
-    fields.put("close",String.valueOf(c.getClose()));
-    fields.put("volume",String.valueOf(c.getVolume()));
+    fields.put("open",   String.valueOf(c.getOpen()));
+    fields.put("high",   String.valueOf(c.getHigh()));
+    fields.put("low",    String.valueOf(c.getLow()));
+    fields.put("close",  String.valueOf(c.getClose()));
+    fields.put("volume", String.valueOf(c.getVolume()));
     fields.put("windowStart", String.valueOf(c.getWindowStart()));
     fields.put("windowEnd",   String.valueOf(c.getWindowEnd()));
     fields.put("isFinal",     String.valueOf(c.getIsFinal()));
     fields.put("wm",          String.valueOf(c.getWm()));
-
-    // ✅ 최신 1개 해시 + pub (기존)
     redis.upsertCandle(c.getTimeframe(), c.getSymbol(), fields);
-
-    // ✅ 히스토리 버퍼에 누적 (부분 캔들 포함)
     redis.appendCandleHist(c.getTimeframe(), c.getSymbol(), fields);
 
-    // ✅ WS 브로드캐스트(기존대로)
-    ws.enqueueToSubscribers(c.getSymbol(), c.getTimeframe(), Jsons.toJson(fields));
+    // --- WS: 진짜 타입으로 보내기 ---
+    Map<String,Object> evt = new HashMap<>();
+    evt.put("type","candle");
+    evt.put("tf", c.getTimeframe());
+    evt.put("symbol", c.getSymbol());
+    evt.put("open",   c.getOpen());
+    evt.put("high",   c.getHigh());
+    evt.put("low",    c.getLow());
+    evt.put("close",  c.getClose());
+    evt.put("volume", c.getVolume());
+    evt.put("windowStart", c.getWindowStart());
+    evt.put("wm", c.getWm());
+    evt.put("windowEnd", c.getWindowEnd());
+    evt.put("isFinal", c.getIsFinal());
+    ws.enqueueToSubscribers(c.getSymbol(), c.getTimeframe(), Jsons.stringify(evt));
   }
 
   public void onTick(String symbol, long ts, long price, long vol, String side, long change, String changePercent) {
+    // Redis
     redis.upsertTick(symbol, ts, price, vol, side, change, changePercent);
-    Map<String, String> m = new HashMap<>();
-    m.put("type", "tick");
+
+    // WS
+    Map<String,Object> m = new HashMap<>();
+    m.put("type","tick");
     m.put("symbol", symbol);
-    m.put("ts", String.valueOf(ts));
-    m.put("price", String.valueOf(price));
-    m.put("volume", String.valueOf(vol));
+    m.put("ts", ts);
+    m.put("price", price);
+    m.put("volume", vol);
     m.put("side", side);
+    // 퍼센트는 문자열 유지 (예: "+2.81")
     m.put("changePercent", changePercent);
-    m.put("change", String.valueOf(change));
-    ws.enqueueToTickSubscribers(symbol, Jsons.toJson(m));
+    m.put("change", change);
+    ws.enqueueToTickSubscribers(symbol, Jsons.stringify(m));
   }
 
   public void onQuote(String symbol, long ts, long bid, long ask, long bidSz, long askSz) {
-    Map<String,String> m = new HashMap<>();
-    m.put("type", "orderbook");     // ✅ 'quote' -> 'orderbook'로 통일
+    // 1) WS: 진짜 타입으로
+    Map<String,Object> m = new HashMap<>();
+    m.put("type","orderbook");
     m.put("symbol", symbol);
-    m.put("ts", String.valueOf(ts));
-    m.put("asks", "[" + ask + "]");     // L1을 L5 형식과 맞추기 위해 배열 형태 문자열
-    m.put("askSzs", "[" + askSz + "]");
-    m.put("bids", "[" + bid + "]");
-    m.put("bidSzs", "[" + bidSz + "]");
-    m.put("isSnapshot", "true");
+    m.put("ts", ts);
+    m.put("asks", List.of(ask));
+    m.put("askSzs", List.of(askSz));
+    m.put("bids", List.of(bid));
+    m.put("bidSzs", List.of(bidSz));
+    m.put("isSnapshot", true);
+    ws.enqueueToOrderBookSubscribers(symbol, Jsons.stringify(m));
 
-    redis.upsertOrderBook(symbol, m);
-    ws.enqueueToOrderBookSubscribers(symbol, Jsons.toJson(m)); // ✅ orderbook 구독자에게
+    // 2) Redis: 문자열 맵(HSET+PUB)로도 유지
+    Map<String,String> r = new HashMap<>();
+    r.put("type", "orderbook");
+    r.put("symbol", symbol);
+    r.put("ts", String.valueOf(ts));
+    r.put("asks", "[" + ask + "]");
+    r.put("askSzs", "[" + askSz + "]");
+    r.put("bids", "[" + bid + "]");
+    r.put("bidSzs", "[" + bidSz + "]");
+    r.put("isSnapshot", "true");
+    redis.upsertOrderBook(symbol, r);
   }
 
   public void onOrderBook(String symbol, long ts, List<Long> asks, List<Long> aSzs,
-                        List<Long> bids, List<Long> bSzs, boolean isSnapshot) {
-    Map<String,String> m = new HashMap<>();
-    m.put("type","orderbook"); m.put("symbol",symbol); m.put("ts", String.valueOf(ts));
-    // JSON 배열 문자열로 직렬화 (작고 단순)
-    m.put("asks", asks.toString());   // "[..., ...]"
-    m.put("askSzs", aSzs.toString());
-    m.put("bids", bids.toString());
-    m.put("bidSzs", bSzs.toString());
-    m.put("isSnapshot", String.valueOf(isSnapshot));
+                          List<Long> bids, List<Long> bSzs, boolean isSnapshot) {
+    // Redis(HSET) 용 기존 Map<String,String>은 필요 시 유지하되,
+    // WS로는 실제 배열/불린 타입으로 보내기
+    Map<String,Object> m = new HashMap<>();
+    m.put("type","orderbook");
+    m.put("symbol", symbol);
+    m.put("ts", ts);
+    m.put("asks",  asks);
+    m.put("askSzs", aSzs);
+    m.put("bids",  bids);
+    m.put("bidSzs", bSzs);
+    m.put("isSnapshot", isSnapshot);
 
-    redis.upsertOrderBook(symbol, m);           // HSET & PUBLISH
-    ws.enqueueToOrderBookSubscribers(symbol, Jsons.toJson(m)); // WS 브로드캐스트(코얼레싱)
-  }
+    // Redis는 기존대로
+    Map<String,String> r = new HashMap<>();
+    r.put("type","orderbook");
+    r.put("symbol", symbol);
+    r.put("ts", String.valueOf(ts));
+    r.put("asks",  asks.toString());
+    r.put("askSzs", aSzs.toString());
+    r.put("bids",  bids.toString());
+    r.put("bidSzs", bSzs.toString());
+    r.put("isSnapshot", String.valueOf(isSnapshot));
+    redis.upsertOrderBook(symbol, r);
 
-  public void onQuote(String symbol, long ts, long bid, long ask) {
-    // 크기 정보 없는 호출을 크기 0으로 위임
-    onQuote(symbol, ts, bid, ask, 0L, 0L);
+    ws.enqueueToOrderBookSubscribers(symbol, Jsons.stringify(m));
   }
 }
