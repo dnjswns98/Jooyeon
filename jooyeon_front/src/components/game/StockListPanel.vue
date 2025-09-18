@@ -77,74 +77,76 @@ const stocksToDisplay = computed(() => {
 
 <template>
   <div class="stock-list-container">
-    <div class="tabs">
-      <button
-        :class="{ active: activeTab === 'realtime' }"
-        @click="activeTab = 'realtime'"
-      >
-        실시간 주가
-      </button>
-      <button
-        :class="{ active: activeTab === 'owned' }"
-        @click="activeTab = 'owned'"
-      >
-        내 보유 주식
-      </button>
-    </div>
+    <div class="stock-list-body">
+      <div class="tabs">
+        <button
+          :class="{ active: activeTab === 'realtime' }"
+          @click="activeTab = 'realtime'"
+        >
+          실시간 주가
+        </button>
+        <button
+          :class="{ active: activeTab === 'owned' }"
+          @click="activeTab = 'owned'"
+        >
+          내 보유 주식
+        </button>
+      </div>
 
-    <div class="search-bar">
-      <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-      </svg>
-      <input type="text" v-model="searchQuery" placeholder="종목을 검색하세요">
-    </div>
+        <div class="search-bar">
+          <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" v-model="searchQuery" placeholder="종목을 검색하세요">
+        </div>
 
-    <ul class="stock-list">
-      <li v-for="stock in stocksToDisplay" :key="stock.stockCode" class="stock-item"
-          :class="{ selected: stock.stockCode === selectedStockCode }"
-          @click="handleStockClick(stock)">
+        <ul class="stock-list">
+          <li v-for="stock in stocksToDisplay" :key="stock.stockCode" class="stock-item"
+              :class="{ selected: stock.stockCode === selectedStockCode }"
+              @click="handleStockClick(stock)">
 
-        <!-- 실시간 주가 탭 뷰 -->
-        <template v-if="activeTab === 'realtime'">
-          <div class="stock-info">
-            <span class="stock-name">{{ stock.stockName }}</span>
-            <span class="stock-id">{{ stock.stockCode }}</span>
-          </div>
-          <div class="stock-price-info">
-            <span class="price">{{ formatPrice(stock.price) }}원</span>
-            <span :class="['change', stock.change >= 0 ? 'positive' : 'negative']">
-              {{ formatChange(stock.change) }}
-            </span>
-          </div>
-        </template>
+            <!-- 실시간 주가 탭 뷰 -->
+            <template v-if="activeTab === 'realtime'">
+              <div class="stock-info">
+                <span class="stock-name">{{ stock.stockName }}</span>
+                <span class="stock-id">{{ stock.stockCode }}</span>
+              </div>
+              <div class="stock-price-info">
+                <span class="price">{{ formatPrice(stock.price) }}원</span>
+                <span :class="['change', stock.change >= 0 ? 'positive' : 'negative']">
+                  {{ formatChange(stock.change) }}
+                </span>
+              </div>
+            </template>
 
-        <!-- 내 보유 주식 탭 뷰 -->
-        <template v-else>
-          <div class="owned-stock-grid">
-            <div class="stock-info">
-              <span class="stock-name">{{ stock.stockName }}</span>
-              <span class="stock-id">{{ stock.stockCode }}</span>
-            </div>
-            <div class="pl-rate" :class="[stock.plRate >= 0 ? 'positive' : 'negative']">
-                {{ formatChange(stock.plRate) }}
-            </div>
-            <div class="owned-info-item">
-                <span class="label">평단가</span>
-                <span class="value">{{ formatPrice(stock.avgPrice) }}원</span>
-            </div>
-            <div class="owned-info-item">
-                <span class="label">현재가</span>
-                <span class="value">{{ formatPrice(stock.curPrice) }}원</span>
-            </div>
-            <div class="owned-info-item">
-                <span class="label">보유수량</span>
-                <span class="value">{{ stock.quantity }}주</span>
-            </div>
-          </div>
-        </template>
-      </li>
-    </ul>
+            <!-- 내 보유 주식 탭 뷰 -->
+            <template v-else>
+              <div class="owned-stock-grid">
+                <div class="stock-info">
+                  <span class="stock-name">{{ stock.stockName }}</span>
+                  <span class="stock-id">{{ stock.stockCode }}</span>
+                </div>
+                <div class="pl-rate" :class="[stock.plRate >= 0 ? 'positive' : 'negative']">
+                    {{ formatChange(stock.plRate) }}
+                </div>
+                <div class="owned-info-item">
+                    <span class="label">평단가</span>
+                    <span class="value">{{ formatPrice(stock.avgPrice) }}원</span>
+                </div>
+                <div class="owned-info-item">
+                    <span class="label">현재가</span>
+                    <span class="value">{{ formatPrice(stock.curPrice) }}원</span>
+                </div>
+                <div class="owned-info-item">
+                    <span class="label">보유수량</span>
+                    <span class="value">{{ stock.quantity }}주</span>
+                </div>
+              </div>
+            </template>
+          </li>
+        </ul>
+      </div>
   </div>
 </template>
 
@@ -155,7 +157,7 @@ const stocksToDisplay = computed(() => {
   background-color: #FFFFFF;
   border: 1px solid #E4E5E7;
   border-radius: 12px;
-  padding: 16px;
+  padding: 10px 0px 10px 0px;
   font-family: "Noto Sans KR", sans-serif;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
   box-sizing: border-box;
@@ -163,6 +165,11 @@ const stocksToDisplay = computed(() => {
   flex-direction: column;
 }
 
+.stock-list-body
+{
+  overflow-y: auto;
+  padding: 16px;
+}
 /* 탭 스타일 */
 .tabs {
   display: flex;

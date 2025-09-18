@@ -2,9 +2,12 @@
   <div id="app-layout">
     <div class="block"></div>
     <Header v-if="!$route.meta.hideHeader" class="header" />
-    <main class="main-content" v-bind:class="{ 'main-content_header' : !$route.meta.hideHeader }">
+    <main class="main-content" :class="{ 'main-content_header': !$route.meta.hideHeader, 'panel-open': uiStore.isRightPanelOpen &&!$route.meta.hideSide  }">
       <router-view />
       <SideBar v-if="!$route.meta.hideSide" class="sidebar"/>
+      <div class="right-panel-container" :class="{ 'panel-open': uiStore.isRightPanelOpen }">
+        <RightPanel v-if="!$route.meta.hideSide" />
+      </div>
     </main>
     <Toast />
   </div>
@@ -15,11 +18,16 @@ import Header from '@/components/header.vue';
 import Toast from '@/components/common/Toast.vue';
 import "@/asset/reset.css"
 import SideBar from "@/components/stock/SideBar.vue";
+import { useUiStore } from '@/stores/ui';
+import { onMounted } from 'vue';
+import { useRoute } from 'vue-router'
+import RightPanel from "@/components/common/RightPanel.vue";
+const uiStore = useUiStore();
 </script>
 
 <style scoped>
 #app-layout {
-  height: 100vh;
+
   background-color: #f1f5f9;
   display: flex;
 }
@@ -39,21 +47,34 @@ import SideBar from "@/components/stock/SideBar.vue";
 }
 .main-content {
   flex-grow: 1;
-  overflow-y: auto;
-  background-color: #f7f8fa;
 }
 
 .main-content_header{
 
-  padding : 96px 10px 10px 10px;
+  padding : 110px 0px 10px 0px;
+}
+
+.main-content.panel-open {
+  margin-right: 410px;
 }
 .sidebar{
   position: fixed;
-  right: 10px;
+  right: 0px;
   top: 105px;
-  height: calc(100vh - 200px);;
+  height: calc(100vh - 140px);;
 }
-
+.right-panel-container {
+  position: fixed;
+  top: 105px;
+  right: -320px; /* Start off-screen */
+  width: 320px;
+  height: calc(100vh - 100px);
+  transition: right 0.3s ease-out;
+  z-index: 1000;
+}
+.right-panel-container.panel-open {
+  right: 80px; /* Slide in next to sidebar */
+}
 @media screen and (max-width:1000px) {
   .sidebar{
     display: none;
