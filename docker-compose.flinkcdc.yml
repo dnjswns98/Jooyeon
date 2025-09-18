@@ -1,0 +1,25 @@
+services:
+  flink-cdc:
+    build: flink-cdc
+    container_name: flink-cdc
+    environment:
+      MYSQL_HOST: ${MYSQL_HOST_SERVER_B}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_USERNAME: ${MYSQL_CDC_USERNAME}
+      MYSQL_PASSWORD: ${MYSQL_CDC_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_TABLES: ${MYSQL_TABLES}
+      CDC_STARTUP_MODE: ${CDC_STARTUP_MODE:-latest}
+      CDC_CHECKPOINT_INTERVAL: ${CDC_CHECKPOINT_INTERVAL:-5000}
+    volumes:
+      - ./secrets/mysql_cdc_keys.json:/run/secrets/mysql_cdc_keys.json:ro
+    expose:
+      - "${FLINK_CDC_WEB_CONTAINER_PORT}" # Flink Web UI
+      - "${FLINK_CDC_JMX_CONTAINER_PORT}"
+    networks: [app-network]
+    restart: unless-stopped
+
+networks:
+  app-network:
+    external: true
+    name: app-network

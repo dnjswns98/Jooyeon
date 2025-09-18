@@ -72,4 +72,11 @@ create_topic candles.krw \
   --config delete.retention.ms=$((24*60*60*1000)) \
   --config min.compaction.lag.ms=$((10*60*1000))
 
+create_topic new-orders \
+  --partitions 3 --replication-factor 1 \
+  --config compression.type=lz4 \
+  --config retention.ms=$((7*24*60*60*1000)) \
+  --config segment.ms=$((6*60*60*1000)) \
+  --config cleanup.policy=delete \
+  --config min.cleanable.dirty.ratio=0.5
 log "[init] done"
