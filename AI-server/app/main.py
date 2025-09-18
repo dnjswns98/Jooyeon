@@ -7,7 +7,7 @@ from loguru import logger
 from functools import lru_cache
 import json
 
-from app.routers import ai, health
+from app.routers import ai, health, news
 from app.core.config import settings
 from app.services.prediction.orchestrator import PredictionOrchestrator
 
@@ -66,6 +66,7 @@ app.add_middleware(
 # 라우터 등록
 app.include_router(health.router, prefix="/health", tags=["health"])
 app.include_router(ai.router, prefix="/ai", tags=["ai"])
+app.include_router(news.router, prefix="/news", tags=["news"])
 
 @app.on_event("startup")
 async def startup_event():
