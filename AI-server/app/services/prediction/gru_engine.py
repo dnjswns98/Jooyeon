@@ -126,6 +126,10 @@ class GRUEngine:
         next_high = max(max_oc, potential_high)
         next_low = min(min_oc, potential_low)
 
+        # CRITICAL: Open과 Close가 반드시 High와 Low 사이에 있어야 함
+        next_high = max(next_high, next_open, next_close)
+        next_low = min(next_low, next_open, next_close)
+
         # 최종 안전장치: High < Low인 경우 강제 조정
         if next_high < next_low:
             logging.warning(f"OHLC 규칙 위반 감지: High={next_high:.2f} < Low={next_low:.2f}")
