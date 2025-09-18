@@ -150,10 +150,19 @@ services:
       topic-init:
         condition: service_completed_successfully 
 
-  push-gw:
+  # 외부 노출 1대 (포트 바인딩 O)
+  push-gw-public:
     build: push-gw
     environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
       - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
       - REDIS_HOST=redis
       - HTTP_PORT=9001
       - HDFS_URI=hdfs://hdfs-name:8020
@@ -162,8 +171,41 @@ services:
     volumes:
       - ./hdfs:/opt/conf:ro
       - hadoop_client_jars:/opt/hadoop-lib:ro
-    ports: ["${PUSH_GW_HOST_PORT}:${PUSH_GW_CONTAINER_PORT}"]
+    ports:
+      - "${PUSH_GW_HOST_PORT}:${PUSH_GW_CONTAINER_PORT}"  # 예: 9001:9001
     depends_on: [kafka, redis, hdfs-name]
+
+  # 공통 워커 템플릿(앵커)
+  pushgw-worker-template: &pushgw-worker
+    build: push-gw
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    depends_on: [kafka, redis, hdfs-name]
+    # ❗ ports 없음 (내부 전용)
+
+  # 워커 6대 고정
+  push-gw-worker-1: { <<: *pushgw-worker }
+  push-gw-worker-2: { <<: *pushgw-worker }
+  push-gw-worker-3: { <<: *pushgw-worker }
+  push-gw-worker-4: { <<: *pushgw-worker }
+  push-gw-worker-5: { <<: *pushgw-worker }
+  push-gw-worker-6: { <<: *pushgw-worker }
 
   candle-api:
     build: candle-api                    # candle-api 폴더에 Dockerfile 존재
