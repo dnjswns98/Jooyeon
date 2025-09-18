@@ -38,10 +38,17 @@ public class Distributor {
     ws.enqueueToSubscribers(c.getSymbol(), c.getTimeframe(), Jsons.toJson(fields));
   }
 
-  public void onTick(String symbol, long ts, long price, long vol, String side) {
-    redis.upsertTick(symbol, price, vol, ts);
-    var m = Map.of("type","tick","symbol",symbol,"p",String.valueOf(price),
-                   "v",String.valueOf(vol),"t",String.valueOf(ts), "s", side);
+  public void onTick(String symbol, long ts, long price, long vol, String side, long change, String changePercent) {
+    redis.upsertTick(symbol, ts, price, vol, side, change, changePercent);
+    Map<String, String> m = new HashMap<>();
+    m.put("type", "tick");
+    m.put("symbol", symbol);
+    m.put("ts", String.valueOf(ts));
+    m.put("price", String.valueOf(price));
+    m.put("volume", String.valueOf(vol));
+    m.put("side", side);
+    m.put("changePercent", changePercent);
+    m.put("change", String.valueOf(change));
     ws.enqueueToTickSubscribers(symbol, Jsons.toJson(m));
   }
 

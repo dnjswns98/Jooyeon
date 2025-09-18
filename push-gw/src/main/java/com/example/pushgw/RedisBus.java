@@ -72,14 +72,17 @@ public class RedisBus {
   }
 
   // tick:{symbol} -> latest {p,v,t}
-  public void upsertTick(String symbol, long p, long v, long t) {
+  public void upsertTick(String symbol, long ts, long price, long vol, String side, long change, String changePercent) {
     String key = "tick:" + symbol;
     Map<String,String> m = new HashMap<>();
     m.put("type", "tick");                // ✅ 추가
     m.put("symbol", symbol);
-    m.put("p", String.valueOf(p));
-    m.put("v", String.valueOf(v));
-    m.put("t", String.valueOf(t));
+    m.put("ts", String.valueOf(ts));
+    m.put("price", String.valueOf(price));
+    m.put("volume", String.valueOf(vol));
+    m.put("side", side);
+    m.put("changePercent", changePercent);
+    m.put("change", String.valueOf(change));
     cmd.hset(key, m);
     cmd.publish("ticks", Jsons.toJson(m));
   }

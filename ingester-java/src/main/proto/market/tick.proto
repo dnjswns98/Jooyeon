@@ -12,6 +12,8 @@ message Trade {
   int64 price  = 3;
   int64 volume = 4;
   string side   = 5; // "B"/"S"/"U" (옵션)
+  string changePercent  = 6;  // 전일 대비율
+  int64 change  = 7;  // 전일 대비
 }
 
 message QuoteL1 {
