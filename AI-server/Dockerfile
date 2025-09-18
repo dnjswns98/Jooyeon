@@ -14,4 +14,4 @@ COPY ./app /code/app
 COPY ./.env /code/.env
 
 # 애플리케이션 실행 (모든 값은 환경변수에서 가져옴)
-CMD uvicorn app.main:app --host ${HOST} --port ${PORT}
+CMD hypercorn app.main:app --bind ${HOST}:${PORT}
