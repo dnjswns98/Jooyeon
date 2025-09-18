@@ -12,24 +12,25 @@ const router = createRouter({
       path: '/',
       name: 'login',
       component: Login,
-      meta: { hideHeader: true },
+      meta: { hideHeader: true, hideSide: true },
     },
     {
       path: '/login',
       name: 'login-alias',
       component: Login,
-      meta: { hideHeader: true },
+      meta: { hideHeader: true ,hideSide: true },
     },
     {
       path: '/regist',
       name: 'regist',
       component: Regist,
-      meta: { hideHeader: true },
+      meta: { hideHeader: true, hideSide: true },
     },
     {
       path: '/game',
       name: 'game',
       component: game,
+        meta :{hideSide : true}
     },
     {
       path : '/stock',

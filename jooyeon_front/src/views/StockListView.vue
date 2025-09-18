@@ -13,7 +13,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="search-icon">
               <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
             </svg>
-            <input type="text" v-model="pageSearchKeyword" placeholder="종목명 또는 코드로 검색..." class="search-input">
+            <input type="text" :value="pageSearchKeyword" @input="handleDebouncedSearch" placeholder="종목명 또는 코드로 검색..." class="search-input">
           </div>
         </div>
         <div class="table-container">
@@ -60,14 +60,14 @@
           </table>
         </div>
         <div v-if="stocks.length === 0 && !loading" class="no-data">데이터를 불러오는 중...</div>
-        <div ref="observerElement" class="observer"></div>
+        <div ref="observerElement" class="observer" v-if="hasMore"></div>
         <div v-if="loading" class="loading-container">
           <div class="spinner"></div>
         </div>
       </div>
     </div>
-<!--    <SideBar class="sidebar-container" />-->
       </div>
+
   </div>
 </template>
 
@@ -89,13 +89,11 @@ let observer = null;
 const pageSearchKeyword = ref('');
 let searchDebounce = null;
 
-watch(pageSearchKeyword, (newValue) => {
-  clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(() => {
-    stockListStore.searchStocks(newValue);
-  }, 300);
-});
+function handleDebouncedSearch(e){
+  pageSearchKeyword.value = e.target.value;
+}
 
+watch(pageSearchKeyword, val => stockListStore.searchStocks(val))
 
 onMounted(() => {
   const searchQuery = route.query.q;
@@ -180,7 +178,8 @@ const goToStockDetail = (stockCode) => {
   justify-content: center;
   background-color: var(--background-color);
   min-height: 100vh;
-  padding: 48px 24px;
+  padding: 48px 88px;
+
   gap: 2rem;
 }
 
@@ -311,7 +310,7 @@ const goToStockDetail = (stockCode) => {
 }
 
 .stock-row:hover {
-  background-color: #f4f4f5;
+  background-color: #f4f4f5 !important;
   cursor:pointer;
 }
 
@@ -367,7 +366,8 @@ const goToStockDetail = (stockCode) => {
 }
 
 .trade-button:hover {
-  background-color: #f8fafc;
+  box-shadow: 2px 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  background-color: #F1F5E5;
   border-color: #d1d5db;
   color: var(--text-primary);
 }
