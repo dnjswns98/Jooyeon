@@ -10,16 +10,9 @@ public class Distributor {
   private final WsServer ws;
   private final RedisBus redis;
 
-  private final java.util.concurrent.atomic.AtomicLong cntC = new java.util.concurrent.atomic.AtomicLong();
-  private final java.util.concurrent.atomic.AtomicLong cntT = new java.util.concurrent.atomic.AtomicLong();
-  private final java.util.concurrent.atomic.AtomicLong cntO = new java.util.concurrent.atomic.AtomicLong();
-
   public Distributor(WsServer ws, RedisBus redis) { this.ws = ws; this.redis = redis; }
 
   public void onCandle(CandleUpdate c) {
-    if ((cntC.incrementAndGet() % 500) == 0) {
-      System.out.println("[push-gw] candles sent: " + cntC.get());
-    }
     // Redis Hash 업서트
     Map<String,String> fields = new HashMap<>();
     fields.put("type", "candle");
@@ -46,9 +39,6 @@ public class Distributor {
   }
 
   public void onTick(String symbol, long ts, long price, long vol, String side, long change, String changePercent) {
-    if ((cntT.incrementAndGet() % 500) == 0) {
-      System.out.println("[push-gw] ticks sent: " + cntT.get());
-    }
     redis.upsertTick(symbol, ts, price, vol, side, change, changePercent);
     Map<String, String> m = new HashMap<>();
     m.put("type", "tick");
@@ -63,9 +53,6 @@ public class Distributor {
   }
 
   public void onQuote(String symbol, long ts, long bid, long ask, long bidSz, long askSz) {
-    if ((cntO.incrementAndGet() % 500) == 0) {
-      System.out.println("[push-gw] orderbooks sent: " + cntO.get());
-    }
     Map<String,String> m = new HashMap<>();
     m.put("type", "orderbook");     // ✅ 'quote' -> 'orderbook'로 통일
     m.put("symbol", symbol);
