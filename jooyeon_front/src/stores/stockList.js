@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { getStockList } from '@/api/stock/stockInfoApi';
+import { getStockList, searchStocks } from '@/api/stock/stockInfoApi';
 
 export const useStockListStore = defineStore('stockList', {
   state: () => ({
@@ -8,6 +8,7 @@ export const useStockListStore = defineStore('stockList', {
     loading: false,
     hasMore: true,
     socket: null,
+    keyword: '',
   }),
   actions: {
     async fetchStocks() {
@@ -16,7 +17,10 @@ export const useStockListStore = defineStore('stockList', {
       this.loading = true;
       try {
         const pageSize = this.page === 0 ? 40 : 20;
-        const response = await getStockList(this.page, pageSize);
+        const response = this.keyword
+          ? await searchStocks(this.keyword, this.page, pageSize)
+          : await getStockList(this.page, pageSize);
+        
         const data = response.data;
 
         if (data.content && data.content.length > 0) {
@@ -44,6 +48,12 @@ export const useStockListStore = defineStore('stockList', {
       } finally {
         this.loading = false;
       }
+    },
+
+    async searchStocks(keyword) {
+      this.$reset();
+      this.keyword = keyword;
+      await this.fetchStocks();
     },
 
     connectWebSocket() {
@@ -104,6 +114,7 @@ export const useStockListStore = defineStore('stockList', {
       this.page = 0;
       this.loading = false;
       this.hasMore = true;
+      this.keyword = '';
     },
   },
 });

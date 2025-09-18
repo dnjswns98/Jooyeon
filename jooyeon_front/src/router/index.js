@@ -31,12 +31,12 @@ const router = createRouter({
       name: 'game',
       component: game,
     },
-      {
-        path : '/stock',
-        name : 'stocklist',
-        component : stocklist
+    {
+      path : '/stock',
+      name : 'stocklist',
+      component : stocklist
 
-      },
+    },
     { path: '/stock/:symbol/order', name: 'order', component: stock },
   ],
 })

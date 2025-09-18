@@ -27,7 +27,7 @@ import "@/asset/reset.css"
 .main-content {
   flex-grow: 1;
   overflow-y: auto;
-  padding: 24px;
+  padding: 12px;
   background-color: #f7f8fa;
 }
 </style>
