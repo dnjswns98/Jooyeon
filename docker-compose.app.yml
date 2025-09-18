@@ -50,6 +50,157 @@ services:
     networks: [app-network]
     restart: unless-stopped
 
+  # Push Gateway Workers (6대)
+  push-gw-worker-1:
+    build: push-gw
+    container_name: push-gw-worker-1
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    networks: [app-network]
+    restart: unless-stopped
+
+  push-gw-worker-2:
+    build: push-gw
+    container_name: push-gw-worker-2
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    networks: [app-network]
+    restart: unless-stopped
+
+  push-gw-worker-3:
+    build: push-gw
+    container_name: push-gw-worker-3
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    networks: [app-network]
+    restart: unless-stopped
+
+  push-gw-worker-4:
+    build: push-gw
+    container_name: push-gw-worker-4
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    networks: [app-network]
+    restart: unless-stopped
+
+  push-gw-worker-5:
+    build: push-gw
+    container_name: push-gw-worker-5
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    networks: [app-network]
+    restart: unless-stopped
+
+  push-gw-worker-6:
+    build: push-gw
+    container_name: push-gw-worker-6
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    networks: [app-network]
+    restart: unless-stopped
+
   candle-api:
     build: candle-api
     container_name: candle-api
