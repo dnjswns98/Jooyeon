@@ -68,4 +68,15 @@ public class StockController {
                 stockService.getMyHoldings(user.getUserId(), pageable)
         );
     }
+
+    @Operation(summary = "보유 주식 검색")
+    @GetMapping
+    public ResponseEntity<Page<HoldingResponseDto>> searchMyHoldings(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @RequestParam(required = false) String q,
+            @ParameterObject
+            @PageableDefault(size = 20, sort = "stockCode") Pageable pageable
+    ) {
+        return ResponseEntity.ok(stockService.searchMyHoldings(user.getUserId(), q, pageable));
+    }
 }

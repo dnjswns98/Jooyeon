@@ -31,4 +31,41 @@ public interface HoldingRepository extends JpaRepository<Holding, HoldingId> {
             @Param("userId") Long userId,
             Pageable pageable
     );
+
+    @Query(
+            value = """
+            select new jooyeon.application.stock.dto.response.HoldingResponseDto(
+                s.stockCode,
+                s.name,
+                h.quantity,
+                h.avgPrice,
+                h.totalPrice,
+                s.listDate
+            )
+            from Holding h
+            join h.stock s
+            where h.user.userId = :userId
+              and (
+                    :q is null
+                 or s.stockCode like concat('%', :q, '%')
+                 or s.name      like concat('%', :q, '%')
+              )
+            """,
+            countQuery = """
+            select count(h)
+            from Holding h
+            join h.stock s
+            where h.user.userId = :userId
+              and (
+                    :q is null
+                 or s.stockCode like concat('%', :q, '%')
+                 or s.name      like concat('%', :q, '%')
+              )
+            """
+    )
+    Page<HoldingResponseDto> searchHoldingsByUser(
+            @Param("userId") Long userId,
+            @Param("q") String q,
+            Pageable pageable
+    );
 }

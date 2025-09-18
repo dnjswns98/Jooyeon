@@ -4,9 +4,11 @@ import jooyeon.application.trading.dto.response.OfferResponseDto;
 import jooyeon.application.trading.entity.Offer;
 import jooyeon.application.trading.entity.Offer.OfferStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -83,4 +85,17 @@ public interface OfferRepository extends JpaRepository<Offer, UUID> {
         order by o.createdAt desc
     """)
     List<OfferResponseDto> findAllOffersByUserOrderByCreatedAtDesc(@Param("userId") Long userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+           update Offer o
+              set o.status = :toStatus
+            where o.user.userId = :userId
+              and o.status in :fromStatuses
+           """)
+    int updateStatusByUserId(Long userId, OfferStatus toStatus, Collection<OfferStatus> fromStatuses);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Offer o where o.user.userId = :userId")
+    int deleteByUserId(Long userId);
 }

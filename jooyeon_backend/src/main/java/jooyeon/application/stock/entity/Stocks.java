@@ -3,6 +3,7 @@ package jooyeon.application.stock.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.LastModifiedDate;
 
 import java.time.LocalDate;
 
@@ -36,8 +37,9 @@ public class Stocks {
     @Column(name = "market_cap")
     private Long marketCap;
 
-    @Column(name = "last_price")
-    private Integer lastPrice;
+    @LastModifiedDate
+    @Column(name = "updated_at")
+    private LocalDate updatedAt;
 
     public enum ExchangeCode {
         KOSPI, KOSDAQ
