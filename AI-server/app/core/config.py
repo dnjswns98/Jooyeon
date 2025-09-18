@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     # 환경 설정
     ENVIRONMENT: str = "development"
-    DEBUG: bool = True
+    DEBUG: bool = False
 
     # 서버 설정
     HOST: str
@@ -40,7 +40,13 @@ class Settings(BaseSettings):
     CHROMA_SERVER_AUTHN_CREDENTIALS_PROVIDER: str = ""
     CHROMA_SERVER_AUTHN_CREDENTIALS: str = ""
     CHROMA_AUTH_TOKEN_TRANSPORT_HEADER: str = "X_CHROMA_TOKEN_YH"
+    CHROMA_STOCK_NEWS_COLLECTION: str = "stock_news"
 
+    # 네이버 뉴스 검색 API 설정
+    NAVER_CLIENT_ID: str
+    NAVER_CLIENT_SECRET: str
+    NAVER_SEARCH_URL: str = "https://openapi.naver.com/v1/search/news.json"
+    
     # OpenAI/GMS 설정 
     GMS_API_KEY: str
     GMS_BASE_URL: str
