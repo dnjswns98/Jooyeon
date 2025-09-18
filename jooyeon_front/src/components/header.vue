@@ -1,13 +1,37 @@
 <script setup>
-import { ref, computed } from 'vue';
-import { RouterLink } from 'vue-router';
+import { ref, computed, watch } from 'vue';
+import { RouterLink, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import { searchStocks } from '@/api/stock/stockInfoApi';
 
 const isMenuOpen = ref(false);
 const authStore = useAuthStore();
+const router = useRouter();
+
+const searchKeyword = ref('');
+const searchResults = ref([]);
+const isSearchFocused = ref(false);
+let debounceTimer = null;
 
 const nickname = computed(() => authStore.nickname);
 const isLoggedIn = computed(() => !!authStore.accessToken);
+
+watch(searchKeyword, (newKeyword) => {
+  clearTimeout(debounceTimer);
+  if (newKeyword.trim() === '') {
+    searchResults.value = [];
+    return;
+  }
+  debounceTimer = setTimeout(async () => {
+    try {
+      const response = await searchStocks(newKeyword, 0, 7); // Fetch top 7 results
+      searchResults.value = response.data.content;
+    } catch (error) {
+      console.error('Error fetching search results:', error);
+      searchResults.value = [];
+    }
+  }, 300);
+});
 
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value;
@@ -15,6 +39,30 @@ const toggleMenu = () => {
 
 const handleLogout = () => {
   authStore.logout();
+};
+
+const performSearch = () => {
+  if (searchKeyword.value.trim()) {
+    router.push({ path: '/stock', query: { q: searchKeyword.value.trim() } });
+    searchKeyword.value = '';
+    searchResults.value = [];
+  }
+};
+
+const handleSearchFocus = () => {
+  isSearchFocused.value = true;
+};
+
+const handleSearchBlur = () => {
+  setTimeout(() => {
+    isSearchFocused.value = false;
+  }, 200);
+};
+
+const selectStock = (stock) => {
+  searchKeyword.value = '';
+  searchResults.value = [];
+  router.push({ path: '/stock', query: { q: stock.name } });
 };
 </script>
 
@@ -64,7 +112,15 @@ const handleLogout = () => {
                 <path d="M14.1499 14L11.2832 11.1333" stroke="#242930" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
-            <input type="text" placeholder="종목을 검색하세요"/>
+            <input type="text" placeholder="종목을 검색하세요" v-model="searchKeyword" @keydown.enter="performSearch" @focus="handleSearchFocus" @blur="handleSearchBlur"/>
+            <div v-if="isSearchFocused && searchResults.length > 0" class="search-results">
+              <ul>
+                <li v-for="stock in searchResults" :key="stock.stockCode" @click="selectStock(stock)">
+                  <span class="stock-name">{{ stock.name }}</span>
+                  <span class="stock-code">{{ stock.stockCode }}</span>
+                </li>
+              </ul>
+            </div>
           </div>
           <div v-if="isLoggedIn" class="user-info">
             <span class="nickname">{{ nickname }}님</span>
@@ -182,6 +238,7 @@ nav{
   color: #5E6165;
 }
 .search{
+  position: relative; /* Add this for positioning the dropdown */
   display: flex;
   align-items: center;
   border-radius: 8px;
@@ -189,6 +246,49 @@ nav{
   padding: 0.5em 1em;
   border: 1px solid #E4E5E7;
 }
+
+.search-results {
+  position: absolute;
+  top: 110%;
+  left: 0;
+  right: 0;
+  background-color: white;
+  border: 1px solid #E4E5E7;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  z-index: 100;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.search-results ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.search-results li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 15px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.search-results li:hover {
+  background-color: #f7f8fa;
+}
+
+.search-results .stock-name {
+  font-weight: 500;
+  color: #242930;
+}
+
+.search-results .stock-code {
+  color: #5E6165;
+  font-size: 0.9em;
+}
+
 .search input{
   border: none;
   outline: none;

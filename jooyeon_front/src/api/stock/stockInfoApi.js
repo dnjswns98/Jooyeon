@@ -14,3 +14,14 @@ export const getStockList = async (page = 0, size = 20) => {
         },
     });
 };
+
+export const searchStocks = async (keyword, page = 0, size = 20) => {
+  return await http.get('/api/v1/stock/search', {
+    params: {
+      q: keyword,
+      page,
+      size,
+      sort: 'name,asc',
+    },
+  });
+};
