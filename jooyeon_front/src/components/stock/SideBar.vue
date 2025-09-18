@@ -53,8 +53,9 @@ const navItems = ref([
 
 <style scoped>
 .sidebar {
-  background-color: #ffffff;
+  background-color: #F7F8FA;
   border: 1px solid #e9ecef;
+  border-radius: 12px ;
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -15,23 +15,10 @@ let debounceTimer = null;
 
 const nickname = computed(() => authStore.nickname);
 const isLoggedIn = computed(() => !!authStore.accessToken);
+function handleDebouncedInput(e){
+  searchKeyword.value = e.target.value;
+}
 
-watch(searchKeyword, (newKeyword) => {
-  clearTimeout(debounceTimer);
-  if (newKeyword.trim() === '') {
-    searchResults.value = [];
-    return;
-  }
-  debounceTimer = setTimeout(async () => {
-    try {
-      const response = await searchStocks(newKeyword, 0, 7); // Fetch top 7 results
-      searchResults.value = response.data.content;
-    } catch (error) {
-      console.error('Error fetching search results:', error);
-      searchResults.value = [];
-    }
-  }, 300);
-});
 
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value;
@@ -58,7 +45,23 @@ const handleSearchBlur = () => {
     isSearchFocused.value = false;
   }, 200);
 };
+watch( searchKeyword ,async (newValue) => {
+      if (newValue.trim() === '') {
+        // 검색어가 비어있을 경우 결과 초기화
+        searchResults.value = [];
 
+      } else {
+        try {
+          // searchStocks 함수는 비동기 함수라고 가정
+          const response = await searchStocks(newValue, 0, 7);
+          searchResults.value = response.data.content;
+        } catch (error) {
+          console.error('검색 중 오류 발생:', error);
+          // 에러 처리 로직 추가
+        }
+      }
+    }
+)
 const selectStock = (stock) => {
   searchKeyword.value = '';
   searchResults.value = [];
@@ -112,7 +115,7 @@ const selectStock = (stock) => {
                 <path d="M14.1499 14L11.2832 11.1333" stroke="#242930" stroke-width="1.33333" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
-            <input type="text" placeholder="종목을 검색하세요" v-model="searchKeyword" @keydown.enter="performSearch" @focus="handleSearchFocus" @blur="handleSearchBlur"/>
+            <input type="text" placeholder="종목을 검색하세요" :value="searchKeyword" @input="handleDebouncedInput" @keydown.enter="performSearch" @focus="handleSearchFocus" @blur="handleSearchBlur"/>
             <div v-if="isSearchFocused && searchResults.length > 0" class="search-results">
               <ul>
                 <li v-for="stock in searchResults" :key="stock.stockCode" @click="selectStock(stock)">

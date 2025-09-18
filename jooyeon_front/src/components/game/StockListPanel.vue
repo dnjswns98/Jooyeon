@@ -233,6 +233,8 @@ const stocksToDisplay = computed(() => {
   justify-content: space-between;
   align-items: center;
   padding: 8px;
+  border: 1px solid #E4E5E7;
+  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.10), 0 1px 3px 0 rgba(0, 0, 0, 0.10);;
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 0.2s;
