@@ -3,6 +3,7 @@ package jooyeon.application.trading.repository;
 import jooyeon.application.trading.dto.response.TradeResponseDto;
 import jooyeon.application.trading.entity.Trade;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -27,4 +28,13 @@ public interface TradeRepository extends JpaRepository<Trade, UUID> {
         order by t.createdAt desc
     """)
     List<TradeResponseDto> findTradesByUserId(@Param("userId") Long userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+           delete from Trade t
+           where t.offer.offerId in (
+                 select o.offerId from Offer o where o.user.userId = :userId
+           )
+           """)
+    int deleteByUserId(Long userId);
 }

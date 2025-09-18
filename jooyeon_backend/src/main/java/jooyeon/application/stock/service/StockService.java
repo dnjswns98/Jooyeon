@@ -74,4 +74,9 @@ public class StockService {
     public Page<HoldingResponseDto> getMyHoldings(Long userId, Pageable pageable) {
         return holdingRepository.findHoldingsByUser(userId, pageable);
     }
+
+    public Page<HoldingResponseDto> searchMyHoldings(Long userId, String q, Pageable pageable){
+        String keyword = (q == null || q.isBlank()) ? null : q.trim();
+        return holdingRepository.searchHoldingsByUser(userId, q, pageable);
+    }
 }

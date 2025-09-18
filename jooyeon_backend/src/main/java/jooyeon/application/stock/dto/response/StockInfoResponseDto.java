@@ -17,7 +17,6 @@ public class StockInfoResponseDto {
     private final ExchangeCode exchangeCode;
     private final String companyCode;
     private final Long marketCap;
-    private final Integer lastPrice;
 
     private StockInfoResponseDto(Stocks stocks) {
         this.stockCode = stocks.getStockCode();
@@ -27,7 +26,6 @@ public class StockInfoResponseDto {
         this.listDate = stocks.getListDate();
         this.companyCode = stocks.getCompanyCode();
         this.marketCap = stocks.getMarketCap();
-        this.lastPrice = stocks.getLastPrice();
     }
 
     public static StockInfoResponseDto fromEntity(Stocks stocks) {

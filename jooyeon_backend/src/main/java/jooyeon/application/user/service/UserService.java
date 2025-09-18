@@ -1,5 +1,6 @@
 package jooyeon.application.user.service;
 
+import jooyeon.application.account.service.AccountService;
 import jooyeon.application.user.dto.RegistRequestDto;
 import jooyeon.application.user.dto.RegistResponseDto;
 import jooyeon.application.user.entity.Users;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final AccountService accountService;
     private final PasswordEncoder passwordEncoder;
 
     @Transactional
@@ -36,10 +38,14 @@ public class UserService {
 
         Users saved = userRepository.save(user);
 
+        // 계좌 개설
+        accountService.createForUser(saved);
+
         return new RegistResponseDto(saved.getUserId(), saved.getEmail(), saved.getNickname());
     }
 
     public void deleteUser(Long id) {
+        accountService.deleteForUser(id);
         userRepository.deleteById(id);
     }
 }
