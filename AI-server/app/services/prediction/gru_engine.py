@@ -107,21 +107,41 @@ class GRUEngine:
         # Close는 Open 기준으로 계산
         next_close = next_open * (1 + close_return / 100)
 
-        # High/Low 계산 - 수익률 방향성 고려하여 OHLC 규칙 보장
-        # High는 Open 기준으로 계산하되, 항상 max(Open, Close) 이상이어야 함
-        potential_high = next_open * (1 + high_return / 100)
-        next_high = max(next_open, next_close, potential_high)
+        # High/Low 계산 - 수익률을 절대값으로 제한하여 극단적 상황 방지
+        # High는 항상 상승 방향으로만 적용
+        high_adjustment = abs(high_return) / 100
+        potential_high = next_open * (1 + high_adjustment)
 
-        # Low는 Open 기준으로 계산하되, 항상 min(Open, Close) 이하여야 함
-        potential_low = next_open * (1 + low_return / 100)
-        next_low = min(next_open, next_close, potential_low)
+        # Low는 항상 하락 방향으로만 적용
+        low_adjustment = abs(low_return) / 100
+        potential_low = next_open * (1 - low_adjustment)
 
-        # OHLC 규칙 강제 보장: High >= Low
+        # OHLC 규칙을 엄격하게 적용
+        # 1. High는 Open, Close 중 최대값 이상
+        # 2. Low는 Open, Close 중 최소값 이하
+        # 3. High >= Low 보장
+        max_oc = max(next_open, next_close)
+        min_oc = min(next_open, next_close)
+
+        next_high = max(max_oc, potential_high)
+        next_low = min(min_oc, potential_low)
+
+        # 최종 안전장치: High < Low인 경우 강제 조정
         if next_high < next_low:
-            # High와 Low 순서가 뒤바뀐 경우 중간값으로 조정
-            mid_value = (next_high + next_low) / 2
-            next_high = max(mid_value, next_open, next_close)
-            next_low = min(mid_value, next_open, next_close)
+            logging.warning(f"OHLC 규칙 위반 감지: High={next_high:.2f} < Low={next_low:.2f}")
+            # Open/Close 기준으로 안전한 범위 설정
+            safe_range = abs(max_oc - min_oc) * 0.1  # 10% 버퍼
+            next_high = max_oc + safe_range
+            next_low = min_oc - safe_range
+
+        # 마지막 검증: 음수 가격 방지
+        if any(price <= 0 for price in [next_open, next_high, next_low, next_close]):
+            logging.error(f"음수 가격 생성: O={next_open}, H={next_high}, L={next_low}, C={next_close}")
+            # 전날 가격을 기반으로 안전한 기본값 설정
+            next_open = max(prev_close, 1.0)
+            next_close = next_open
+            next_high = next_open * 1.01  # 1% 상승
+            next_low = next_open * 0.99   # 1% 하락
 
         return {
             "open": next_open,
@@ -134,22 +154,30 @@ class GRUEngine:
         """OHLC 데이터 유효성 검사 강화"""
         if len(ohlc_data) != 10:
             raise ValueError(f"정확히 10일의 데이터가 필요합니다. 현재: {len(ohlc_data)}일")
-        
+
         for i, day in enumerate(ohlc_data):
             required_keys = ['open', 'high', 'low', 'close']
             missing_keys = [k for k in required_keys if k not in day]
             if missing_keys:
                 raise ValueError(f"Day {i+1}: 누락된 키 {missing_keys}")
-                
-            # OHLC 논리 검증
-            if not (day['low'] <= day['open'] <= day['high'] and 
-                    day['low'] <= day['close'] <= day['high']):
-                raise ValueError(f"Day {i+1}: OHLC 논리 오류")
-                
+
             # 가격이 양수인지 확인
             if any(price <= 0 for price in [day['open'], day['high'], day['low'], day['close']]):
-                raise ValueError(f"Day {i+1}: 가격은 0보다 커야 합니다")
-        
+                negative_prices = [k for k, v in day.items() if v <= 0]
+                raise ValueError(f"Day {i+1}: 음수/0 가격 감지 {negative_prices} - O:{day['open']:.2f}, H:{day['high']:.2f}, L:{day['low']:.2f}, C:{day['close']:.2f}")
+
+            # OHLC 논리 검증 - 더 상세한 에러 메시지
+            open_val, high_val, low_val, close_val = day['open'], day['high'], day['low'], day['close']
+
+            if high_val < low_val:
+                raise ValueError(f"Day {i+1}: High({high_val:.2f}) < Low({low_val:.2f}) - OHLC 기본 규칙 위반")
+
+            if not (low_val <= open_val <= high_val):
+                raise ValueError(f"Day {i+1}: Open({open_val:.2f})이 범위를 벗어남 - Low({low_val:.2f}) <= Open <= High({high_val:.2f}) 규칙 위반")
+
+            if not (low_val <= close_val <= high_val):
+                raise ValueError(f"Day {i+1}: Close({close_val:.2f})이 범위를 벗어남 - Low({low_val:.2f}) <= Close <= High({high_val:.2f}) 규칙 위반")
+
         return True
 
     @torch.inference_mode() 
