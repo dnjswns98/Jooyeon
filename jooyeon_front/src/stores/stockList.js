@@ -57,32 +57,62 @@ export const useStockListStore = defineStore('stockList', {
     },
 
     connectWebSocket() {
-      const wsUrl = 'wss://j13d205a.p.ssafy.io/ws';
+      // const wsUrl = 'wss://j13d205a.p.ssafy.io/ws';
+      const wsUrl = 'ws://localhost:9001';
       if (this.socket && this.socket.readyState < 2) return;
 
       this.socket = new WebSocket(wsUrl);
 
       this.socket.onopen = () => {
         console.log('WebSocket connected for stock list.');
+        const symbols = this.stocks.map(s => s.stockCode).filter(Boolean);
+          if (symbols.length > 0) {
+            // 서버 프로토콜에 맞춰 수정하세요.
+            // 예: {type:'subscribe', channel:'tick', symbols:[...]}
+            this.socket.send(JSON.stringify({
+              type: 'subscribe',
+              channel: 'tick',
+              symbols,
+              // 필요시 배치 옵션 등
+            }));
+          }
       };
 
       this.socket.onmessage = (event) => {
         try {
-          const updates = JSON.parse(event.data);
-          // Assuming `updates` is an object like: { '005930': { price: 123, change: ... }, ... }
-
+          const payload = JSON.parse(event.data);
+          const msgs = Array.isArray(payload) ? payload : [payload]; // ✅ 배치/단일 모두 지원
           const stockMap = new Map(this.stocks.map(s => [s.stockCode, s]));
 
-          for (const code in updates) {
-            const stockToUpdate = stockMap.get(code);
-            if (stockToUpdate) {
-              const update = updates[code];
-              stockToUpdate.price = update.price;
-              stockToUpdate.change = update.change;
-              stockToUpdate.changePercent = update.changePercent;
-              stockToUpdate.isPositive = parseFloat(update.change) >= 0;
-              stockToUpdate.sparklineData = [...stockToUpdate.sparklineData.slice(1), update.price];
+          for (const m of msgs) {
+            if (!m || typeof m !== 'object') continue;
+            if (String(m.type || '').toLowerCase() !== 'tick') continue; // 리스트는 tick만 사용
+
+            const code = m.symbol;
+            const item = stockMap.get(code);
+            if (!item) continue;
+
+            const price = Number(m.price);
+            if (!Number.isFinite(price)) continue;
+
+            // 변화/변화% 우선: 서버가 주면 그대로, 없으면 0 처리(또는 필요시 계산)
+            const chg  = Number(m.change ?? 0);
+            let chgPct = m.changePercent;
+            if (chgPct == null) {
+              // 백엔드가 changePercent 미포함이면, 대체로 0.00으로
+              // (참고: 기준가가 있으면 여기서 계산 가능)
+              chgPct = '0.00';
+            } else {
+              chgPct = typeof chgPct === 'number' ? chgPct.toFixed(2) : String(chgPct);
             }
+
+            // ✅ Pinia 반영
+            item.price = price;
+            item.change = chg;
+            item.changePercent = chgPct;
+            item.isPositive = chg >= 0;
+            // 스파크라인은 가격 넣기
+            item.sparklineData = [...item.sparklineData.slice(1), item.price];
           }
         } catch (e) {
           console.error('Error processing WebSocket message:', e);
