@@ -6,6 +6,7 @@ import io.vertx.core.http.ServerWebSocket;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.stream.Collectors;
 
 public class WsServer {
@@ -19,7 +20,7 @@ public class WsServer {
 
   // 클라이언트 상태
   private final Map<ServerWebSocket, Map<String,Sub>> subs = new ConcurrentHashMap<>();
-  private final Map<ServerWebSocket, List<String>> outBuf = new ConcurrentHashMap<>();
+  private final Map<ServerWebSocket, ConcurrentLinkedQueue<String>> outBuf = new ConcurrentHashMap<>();
 
   public WsServer(Vertx vertx, int port, int flushMs, RedisBus redis) {
     this.vertx = vertx; this.flushMs = flushMs; this.redis = redis;
@@ -32,7 +33,7 @@ public class WsServer {
 
   private void onWebSocket(ServerWebSocket ws) {
     subs.put(ws, new ConcurrentHashMap<>());
-    outBuf.put(ws, Collections.synchronizedList(new ArrayList<>()));
+    outBuf.put(ws, new java.util.concurrent.ConcurrentLinkedQueue<>());
 
     ws.frameHandler(frame -> {
       if (!frame.isText()) return;
@@ -140,17 +141,28 @@ public class WsServer {
   }
 
   private void enqueue(ServerWebSocket ws, String json) {
-    var buf = outBuf.get(ws);
-    if (buf!=null) buf.add(json);
+    var q = outBuf.get(ws);
+    if (q != null) q.offer(json);  // non-blocking
   }
 
   private void flushAll() {
-    outBuf.forEach((ws, buf) -> {
-      if (buf.isEmpty()) return;
-      // Nagle 유사 coalescing: 배열로 묶어 1프레임 전송
-      String batch = "[" + buf.stream().collect(Collectors.joining(",")) + "]";
-      buf.clear();
-      ws.writeTextMessage(batch);
+    outBuf.forEach((ws, q) -> {
+      if (q.isEmpty()) return;
+
+      // 1) 안전하게 drain
+      StringBuilder sb = new StringBuilder();
+      String s;
+      int n = 0;
+      while ((s = q.poll()) != null) {  // 완전히 비워서 레이스 제거
+        sb.append(s).append('\n');      // NDJSON: 한 줄 = 한 이벤트
+        n++;
+        // (선택) 너무 크면 프레임 분할
+        if (sb.length() > 256 * 1024) { // 256KB 정도
+          ws.writeTextMessage(sb.toString());
+          sb.setLength(0);
+        }
+      }
+      if (sb.length() > 0) ws.writeTextMessage(sb.toString());
     });
   }
 }
