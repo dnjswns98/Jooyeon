@@ -278,7 +278,7 @@ public class KisSession implements WebSocket.Listener {
 
     String side = mapSide(c[IDX_CCLD_DVSN]);
 
-    String changePercent = c[5];
+    String changePercent = addChangePrefix(c[3], c[5]);
     long change = parseLongStrict(c[4]);
 
     // if ("U".equals(side)) {
@@ -361,6 +361,16 @@ public class KisSession implements WebSocket.Listener {
       return Long.parseLong(s);
     } catch (NumberFormatException e) {
       return 0L;
+    }
+  }
+
+  private String addChangePrefix(String prdyVrssSign, String prdyCtrt) {
+    if (prdyVrssSign.equals("1") || prdyVrssSign.equals("2")) {
+      return "+".concat(prdyCtrt);
+    } else if (prdyVrssSign.equals("4") || prdyVrssSign.equals("5")) {
+      return "-".concat(prdyCtrt);
+    } else {
+      return prdyCtrt;
     }
   }
 

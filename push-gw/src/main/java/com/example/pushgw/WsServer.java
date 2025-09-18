@@ -105,28 +105,29 @@ public class WsServer {
 
   // ✅ 캔들 브로드캐스트: 심볼 일치 OR 와일드카드('*') + TF 일치
   public void enqueueToSubscribers(String symbol, String tf, String json) {
-    subs.forEach((ws, map) -> {
-      Sub sSym = map.get(symbol);
-      Sub sAll = map.get(ALL);
-
-      boolean ok = (sSym != null && sSym.tfs().contains(tf))
-          || (sAll != null && (!sAll.tfs().isEmpty() && sAll.tfs().contains(tf)));
-
-      if (ok) enqueue(ws, json);
-    });
+    int hits = 0;
+  for (var e : subs.entrySet()) {
+    var map = e.getValue();
+    Sub sSym = map.get(symbol);
+    Sub sAll = map.get(ALL);
+    boolean ok = (sSym != null && sSym.tfs().contains(tf))
+              || (sAll != null && sAll.tfs().contains(tf));
+    if (ok) { enqueue(e.getKey(), json); hits++; }
+  }
+  if (hits == 0) System.out.printf("[WS] drop candle %s %s (no subscribers)\n", symbol, tf);
   }
 
   // ✅ 틱 브로드캐스트: 심볼 일치 OR 와일드카드('*')
   public void enqueueToTickSubscribers(String symbol, String json) {
-    subs.forEach((ws, map) -> {
+    int hits = 0;
+    for (var e : subs.entrySet()) {
+      var map = e.getValue();
       Sub sSym = map.get(symbol);
       Sub sAll = map.get(ALL);
-
-      boolean ok = (sSym != null && sSym.wantTicks())
-                || (sAll != null && sAll.wantTicks());
-
-      if (ok) enqueue(ws, json);
-    });
+      boolean ok = (sSym != null && sSym.wantTicks()) || (sAll != null && sAll.wantTicks());
+      if (ok) { enqueue(e.getKey(), json); hits++; }
+    }
+    if (hits == 0) System.out.printf("[WS] drop tick %s (no subscribers)\n", symbol);
   }
 
   // ✅ 호가 브로드캐스트: 심볼 일치 OR 와일드카드('*')
