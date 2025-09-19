@@ -43,6 +43,14 @@ services:
       - HDFS_URI=hdfs://hdfs-name:8020
       - HADOOP_CONF_DIR=/opt/conf
       - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - WS_MAX_DRAIN=100
     volumes:
       - ./hdfs:/opt/conf:ro
       - hadoop_client_jars:/opt/hadoop-lib:ro
