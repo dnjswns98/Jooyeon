@@ -34,7 +34,7 @@
             <span class="volume-col">{{ formatNumber(ask.volume) }}</span>
           </div>
           
-          <div class="order-row current">
+          <div class="order-row current" v-if="!data.currentPrice?.isSyntheticMid" :class="{ up: data.currentPrice.changePercent > 0, down: data.currentPrice.changePercent < 0 }">
             <span class="price-col">
               <span class="price">{{ formatNumber(data.currentPrice.price) }}</span>
               <span class="change">{{ data.currentPrice.changePercent.toFixed(2) }}%</span>
@@ -200,8 +200,10 @@ const bidRatio = computed(() => {
 .order-row.ask .volume-bar { background-color: #1a73e8; }
 .order-row.bid .volume-bar { background-color: #d93025; }
 
-.order-row.current { border: 1px solid #495057; border-radius: 4px; background-color: #f8f9fa; }
-.order-row.current .price-col { text-align: center; }
+.order-row.current { border: 2px solid #495057; border-radius: 8px; background-color: #f8f9fa; box-shadow: 0 2px 6px rgba(0,0,0,0.08); height: 44px; }
+.order-row.current .price-col { text-align: center; font-weight: 700; font-size: 18px; }
+.order-row.current.up { border-color: #d93025; background-color: rgba(217,48,37,0.06); }
+.order-row.current.down { border-color: #1a73e8; background-color: rgba(26,115,232,0.06); }
 
 /* 2-3. 당일 정보 */
 .daily-stats { font-size: 12px; }

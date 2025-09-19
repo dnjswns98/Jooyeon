@@ -18,7 +18,7 @@
         </div>
       </div>
       <div class="order">
-        <OrderBook :symbol="stockData.stockCode" />
+        <OrderBook :data="orderbookData" />
         <OrderPanel :symbol="stockData.stockCode" />
       </div>
     </div>
@@ -93,7 +93,7 @@ const LS_WS = 'krw.ws'
 const LS_TF = 'krw.tf'
 
 // URL 쿼리 사용 안 함(깔끔한 주소 유지)
-const wsUrl = ref('ws://localhost:9001' || 'wss://j13d205a.p.ssafy.io/ws')
+const wsUrl = ref('ws://localhost:9001')
 // const wsUrl = ref('wss://j13d205a.p.ssafy.io/ws')
 const timeframe = ref(localStorage.getItem(LS_TF) || '1m')
 
@@ -103,6 +103,92 @@ const symbol = ref(symbolFromUrl)
 
 const client = ref(null)
 const status = ref('disconnected')
+
+// === Orderbook state ===
+const orderbookData = ref(null)
+let obFrame = null
+function normalizeOrderbook(msg) {
+  const sym = msg.symbol || msg.code || msg.s
+  const asksRaw = msg.asks || msg.A || msg.ask || msg.a || []
+  const bidsRaw = msg.bids || msg.B || msg.bid || msg.b || []
+  const askSzs = msg.askSzs || msg.askSizes || msg.AS || []
+  const bidSzs = msg.bidSzs || msg.bidSizes || msg.BS || []
+  const cp   = msg.currentPrice || msg.cp || msg.p || msg.price || {}
+
+  const isNumberArray = (arr) => Array.isArray(arr) && (arr.length === 0 || typeof arr[0] === 'number')
+
+  function toLvFromPair(price, vol) {
+    const p = Number(price ?? 0)
+    const v = Number(vol ?? 0)
+    return { price: p, volume: v, changePercent: 0 }
+  }
+  function toLv(x) {
+    const price = Number(x.price ?? x.p ?? x[0] ?? 0)
+    const volume = Number(x.volume ?? x.v ?? x[1] ?? 0)
+    const changePercent = Number(x.changePercent ?? x.chgPct ?? x.cpr ?? 0)
+    return { price, volume, changePercent }
+  }
+
+  let asks, bids
+  if (isNumberArray(asksRaw) && (Array.isArray(askSzs) && askSzs.length)) {
+    const n = Math.min(asksRaw.length, askSzs.length)
+    asks = Array.from({ length: n }, (_, i) => toLvFromPair(asksRaw[i], askSzs[i]))
+  } else {
+    asks = (asksRaw || []).map(toLv)
+  }
+  if (isNumberArray(bidsRaw) && (Array.isArray(bidSzs) && bidSzs.length)) {
+    const n = Math.min(bidsRaw.length, bidSzs.length)
+    bids = Array.from({ length: n }, (_, i) => toLvFromPair(bidsRaw[i], bidSzs[i]))
+  } else {
+    bids = (bidsRaw || []).map(toLv)
+  }
+
+  const topN = 10
+  const bestAsk = asks.length ? asks[0].price : null
+  const bestBid = bids.length ? bids[0].price : null
+  const mid = (Number.isFinite(bestAsk) && Number.isFinite(bestBid)) ? Math.round((bestAsk + bestBid) / 2) : (bestBid ?? bestAsk ?? 0)
+
+  // cp 존재 여부 판별 (숫자나 객체에 유효 필드가 있으면 실제 현재가로 간주)
+  const cpPriceRaw = (cp && (typeof cp === 'object')) ? (cp.price ?? cp.p) : (typeof cp === 'number' ? cp : undefined)
+  const hasRealCp = Number.isFinite(Number(cpPriceRaw ?? (msg.last ?? msg.close ?? msg.c)))
+  const resolvedPrice = hasRealCp ? Number(cpPriceRaw ?? msg.last ?? msg.close ?? msg.c) : Number(mid ?? 0)
+
+  return {
+    symbol: sym,
+    currentPrice: {
+      price: resolvedPrice,
+      changePercent: Number(cp.changePercent ?? cp.chgPct ?? msg.changePercent ?? 0),
+      isSyntheticMid: !hasRealCp
+    },
+    asks: asks.slice(0, topN),
+    bids: bids.slice(0, topN),
+    totalAskVolume: asks.reduce((s, v) => s + Number(v.volume ?? 0), 0),
+    totalBidVolume: bids.reduce((s, v) => s + Number(v.volume ?? 0), 0),
+    tradingIntensity: Number(msg.tradingIntensity ?? msg.ti ?? 0),
+    recentTrades: (msg.recentTrades || msg.trades || []).slice(-10).map(t => ({
+      price: Number(t.price ?? t.p ?? 0),
+      volume: Number(t.volume ?? t.v ?? 0),
+      type: String(t.side ?? t.type ?? '').toLowerCase().includes('sell') ? 'ask' : 'bid',
+    })),
+    dailyStats: {
+      start: Number(msg.dailyStart ?? msg.open ?? msg.o ?? 0),
+      high: Number(msg.high ?? msg.h ?? 0),
+      low: Number(msg.low ?? msg.l ?? 0),
+      volume: Number(msg.volume ?? msg.v ?? 0),
+      changeFromPrev: Number(msg.changeFromPrev ?? msg.changePercent ?? 0),
+    },
+  }
+}
+
+function handleOrderbook(m) {
+  if (!m) return
+  // rAF로 1프레임에 1회 렌더
+  if (obFrame) return
+  obFrame = requestAnimationFrame(() => {
+    obFrame = null
+    orderbookData.value = normalizeOrderbook(m)
+  })
+}
 
 // 3) API 결과를 필요한 필드만 반영(없으면 유지)
 function applyApiToUi(dto) {
@@ -228,6 +314,8 @@ onMounted(() => {
   // ✅ 실시간 캔들/틱은 부모가 모두 받음 → 차트로 전달
   bus.on('candle', handleCandle)
   bus.on('tick',   handleTick)
+  // ✅ 호가 갱신 처리
+  bus.on('orderbook', handleOrderbook)
 })
 
 onBeforeUnmount(() => {
@@ -237,6 +325,7 @@ onBeforeUnmount(() => {
   if (stockVueHandlers.error) bus.off('error', stockVueHandlers.error)
   bus.off('candle', handleCandle)
   bus.off('tick',   handleTick)
+  bus.off('orderbook', handleOrderbook)
   try { client.value?.destroy?.() } catch {}
 })
 
