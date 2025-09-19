@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     GMS_BASE_URL: str
     OPENAI_GPT_MODEL: str
 
+    CHATBOT_MAX_MESSAGE_LENGTH: int
+    STOCK_DATA_PATH: str = "data/stock_data.json"
+
     # 예측 설정 
     SEQUENCE_LENGTH: int
     NUM_STOCKS: int
