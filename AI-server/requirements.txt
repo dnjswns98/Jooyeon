@@ -1,7 +1,7 @@
 fastapi==0.104.1
 hypercorn==0.17.3
-pydantic==2.5.0
-pydantic-settings==2.1.0
+pydantic==2.7.4
+pydantic-settings==2.10.1
 python-multipart==0.0.6
 
 scikit-learn==1.7.1
@@ -26,6 +26,11 @@ torchvision==0.16.1
 
 transformers==4.36.0
 
-openai==1.98.0
+openai==1.104.2
 
 requests
+
+langchain==0.3.27
+langchain-core==0.3.76
+langchain-openai==0.3.33
+langchain-community==0.3.29
