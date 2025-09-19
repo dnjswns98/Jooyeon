@@ -168,6 +168,7 @@ services:
       - HDFS_URI=hdfs://hdfs-name:8020
       - HADOOP_CONF_DIR=/opt/conf
       - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+      - WS_MAX_DRAIN=100
     volumes:
       - ./hdfs:/opt/conf:ro
       - hadoop_client_jars:/opt/hadoop-lib:ro
@@ -179,7 +180,7 @@ services:
   pushgw-worker-template: &pushgw-worker
     build: push-gw
     environment:
-      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_GROUP_ID=consumer-push-gw-workers
       - KAFKA_BOOTSTRAP=kafka:9092
       - KAFKA_MAX_POLL_RECORDS=3000
       - KAFKA_FETCH_MAX_BYTES=67108864
@@ -193,6 +194,7 @@ services:
       - HDFS_URI=hdfs://hdfs-name:8020
       - HADOOP_CONF_DIR=/opt/conf
       - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+      - WS_MAX_DRAIN=100
     volumes:
       - ./hdfs:/opt/conf:ro
       - hadoop_client_jars:/opt/hadoop-lib:ro
