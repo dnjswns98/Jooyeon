@@ -55,6 +55,8 @@ log "Git 갱신: branch=$BRANCH"
 git fetch origin "$BRANCH"
 git reset --hard "origin/$BRANCH"
 
+chmod +x scripts/*.sh
+
 # --- 백엔드 빌드 ---
 log "백엔드 이미지 빌드 (jooyeon-backend:latest)"
 docker build -t jooyeon-backend:latest -f jooyeon_backend/Dockerfile jooyeon_backend
