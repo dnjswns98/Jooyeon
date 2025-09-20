@@ -53,7 +53,6 @@ class GlossaryRetriever:
                 )
                 documents.append(doc)
 
-            logger.info(f"Glossary 검색 완료: {len(documents)}개 결과 (query: {query})")
             return documents
 
         except Exception as e:

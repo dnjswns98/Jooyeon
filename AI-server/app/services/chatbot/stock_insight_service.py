@@ -108,7 +108,6 @@ class StockInsightService:
                         "relevance_score": 1.0 - distance  # 거리를 유사도로 변환
                     })
 
-            logger.info(f"{stock_name} 관련 뉴스 {len(news_list)}건 검색 완료")
             return news_list
 
         except Exception as e:
@@ -169,7 +168,6 @@ class StockInsightService:
             import json
             analysis_result = json.loads(result_text)
 
-            logger.info(f"{stock_name} 감정 분석 완료: {analysis_result['sentiment']} ({analysis_result['confidence']})")
             return analysis_result
 
         except Exception as e:

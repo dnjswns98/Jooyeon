@@ -248,68 +248,33 @@ class GRUEngine:
         try:
             # 0. 데이터 유효성 검증
             self._validate_ohlc_data(ohlc_data)
-            logger.debug(
-                "GRU 단계({}) - 데이터 검증 완료: {:.3f} ms",
-                stock_code,
-                (time.perf_counter() - stage_start) * 1000,
-            )
             stage_start = time.perf_counter()
             
             # 1. OHLC를 수익률로 변환
             returns_data = self._convert_ohlc_to_returns(ohlc_data)
-            logger.debug(
-                "GRU 단계({}) - 수익률 변환 완료: {:.3f} ms",
-                stock_code,
-                (time.perf_counter() - stage_start) * 1000,
-            )
             stage_start = time.perf_counter()
             
             # 2. 수익률 데이터 전처리 (정규화)
             processed_data = self._preprocess_returns_data(returns_data)
-            logger.debug(
-                "GRU 단계({}) - 정규화 완료: {:.3f} ms",
-                stock_code,
-                (time.perf_counter() - stage_start) * 1000,
-            )
             stage_start = time.perf_counter()
             
             # 3. 모델 입력 형태로 변환
             model_input = self._prepare_model_input(processed_data)
-            logger.debug(
-                "GRU 단계({}) - 텐서 변환 완료: {:.3f} ms",
-                stock_code,
-                (time.perf_counter() - stage_start) * 1000,
-            )
             stage_start = time.perf_counter()
             
             # 4. GRU 모델 추론 (수익률 예측)
             with torch.amp.autocast('cuda', dtype=torch.float16, enabled=self.device.type == 'cuda'):
                 prediction = self.model(model_input)
                 prediction = prediction.detach().cpu().numpy()
-            logger.debug(
-                "GRU 단계({}) - 모델 추론 완료: {:.3f} ms",
-                stock_code,
-                (time.perf_counter() - stage_start) * 1000,
-            )
             stage_start = time.perf_counter()
             
             # 5. 수익률 예측 결과 역정규화
             predicted_returns = self._postprocess_prediction(prediction)
-            logger.debug(
-                "GRU 단계({}) - 역정규화 완료: {:.3f} ms",
-                stock_code,
-                (time.perf_counter() - stage_start) * 1000,
-            )
             stage_start = time.perf_counter()
             
             # 6. 수익률을 실제 OHLC 가격으로 변환
             last_day_ohlc = ohlc_data[-1]  # 마지막 날 OHLC 데이터
             final_ohlc = self._convert_returns_to_ohlc(last_day_ohlc, predicted_returns)
-            logger.debug(
-                "GRU 단계({}) - OHLC 변환 완료: {:.3f} ms",
-                stock_code,
-                (time.perf_counter() - stage_start) * 1000,
-            )
             
             return {
                 "stock_code": stock_code,
@@ -326,7 +291,7 @@ class GRUEngine:
             raise RuntimeError(f"GRU 예측 실패 ({stock_code}): {e}")
         finally:
             elapsed = time.perf_counter() - start_ts
-            logger.info("GRU 예측 시간({}): {:.3f} ms", stock_code, elapsed * 1000)
+            logger.info("GRU 예측 완료({}): {:.3f}ms", stock_code, elapsed * 1000)
     
     def _preprocess_returns_data(self, returns_data: np.ndarray) -> np.ndarray:
         """

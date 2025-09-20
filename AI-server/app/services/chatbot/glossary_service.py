@@ -41,7 +41,6 @@ class GlossaryService:
                 # glossary 컬렉션 조회
                 try:
                     self.glossary_collection = self.client.get_collection(name="glossary")
-                    logger.info("ChromaDB glossary 컬렉션 연결 성공")
                     return
                 except Exception as collection_error:
                     logger.error(f"glossary 컬렉션을 찾을 수 없습니다: {collection_error}")

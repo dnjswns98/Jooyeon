@@ -59,7 +59,6 @@ class IntentAnalyzer:
             )
 
             result = response.choices[0].message.content.strip()
-            logger.info(f"OpenAI 응답: {result}")
 
             # JSON 파싱 시도
             import json
@@ -68,7 +67,6 @@ class IntentAnalyzer:
                 raise ValueError("빈 응답")
 
             intent_data = json.loads(result)
-            logger.info(f"의도 분석 완료: {intent_data}")
             return intent_data
 
         except Exception as e:

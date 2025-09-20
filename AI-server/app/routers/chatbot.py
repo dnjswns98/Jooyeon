@@ -34,7 +34,6 @@ async def chat_with_bot(
     start_time = time.perf_counter()
     user_message = request.message
 
-    logger.info(f"챗봇 요청 수신: {user_message}")
 
     try:
         # 1. 의도 분석 (GPT-5-nano)
@@ -102,7 +101,7 @@ async def chat_with_bot(
             )
 
         elapsed = (time.perf_counter() - start_time) * 1000
-        logger.info(f"챗봇 처리 완료: {elapsed:.2f}ms")
+        logger.info(f"챗봇 처리 완료: {elapsed:.3f}ms")
 
         return response
 

@@ -29,7 +29,6 @@ async def start_multi_day_prediction(
         Dict[str, List[GameOHLCResponse]]: 종목별 10일 예측 결과
     """
     start_ts = time.perf_counter()
-    logger.info(f"/ai/start 요청 수신: {request}")
     try:
         # 10일 예측 검증
         if len(request.news) != 10:
@@ -44,7 +43,7 @@ async def start_multi_day_prediction(
         # Game 형식으로 응답 변환
         response = create_game_response(result)
         elapsed = (time.perf_counter() - start_ts) * 1000
-        logger.info("/ai/start 처리 완료: {:.3f} ms", elapsed)
+        logger.info("/ai/start 처리 완료: {:.3f}ms", elapsed)
         return response
         
     except ValueError as e:
@@ -70,7 +69,6 @@ async def predict_single_day(
         Dict[str, List[GameOHLCResponse]]: 종목별 1일 예측 결과
     """
     start_ts = time.perf_counter()
-    logger.info(f"/ai/predict 요청 수신: {request}")
     try:
         # SingleDayPredictionRequest 모델에서 이미 검증됨
         
@@ -83,7 +81,7 @@ async def predict_single_day(
         # Game 형식으로 응답 변환
         response = create_game_response(result)
         elapsed = (time.perf_counter() - start_ts) * 1000
-        logger.info("/ai/predict 처리 완료: {:.3f} ms", elapsed)
+        logger.info("/ai/predict 처리 완료: {:.3f}ms", elapsed)
         return response
         
     except ValueError as e:

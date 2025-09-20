@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from loguru import logger
 from functools import lru_cache
 import json
+import time
 
 from app.routers import ai, health, news, chatbot
 from app.core.config import settings
@@ -18,7 +19,6 @@ def get_prediction_orchestrator() -> PredictionOrchestrator:
     PredictionOrchestrator 싱글톤 인스턴스 반환
     메모리 누수 방지를 위해 애플리케이션 생명주기 동안 단일 인스턴스만 생성
     """
-    logger.info("PredictionOrchestrator 싱글톤 인스턴스 생성")
     return PredictionOrchestrator()
 
 # FastAPI 애플리케이션 생성
@@ -42,23 +42,27 @@ app.include_router(chatbot.router, prefix="/api", tags=["chatbot"])
 
 @app.on_event("startup")
 async def startup_event():
+    start_time = time.perf_counter()
     logger.info("AI FastAPI Server Starting...")
-    logger.info(f"Environment: {settings.ENVIRONMENT}")
+    startup_time = (time.perf_counter() - start_time) * 1000
+    logger.info(f"Server startup completed: {startup_time:.3f}ms (Environment: {settings.ENVIRONMENT})")
 
 @app.on_event("shutdown")
 async def shutdown_event():
+    start_time = time.perf_counter()
     logger.info("AI FastAPI Server Shutting down...")
-    
+
     # 싱글톤 인스턴스 리소스 정리
     try:
         orchestrator = get_prediction_orchestrator()
         orchestrator.cleanup_resources()
     except Exception as e:
         logger.warning(f"Orchestrator 리소스 정리 중 오류: {e}")
-    
+
     # 싱글톤 인스턴스 캐시 정리
     get_prediction_orchestrator.cache_clear()
-    logger.info("PredictionOrchestrator 싱글톤 인스턴스 정리 완료")
+    shutdown_time = (time.perf_counter() - start_time) * 1000
+    logger.info(f"Server shutdown completed: {shutdown_time:.3f}ms")
 
 @app.get("/")
 async def root():
