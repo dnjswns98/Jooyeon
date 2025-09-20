@@ -12,7 +12,7 @@ class IntentAnalyzer:
             api_key=settings.GMS_API_KEY,
             base_url=settings.GMS_BASE_URL
         )
-        self.nano_model = "gpt-5-nano"  # 의도 분석용 경량 모델
+        self.nano_model = "gpt-5-nano"
 
     async def analyze_intent(self, message: str) -> Dict[str, Any]:
         """
@@ -31,19 +31,21 @@ class IntentAnalyzer:
 
             응답 형식:
             {{
-                "intent": "stock_inquiry|general_chat|unknown",
+                "intent": "stock_inquiry|glossary_inquiry|general_chat|unknown",
                 "stock_name": "종목명 또는 null",
                 "stock_code": "종목코드 또는 null",
+                "query_term": "검색할 용어 또는 null",
                 "confidence": 0.0-1.0,
                 "keywords": ["추출된", "키워드", "목록"]
             }}
 
             의도 분류 기준:
             - stock_inquiry: 특정 주식, 종목, 기업에 대한 정보나 분석 요청
+            - glossary_inquiry: 금융/주식 용어 설명 요청 (예: "ROE가 뭐야?", "PER 설명해줘", "부채비율이란?")
             - general_chat: 일반적인 대화나 인사
             - unknown: 분류하기 어려운 경우
 
-            종목명은 정확한 한국 기업명으로 추출하고, 가능하면 종목코드도 포함하세요.
+            glossary_inquiry의 경우 query_term에 설명이 필요한 용어를 추출하세요.
             """
 
         try:

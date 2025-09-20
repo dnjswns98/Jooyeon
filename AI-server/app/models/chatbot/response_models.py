@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional, Literal
+from typing import Optional, Literal, List
 from datetime import datetime
 
 class StockInsightResponse(BaseModel):
@@ -9,10 +9,18 @@ class StockInsightResponse(BaseModel):
     reason: str = Field(..., description="분석 근거")
     analysis_time: datetime = Field(default_factory=datetime.now, description="분석 시간")
 
+class GlossaryExplanationResponse(BaseModel):
+    """용어 설명 응답 모델"""
+    query: str = Field(..., description="검색 용어")
+    explanation: str = Field(..., description="용어 설명")
+    source_terms: List[str] = Field(default_factory=list, description="참조된 용어들")
+    confidence: float = Field(default=0.0, description="신뢰도")
+
 class ChatbotResponse(BaseModel):
-    response_type: Literal["stock_insight", "general", "error"] = Field(..., description="응답 타입")
+    response_type: Literal["stock_insight", "glossary_explanation", "general", "error"] = Field(..., description="응답 타입")
     message: str = Field(..., description="사용자에게 전달할 메시지")
     stock_insight: Optional[StockInsightResponse] = Field(None, description="주식 인사이트 (해당시)")
+    glossary_explanation: Optional[GlossaryExplanationResponse] = Field(None, description="주식 용어 (해당시)")
 
     class Config:
         json_schema_extra = {
