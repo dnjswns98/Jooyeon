@@ -1,14 +1,20 @@
-from langchain.tools import BaseTool
+from langchain_core.tools import BaseTool
 from langchain_core.tools import tool
 from typing import Dict, Any, Optional
 from pydantic import BaseModel, Field
 import json
 import os
 from app.services.chatbot.stock_insight_service import StockInsightService
+from app.services.chatbot.glossary_rag_chain import GlossaryRAGChain
 
 class StockInquiryInput(BaseModel):
     stock_name: str = Field(..., description="주식 종목명")
     stock_code: Optional[str] = Field(None, description="종목코드")
+
+class GlossaryQueryInput(BaseModel):
+    """용어 검색 입력 모델"""
+    query: str = Field(..., description="검색할 금융/주식 용어")
+    max_results: int = Field(default=3, description="최대 검색 결과 수")
 
 @tool("stock_insight_provider", args_schema=StockInquiryInput)
 async def get_stock_insight(stock_name: str, stock_code: Optional[str] = None) -> Dict[str, Any]:
@@ -25,10 +31,25 @@ async def get_stock_insight(stock_name: str, stock_code: Optional[str] = None) -
     service = StockInsightService()
     return await service.analyze_stock_sentiment(stock_name, stock_code)
 
+@tool("glossary_explanation", args_schema=GlossaryQueryInput)
+async def get_glossary_explanation(query: str, max_results: int = 3) -> Dict[str, Any]:
+    """
+    금융/주식 용어에 대한 설명을 제공합니다.
+
+    Args:
+        query: 설명이 필요한 용어
+        max_results: 참조할 최대 용어 수
+
+    Returns:
+        Dict: 용어 설명 결과
+    """
+    rag_chain = GlossaryRAGChain()
+    return await rag_chain.generate_explanation(query)
+
 # 확장 가능한 도구 목록
 AVAILABLE_TOOLS = [
     get_stock_insight,
-
+    get_glossary_explanation,
 ]
 
 class ToolSelector:
@@ -69,10 +90,8 @@ class ToolSelector:
 
         if intent == "stock_inquiry" and intent_data.get("stock_name"):
             return get_stock_insight
-
-        # 향후 확장을 위한 구조
-        # elif intent == "market_overview":
-        #     return get_market_overview
+        elif intent == "glossary_inquiry": 
+            return get_glossary_explanation
 
         return None
 
@@ -91,5 +110,16 @@ class ToolSelector:
                 "stock_name": stock_name,
                 "stock_code": stock_code
             }
+        
+        elif intent_data.get("intent") == "glossary_inquiry":
+            keywords = intent_data.get("keywords", [])
+            query = " ".join(keywords) if keywords else intent_data.get("original_message", "")
+
+            return {
+                "query": query,
+                "max_results": 3
+            }
 
         return {}
+    
+    

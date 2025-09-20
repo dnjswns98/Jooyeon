@@ -24,35 +24,6 @@ def get_prediction_orchestrator() -> PredictionOrchestrator:
 # FastAPI 애플리케이션 생성
 app = FastAPI()
 
-# Validation Error Handler (422 에러 디버깅용)
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    # AI 엔드포인트에서 422 에러 발생 시 상세 로깅
-    if request.url.path.startswith("/ai/"):
-        logger.error(f"[422_VALIDATION_ERROR] {request.method} {request.url.path}")
-
-        # 요청 body 읽기 시도
-        try:
-            body = await request.body()
-            if body:
-                body_str = body.decode('utf-8')
-                logger.error(f"[FAILED_REQUEST_BODY] {body_str}")
-
-                try:
-                    body_json = json.loads(body_str)
-                    logger.error(f"[FAILED_PARSED_JSON] {json.dumps(body_json, indent=2, ensure_ascii=False)}")
-                except json.JSONDecodeError:
-                    logger.error(f"[FAILED_INVALID_JSON] JSON 파싱 실패")
-        except Exception as e:
-            logger.error(f"[BODY_READ_ERROR] {e}")
-
-        # 검증 에러 상세 정보
-        logger.error(f"[VALIDATION_ERRORS] {exc.errors()}")
-
-    return JSONResponse(
-        status_code=422,
-        content={"detail": exc.errors()}
-    )
 
 # CORS 미들웨어 설정
 app.add_middleware(
