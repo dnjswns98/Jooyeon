@@ -7,14 +7,13 @@ from loguru import logger
 from app.core.config import settings
 
 class StockInsightService:
-    """ChromaDB와 GPT-5를 활용한 주식 인사이트 분석"""
 
     def __init__(self):
         self.openai_client = OpenAI(
             api_key=settings.GMS_API_KEY,
             base_url=settings.GMS_BASE_URL
         )
-        self.gpt_model = settings.OPENAI_GPT_MODEL  # GPT-5
+        self.gpt_model = settings.OPENAI_GPT_MODEL
 
         # ChromaDB 클라이언트 설정 (기존 패턴과 동일하게)
         headers = {}
@@ -47,7 +46,6 @@ class StockInsightService:
             Dict: 감정 분석 결과
         """
         try:
-            # 1. ChromaDB에서 관련 뉴스 검색
             news_data = await self._get_relevant_news(stock_name, stock_code)
 
             if not news_data:
@@ -58,7 +56,6 @@ class StockInsightService:
                     "news_count": 0
                 }
 
-            # 2. GPT-5를 통한 감정 분석
             analysis_result = await self._analyze_with_llm(stock_name, news_data)
 
             return analysis_result
@@ -115,7 +112,6 @@ class StockInsightService:
             return []
 
     async def _analyze_with_llm(self, stock_name: str, news_data: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """GPT-5를 통한 감정 분석"""
 
         # 뉴스 내용 정리
         news_contents = []

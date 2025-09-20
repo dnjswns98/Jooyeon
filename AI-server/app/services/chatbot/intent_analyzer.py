@@ -5,14 +5,13 @@ from loguru import logger
 from app.core.config import settings
 
 class IntentAnalyzer:
-    """GPT-5-nano를 사용한 한국어 의도 분석"""
 
     def __init__(self):
         self.client = OpenAI(
             api_key=settings.GMS_API_KEY,
             base_url=settings.GMS_BASE_URL
         )
-        self.nano_model = "gpt-5-nano"
+        self.nano_model = "gpt-4.1-nano"
 
     async def analyze_intent(self, message: str) -> Dict[str, Any]:
         """

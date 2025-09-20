@@ -63,7 +63,6 @@ class ToolSelector:
         if cls._stock_mapping is None:
             try:
                 from app.core.config import settings
-                # Docker 환경에서는 /code/data/stock_data.json 경로 사용
                 stock_data_path = settings.STOCK_DATA_PATH
                 if not os.path.isabs(stock_data_path):
                     # 상대 경로면 애플리케이션 루트 기준으로 변환
@@ -102,7 +101,6 @@ class ToolSelector:
             stock_name = intent_data.get("stock_name")
             stock_code = intent_data.get("stock_code")
 
-            # 종목코드가 없으면 stock_data.json에서 조회
             if not stock_code and stock_name:
                 stock_code = cls._get_stock_code(stock_name)
 

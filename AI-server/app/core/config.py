@@ -19,7 +19,6 @@ class Settings(BaseSettings):
     PORT: int
 
     # AI 모델 설정
-    SENTIMENT_MODEL_PATH: str = "models/sentiment"
     PREDICTION_MODEL_PATH: str = "models/prediction"
 
     # GRU 모델 설정 
@@ -53,7 +52,7 @@ class Settings(BaseSettings):
     OPENAI_GPT_MODEL: str
 
     CHATBOT_MAX_MESSAGE_LENGTH: int
-    STOCK_DATA_PATH: str = "data/stock_data.json"
+    STOCK_DATA_PATH: str = "app/data/stock_data.json"
 
     # 예측 설정 
     SEQUENCE_LENGTH: int

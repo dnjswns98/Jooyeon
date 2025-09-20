@@ -18,7 +18,7 @@ class GlossaryRAGChain:
         self.llm = ChatOpenAI(
             api_key=settings.GMS_API_KEY,
             base_url=settings.GMS_BASE_URL,
-            model_name="gpt-5-nano"
+            model_name="gpt-4.1-nano"
         )
 
         self.retriever = GlossaryRetriever()

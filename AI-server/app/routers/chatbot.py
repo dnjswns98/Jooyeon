@@ -36,10 +36,10 @@ async def chat_with_bot(
 
 
     try:
-        # 1. 의도 분석 (GPT-5-nano)
+
         intent_data = await intent_analyzer.analyze_intent(user_message)
 
-        # 2. 의도에 따른 도구 선택
+
         selected_tool = ToolSelector.select_tool(intent_data)
 
         if not selected_tool:
