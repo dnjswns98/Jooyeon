@@ -29,7 +29,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="stock in stocks" :key="stock.stockCode" class="stock-row" @click="goToStockDetail(stock.stockCode)">
+              <tr v-for="stock in stocks" :key="stock.stockCode" class="stock-row" @click="goToStockDetail(stock)">
                 <td class="align-left">
                   <div class="company-info">
                     <div class="avatar">{{ stock.name.charAt(0) }}</div>
@@ -79,7 +79,10 @@ import { storeToRefs } from 'pinia';
 import SparklineChart from '@/components/common/SparklineChart.vue';
 import SideBar from '@/components/stock/SideBar.vue';
 
+import { useRecentlyViewedStore } from '@/stores/recentlyViewedStore';
+
 const stockListStore = useStockListStore();
+const recentlyViewedStore = useRecentlyViewedStore();
 const { stocks, loading, hasMore } = storeToRefs(stockListStore);
 const route = useRoute();
 const router = useRouter();
@@ -93,18 +96,22 @@ function handleDebouncedSearch(e){
   pageSearchKeyword.value = e.target.value;
 }
 
-watch(pageSearchKeyword, val => stockListStore.searchStocks(val))
+watch(pageSearchKeyword, (val) => {
+  if (searchDebounce) clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    stockListStore.searchStocks(val);
+  }, 300); // 300ms debounce
+});
 
 onMounted(() => {
   const searchQuery = route.query.q;
   if (searchQuery) {
     pageSearchKeyword.value = searchQuery;
-    stockListStore.searchStocks(searchQuery).then(() => {
+    stockListStore.resetAndFetch(searchQuery).then(() => {
       stockListStore.connectWebSocket();
     });
   } else {
-    stockListStore.$reset();
-    stockListStore.fetchStocks().then(() => {
+    stockListStore.resetAndFetch().then(() => {
       stockListStore.connectWebSocket();
     });
   }
@@ -112,7 +119,7 @@ onMounted(() => {
   observer = new IntersectionObserver(
     (entries) => {
       if (entries[0].isIntersecting && hasMore.value && !loading.value) {
-        stockListStore.fetchStocks();
+        stockListStore.fetchStocks(pageSearchKeyword.value);
       }
     },
     { rootMargin: '400px' }
@@ -125,16 +132,10 @@ onMounted(() => {
 
 watch(() => route.query.q, (newQuery) => {
   const searchQuery = newQuery;
-  if (searchQuery) {
-    stockListStore.searchStocks(searchQuery).then(() => {
-      stockListStore.connectWebSocket();
-    });
-  } else {
-    stockListStore.$reset();
-    stockListStore.fetchStocks().then(() => {
-      stockListStore.connectWebSocket();
-    });
-  }
+  pageSearchKeyword.value = searchQuery || '';
+  stockListStore.resetAndFetch(searchQuery).then(() => {
+    stockListStore.connectWebSocket();
+  });
 });
 
 onUnmounted(() => {
@@ -144,8 +145,9 @@ onUnmounted(() => {
   }
 });
 
-const goToStockDetail = (stockCode) => {
-  router.push(`/stock/${stockCode}/order`);
+const goToStockDetail = (stock) => {
+  recentlyViewedStore.addStock(stock);
+  router.push(`/stock/${stock.stockCode}/order`);
 };
 
 </script>
@@ -176,8 +178,8 @@ const goToStockDetail = (stockCode) => {
 .stock-list-page {
   display: flex;
   justify-content: center;
-  background-color: #f1f5f9;
-  padding: 48px 88px;
+  background-color: #f7f8fa;
+  padding: 48px 10px;
 
   gap: 2rem;
 }

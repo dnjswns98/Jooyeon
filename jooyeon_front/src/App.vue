@@ -2,7 +2,7 @@
   <div id="app-layout">
     <div class="block"></div>
     <Header v-if="!$route.meta.hideHeader" class="header" />
-    <main class="main-content" :class="{ 'main-content_header': !$route.meta.hideHeader, 'panel-open': uiStore.isRightPanelOpen &&!$route.meta.hideSide  }">
+    <main class="main-content" :class="{ 'main-content_sidebar':!$route.meta.hideSide && !uiStore.isRightPanelOpen, 'main-content_header': !$route.meta.hideHeader, 'panel-open': uiStore.isRightPanelOpen &&!$route.meta.hideSide  }">
       <router-view />
       <SideBar v-if="!$route.meta.hideSide" class="sidebar"/>
       <div class="right-panel-container" :class="{ 'panel-open': uiStore.isRightPanelOpen }">
@@ -28,7 +28,7 @@ const uiStore = useUiStore();
 <style scoped>
 #app-layout {
 
-  background-color: #f1f5f9;
+  background-color: #f7f8fa;
   display: flex;
 }
 .block{
@@ -48,7 +48,9 @@ const uiStore = useUiStore();
 .main-content {
   flex-grow: 1;
 }
-
+.main-content_sidebar{
+  padding-right: 88px !important;
+}
 .main-content_header{
 
   padding : 110px 0px 10px 0px;

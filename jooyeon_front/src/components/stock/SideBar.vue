@@ -1,7 +1,9 @@
 <template>
   <aside class="sidebar">
     <div class="sidebar-header">
-      <button class="toggle-btn" @click="uiStore.closeRightPanel">&lt;&lt;</button>
+      <button class="toggle-btn" v-if="!uiStore.isRightPanelOpen"  @click="uiStore.openRightPanel(`내 투자`)">&lt;&lt;</button>
+      <button class="toggle-btn" v-if="uiStore.isRightPanelOpen" @click="uiStore.closeRightPanel" >>>  </button>
+
     </div>
     <nav class="sidebar-nav">
       <ul>

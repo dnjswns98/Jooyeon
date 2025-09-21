@@ -5,17 +5,11 @@
     </div>
     <div class="panel-body">
       <!-- Content for '내 투자' -->
-      <div v-if="uiStore.activePanel === '내 투자'" class="content-section">
-        <div class="filter-buttons">
-          <button class="active">가나다 순</button>
-          <button>현재가</button>
-          <button>평가금</button>
-        </div>
-        <div class="no-content">
-          <div class="icon-placeholder"></div>
-          <p>보유 종목이 없어요</p>
-        </div>
-      </div>
+      <MyInvestmentPanel v-if="uiStore.activePanel === '내 투자'" />
+      <!-- Content for '실시간' -->
+      <RealtimeStockPanel v-else-if="uiStore.activePanel === '실시간'" />
+      <!-- Content for '최근 본' -->
+      <RecentlyViewedPanel v-else-if="uiStore.activePanel === '최근 본'" />
       <!-- Placeholder for other panels -->
       <div v-else class="content-section">
         <div class="no-content">
@@ -28,6 +22,10 @@
 
 <script setup>
 import { useUiStore } from '@/stores/ui';
+import MyInvestmentPanel from '@/components/stock/MyInvestmentPanel.vue';
+import RealtimeStockPanel from '@/components/stock/RealtimeStockPanel.vue';
+import RecentlyViewedPanel from '@/components/stock/RecentlyViewedPanel.vue';
+
 const uiStore = useUiStore();
 </script>
 

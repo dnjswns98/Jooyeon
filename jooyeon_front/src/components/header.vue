@@ -4,9 +4,12 @@ import { RouterLink, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { searchStocks } from '@/api/stock/stockInfoApi';
 
+import { useRecentlyViewedStore } from '@/stores/recentlyViewedStore';
+
 const isMenuOpen = ref(false);
 const authStore = useAuthStore();
 const router = useRouter();
+const recentlyViewedStore = useRecentlyViewedStore();
 
 const searchKeyword = ref('');
 const searchResults = ref([]);
@@ -63,6 +66,7 @@ watch( searchKeyword ,async (newValue) => {
     }
 )
 const selectStock = (stock) => {
+  recentlyViewedStore.addStock(stock);
   searchKeyword.value = '';
   searchResults.value = [];
   router.push({ path: '/stock', query: { q: stock.name } });
