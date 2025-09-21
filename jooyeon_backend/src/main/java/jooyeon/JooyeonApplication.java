@@ -16,12 +16,13 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import jakarta.annotation.PostConstruct;
+import jooyeon.application.dart.service.DartApiProperties;
 import jooyeon.application.kis.service.KisApiProperties;
 
 @SpringBootApplication
 @EnableScheduling
 @EnableJpaAuditing
-@EnableConfigurationProperties(KisApiProperties.class)
+@EnableConfigurationProperties({KisApiProperties.class, DartApiProperties.class})
 public class JooyeonApplication {
 	private static final Logger log = LoggerFactory.getLogger(JooyeonApplication.class);;
     
