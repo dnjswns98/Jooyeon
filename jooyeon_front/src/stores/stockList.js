@@ -8,17 +8,17 @@ export const useStockListStore = defineStore('stockList', {
     loading: false,
     hasMore: true,
     socket: null,
-    keyword: '',
+    // keyword: '', // keyword를 state에서 제거
   }),
   actions: {
-    async fetchStocks() {
+    async fetchStocks(keyword = '') { // keyword를 인자로 받음
       if (this.loading || !this.hasMore) return;
 
       this.loading = true;
       try {
         const pageSize = this.page === 0 ? 40 : 20;
-        const response = this.keyword
-          ? await searchStocks(this.keyword, this.page, pageSize)
+        const response = keyword
+          ? await searchStocks(keyword, this.page, pageSize)
           : await getStockList(this.page, pageSize);
         
         const data = response.data;
@@ -51,9 +51,15 @@ export const useStockListStore = defineStore('stockList', {
     },
 
     async searchStocks(keyword) {
+      this.stocks = []; // 기존 목록을 비움
+      this.page = 0;
+      this.hasMore = true;
+      await this.fetchStocks(keyword);
+    },
+
+    async resetAndFetch(keyword = '') {
       this.$reset();
-      this.keyword = keyword;
-      await this.fetchStocks();
+      await this.fetchStocks(keyword);
     },
 
     connectWebSocket() {

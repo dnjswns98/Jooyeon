@@ -25,3 +25,13 @@ export const searchStocks = async (keyword, page = 0, size = 20) => {
     },
   });
 };
+
+export const getMyHoldings = async (page = 0, size = 20) => {
+  return await http.get('/api/v1/stock/holdings', {
+    params: {
+      page,
+      size,
+      sort: 'stockCode,asc',
+    },
+  });
+};

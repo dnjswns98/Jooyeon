@@ -103,9 +103,9 @@ const stocksToDisplay = computed(() => {
 
         <ul class="stock-list">
           <li v-for="stock in stocksToDisplay" :key="stock.stockCode" class="stock-item"
-              :class="{ selected: stock.stockCode === selectedStockCode }"
-              @click="handleStockClick(stock)">
-
+              :class="{ selected: stock.stockCode === selectedStockCode , 'stock-item_holding': activeTab === 'owned'}"
+              @click="handleStockClick(stock)"
+              >
             <!-- 실시간 주가 탭 뷰 -->
             <template v-if="activeTab === 'realtime'">
               <div class="stock-info">
@@ -240,13 +240,15 @@ const stocksToDisplay = computed(() => {
   justify-content: space-between;
   align-items: center;
   padding: 8px;
-  border: 1px solid #E4E5E7;
-  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.10), 0 1px 3px 0 rgba(0, 0, 0, 0.10);;
+
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 0.2s;
 }
-
+.stock-item_holding{
+  border: 1px solid #E4E5E7;
+  box-shadow: 0 1px 2px -1px rgba(0, 0, 0, 0.10), 0 1px 3px 0 rgba(0, 0, 0, 0.10);
+}
 .stock-item:hover {
   background-color: #f7f8fa;
 }
