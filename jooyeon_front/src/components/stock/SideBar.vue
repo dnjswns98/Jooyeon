@@ -1,16 +1,16 @@
 <template>
   <aside class="sidebar">
     <div class="sidebar-header">
-      <button class="toggle-btn">&lt;&lt;</button>
+      <button class="toggle-btn" @click="uiStore.closeRightPanel">&lt;&lt;</button>
     </div>
     <nav class="sidebar-nav">
       <ul>
         <li v-for="item in navItems" :key="item.name">
-          <a 
-            href="#" 
+          <a
+            href="#"
             class="nav-item"
-            :class="{ active: activeItem === item.name }"
-            @click="activeItem = item.name"
+            :class="{ active: uiStore.isRightPanelOpen && uiStore.activePanel === item.name }"
+            @click.prevent="handleNavClick(item)"
           >
             <div class="icon-wrapper" v-html="item.icon"></div>
             <span>{{ item.name }}</span>
@@ -22,32 +22,39 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
+import { useUiStore } from '@/stores/ui';
 
-const activeItem = ref('내 투자');
+const uiStore = useUiStore();
 
-const navItems = ref([
-  { 
-    name: '내 투자', 
-    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>` 
+const allNavItems = ref([
+  {
+    name: '내 투자',
+    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>`,
   },
-  { 
-    name: '관심', 
-    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`
+  {
+    name: '관심',
+    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`,
   },
-  { 
-    name: '최근 본', 
-    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`
+  {
+    name: '최근 본',
+    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
   },
-  { 
-    name: '실시간', 
-    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`
+  {
+    name: '실시간',
+    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`,
   },
-  { 
-    name: '챗봇', 
-    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`
+  {
+    name: '챗봇',
+    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`,
   },
 ]);
+
+const navItems = computed(() => allNavItems.value.filter(item => item.name !== '챗봇'));
+
+const handleNavClick = (item) => {
+  uiStore.openRightPanel(item.name);
+};
 
 </script>
 
@@ -55,11 +62,11 @@ const navItems = ref([
 .sidebar {
   background-color: #F7F8FA;
   border: 1px solid #e9ecef;
-  border-radius: 12px ;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 16px 8px;
+  z-index: 1001; /* Should be on top of the panel */
 }
 .sidebar-header {
   margin-bottom: 24px;
@@ -94,7 +101,7 @@ const navItems = ref([
   transition: background-color 0.2s ease-in-out;
 }
 .nav-item.active {
-  background-color: #f1f3f5;
+  background-color: #e9edf2;
   color: #212529;
 }
 .icon-wrapper {

@@ -90,7 +90,8 @@ onMounted(checkStatus);
 
 <style scoped>
 .game-view-wrapper, .loading-container {
-  height: 100%;
+
+  padding: 0px 10px 0px 10px;
 }
 
 .game-layout {
@@ -105,6 +106,7 @@ onMounted(checkStatus);
   flex-direction: column;
   gap: 24px;
   min-height: 0;
+  max-height: calc(100vh - 120px);
 }
 .stock-list-panel {
   flex-grow: 1;
@@ -121,6 +123,7 @@ onMounted(checkStatus);
   background-color: #FFFFFF;
   border: 1px solid #E4E5E7;
   border-radius: 12px;
+  display: flex;
 }
 .placeholder-panel {
   display: flex;

@@ -72,6 +72,7 @@ onMounted(() => gameStore.fetchNewsArchive());
 
 <template>
   <div class="market-news-container">
+    <div class="market-news-body">
     <h2 class="panel-title">시장 상황</h2>
     <ul class="news-list">
       <li v-for="news in newsItems" :key="news.newsId" class="news-item" @click="showNewsDetail(news)">
@@ -91,6 +92,7 @@ onMounted(() => gameStore.fetchNewsArchive());
         </template>
       </li>
     </ul>
+    </div>
   </div>
 
   <Modal :show="isModalVisible" @close="closeModal">
@@ -106,14 +108,17 @@ onMounted(() => gameStore.fetchNewsArchive());
 <style scoped>
 .market-news-container {
   width: 100%;
-  padding: 16px;
   font-family: "Noto Sans KR", sans-serif;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  padding: 10px 0px 10px 0px;
 }
-
+.market-news-body{
+  padding: 16px;
+  overflow-y: auto;
+}
 .panel-title {
   font-size: 18px;
   font-weight: 700;

@@ -176,8 +176,7 @@ const goToStockDetail = (stockCode) => {
 .stock-list-page {
   display: flex;
   justify-content: center;
-  background-color: var(--background-color);
-  min-height: 100vh;
+  background-color: #f1f5f9;
   padding: 48px 88px;
 
   gap: 2rem;
