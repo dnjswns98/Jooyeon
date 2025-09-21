@@ -10,6 +10,11 @@ x-backend-base: &backend-base
   environment:
     - SPRING_PROFILES_ACTIVE=prod
     - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info,prometheus
+    - TZ=Asia/Seoul
+    - JAVA_TOOL_OPTIONS=-Duser.timezone=Asia/Seoul
+    - SPRING_DATA_REDIS_HOST=redis
+    - SPRING_DATA_REDIS_PORT=6379
+    - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
   env_file:
     - ./jooyeon_backend/.env
   healthcheck:
@@ -19,9 +24,42 @@ x-backend-base: &backend-base
     timeout: 3s
     retries: 6
   networks: [appnet]
+  depends_on:
+    redis:
+      condition: service_healthy
   restart: unless-stopped
 
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: ["redis-server","--appendonly","yes","--requirepass","${REDIS_PASSWORD}"]
+    networks: [appnet]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - redis_data:/data
+
+  redis-init:
+    image: redis:7-alpine
+    container_name: redis_init
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [appnet]
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: >
+      sh -lc '
+        until redis-cli -h redis -a "$REDIS_PASSWORD" ping | grep -q PONG; do sleep 1; done;
+        redis-cli -h redis -a "$REDIS_PASSWORD" SETNX active:color blue;
+      '
+    restart: "no"
+
   nginx:
     image: nginx:1.27-alpine
     container_name: nginx
@@ -43,11 +81,15 @@ services:
   backend_blue:
     <<: *backend-base
     container_name: backend_blue
+    environment:
+      - APP_COLOR=blue
 
   backend_green:
     <<: *backend-base
     container_name: backend_green
     profiles: ["green"]
+    environment:
+      - APP_COLOR=green
 
   prometheus:
     image: prom/prometheus:latest
@@ -89,3 +131,6 @@ services:
       - ./certs/www:/var/www/certbot
     networks: [appnet]
     profiles: ["ops"]
+
+volumes:
+  redis_data:

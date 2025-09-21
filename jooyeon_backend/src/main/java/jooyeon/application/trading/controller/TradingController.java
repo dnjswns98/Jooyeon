@@ -53,8 +53,8 @@ public class TradingController {
     }
 
     @Operation(
-            summary = "대기 주문 내역 조회",
-            description = "특정 종목에 대한 사용자의 대기 중인(OPEN) 주문 내역을 조회"
+            summary = "종목별 대기 주문 내역 조회",
+            description = "특정 종목에 대한 사용자의 대기 중인(OPEN, PATIAL) 주문 내역을 조회"
     )
     @GetMapping("/offers/open/{stockCode}")
     public ResponseEntity<List<OfferResponseDto>> getOpenOffersByStock(
@@ -67,8 +67,8 @@ public class TradingController {
     }
 
     @Operation(
-            summary = "완료 주문 내역 조회",
-            description = "특정 종목에 대한 사용자의 완료된(FILLED, PARTIAL, CANCELLED) 주문 내역 조회"
+            summary = "종목별 완료 주문 내역 조회",
+            description = "특정 종목에 대한 사용자의 완료된(FILLED, CANCELLED) 주문 내역 조회"
     )
     @GetMapping("/offers/completed/{stockCode}")
     public ResponseEntity<List<OfferResponseDto>> getCompletedOrdersByStock(

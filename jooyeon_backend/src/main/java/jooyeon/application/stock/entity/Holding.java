@@ -3,11 +3,11 @@ package jooyeon.application.stock.entity;
 import jakarta.persistence.*;
 import jooyeon.application.stock.entity.id.HoldingId;
 import jooyeon.application.user.entity.Users;
-import jooyeon.application.stock.entity.Stocks;
 
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 @IdClass(HoldingId.class)
+@EntityListeners(AuditingEntityListener.class)
 public class Holding {
 
     @Id
@@ -39,6 +40,10 @@ public class Holding {
     @Column(nullable = false)
     private Integer quantity;
 
+    @Builder.Default
+    @Column(name = "reserved_quantity", nullable = false)
+    private Integer reservedQuantity = 0;
+
     @Column(nullable = false)
     private Long totalPrice;
 
@@ -52,4 +57,16 @@ public class Holding {
     @LastModifiedDate
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    // 현재 매도 가능 수량
+    public long availableToSell() {
+        return quantity - reservedQuantity;
+    }
+
+    // 매도 주문 시 예약만 증가 (보유 수량은 그대로)
+    public void reserve(int qty) {
+        if (qty <= 0) throw new IllegalArgumentException("수량 오류");
+        if (availableToSell() < qty) throw new IllegalArgumentException("매도 가능 수량 부족");
+        this.reservedQuantity += qty;
+    }
 }

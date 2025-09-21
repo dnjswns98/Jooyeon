@@ -3,10 +3,40 @@ networks:
   appnet:
 
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: ["redis-server","--appendonly","yes","--requirepass","${REDIS_PASSWORD}"]
+    networks: [appnet]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - redis_data:/data
+
+  redis-init:
+    image: redis:7-alpine
+    container_name: redis_init
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [appnet]
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: >
+      sh -lc '
+        until redis-cli -h redis -a "$REDIS_PASSWORD" ping | grep -q PONG; do sleep 1; done;
+        redis-cli -h redis -a "$REDIS_PASSWORD" SETNX active:color blue;
+      '
+    restart: "no"
+
   backend:
     build:
       context: ./jooyeon_backend
-      dockerfile: Dockerfile
+      dockerfile: Dockerfile.dev
     image: jooyeon-backend:latest
     container_name: backend
     expose:
@@ -14,9 +44,18 @@ services:
     environment:
       - SPRING_PROFILES_ACTIVE=prod
       - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info,prometheus
+      - TZ=Asia/Seoul
+      - JAVA_TOOL_OPTIONS=-Duser.timezone=Asia/Seoul
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+      - APP_COLOR=blue
     env_file:
       - ./jooyeon_backend/.env
     networks: [appnet]
+    depends_on:
+      redis:
+        condition: service_healthy
 
   frontend-artifact:
     build:
@@ -56,7 +95,7 @@ services:
       - "9090"
     networks: [appnet]
     volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/prometheus.dev.yml:/etc/prometheus/prometheus.yml:ro
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
@@ -78,3 +117,6 @@ services:
       - GF_SERVER_SERVE_FROM_SUB_PATH=true
     volumes:
       - ./grafana/data:/var/lib/grafana
+
+volumes:
+  redis_data:

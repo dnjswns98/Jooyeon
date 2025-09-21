@@ -3,6 +3,7 @@ package jooyeon.application.trading.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -13,10 +14,10 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
 @Builder
+@EntityListeners(AuditingEntityListener.class)
 public class Trade {
 
     @Id
-    @GeneratedValue
     @Column(name = "trade_id", columnDefinition = "BINARY(16)")
     private UUID tradeId;
 

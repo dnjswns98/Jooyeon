@@ -70,8 +70,8 @@ public class Offer {
     }
 
     public void cancel() {
-        if (this.status == OfferStatus.FILLED) {
-            throw new IllegalStateException("체결 완료 주문은 취소할 수 없습니다.");
+        if (this.status == OfferStatus.FILLED || this.status == OfferStatus.CANCELLED) {
+            throw new IllegalStateException("이미 종료된 주문은 취소할 수 없습니다.");
         }
         this.status = OfferStatus.CANCELLED;
     }

@@ -30,37 +30,11 @@ public interface OfferRepository extends JpaRepository<Offer, UUID> {
         from Offer o
         join o.stock s
         where o.user.userId = :userId
-        and s.stockCode = :stockCode
-        and o.status = :status
+            and s.stockCode = :stockCode
+            and o.status in :statuses
         order by o.createdAt desc
     """)
-    List<OfferResponseDto> findOffersByUserAndStockAndStatus(
-            @Param("userId") Long userId,
-            @Param("stockCode") String stockCode,
-            @Param("status") Offer.OfferStatus status
-    );
-
-    @Query("""
-    select new jooyeon.application.trading.dto.response.OfferResponseDto(
-        o.offerId,
-        s.stockCode,
-        o.type,
-        o.status,
-        o.quantity,
-        o.price,
-        o.traded,
-        o.notTraded,
-        o.createdAt,
-        o.updatedAt
-    )
-    from Offer o
-    join o.stock s
-    where o.user.userId = :userId
-      and s.stockCode = :stockCode
-      and o.status in :statuses
-    order by o.createdAt desc
-""")
-    List<OfferResponseDto> findCompletedOrdersByUserAndStock(
+    List<OfferResponseDto> findOffersByUserAndStockStatuses(
             @Param("userId") Long userId,
             @Param("stockCode") String stockCode,
             @Param("statuses") List<OfferStatus> statuses
