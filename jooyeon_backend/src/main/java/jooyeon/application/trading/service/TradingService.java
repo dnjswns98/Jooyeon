@@ -1,5 +1,6 @@
 package jooyeon.application.trading.service;
 
+import jooyeon.application.account.repository.AccountRepository;
 import jooyeon.application.stock.entity.Holding;
 import jooyeon.application.stock.repository.HoldingRepository;
 import jooyeon.application.stock.repository.StockRepository;
@@ -28,6 +29,7 @@ public class TradingService {
     private final HoldingRepository holdingRepository;
     private final TradeRepository tradeRepository;
     private final UserRepository userRepository;
+    private final AccountRepository accountRepository;
 
     @Transactional
     public void placeBuy(Long userId, OfferRequestDto req) {
@@ -35,6 +37,12 @@ public class TradingService {
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 종목"));
         var user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자"));
+        var account = accountRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 계좌"));
+
+        Long totalPrice = req.price() * req.quantity();
+
+        account.reserveCash(totalPrice);
 
         Offer offer = Offer.builder()
                 .user(user)
@@ -60,9 +68,7 @@ public class TradingService {
         Holding holding = holdingRepository.findByUser_UserIdAndStock_StockCode(userId, req.stockCode())
                 .orElseThrow(() -> new IllegalArgumentException("보유하지 않은 종목"));
 
-        if (holding.getQuantity() < req.quantity()) {
-            throw new IllegalArgumentException("보유 수량 부족");
-        }
+        holding.reserve(req.quantity());
 
         Offer offer = Offer.builder()
                 .user(user)
@@ -87,25 +93,42 @@ public class TradingService {
             throw new SecurityException("본인 주문만 취소할 수 있습니다.");
         }
 
+        long notTraded = offer.getNotTraded();
         offer.cancel();
+
+        if (offer.getType() == OfferType.BUY && notTraded > 0) {
+            var account = accountRepository.findById(userId)
+                    .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 계좌"));
+            long refund = offer.getPrice() * notTraded;
+            account.releaseCash(refund);
+        }
     }
 
-    @Transactional(readOnly = true)
     public List<OfferResponseDto> getOpenOffersByStock(Long userId, String stockCode) {
-        return offerRepository.findOffersByUserAndStockAndStatus(
-                        userId, stockCode, OfferStatus.OPEN
+        List<OfferStatus> statuses = List.of(
+                OfferStatus.OPEN,
+                OfferStatus.PARTIAL
         );
+
+        return getOffersByStockStatus(userId, stockCode, statuses);
     }
 
-    @Transactional(readOnly = true)
     public List<OfferResponseDto> getCompletedOffersByStock(Long userId, String stockCode) {
         List<OfferStatus> statuses = List.of(
                 OfferStatus.FILLED,
-                OfferStatus.PARTIAL,
                 OfferStatus.CANCELLED
         );
 
-        return offerRepository.findCompletedOrdersByUserAndStock(
+        return getOffersByStockStatus(userId, stockCode, statuses);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OfferResponseDto> getOffersByStockStatus(
+            Long userId,
+            String stockCode,
+            List<OfferStatus> statuses
+    ) {
+        return offerRepository.findOffersByUserAndStockStatuses(
                 userId, stockCode, statuses
         );
     }

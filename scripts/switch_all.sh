@@ -35,13 +35,13 @@ echo "current: backend=${CUR_BACK:-unknown}, frontend=${CUR_FRONT:-unknown}"
 echo "target : $TARGET"
 echo
 
-echo "[1/3] Switch backend -> $TARGET"
+echo "[1/4] Switch backend -> $TARGET"
 bash "$ROOT/scripts/switch_backend.sh" "$TARGET"
 
-echo "[2/3] Switch frontend -> $TARGET"
+echo "[2/4] Switch frontend -> $TARGET"
 bash "$ROOT/scripts/switch_frontend.sh" "$TARGET"
 
-echo "[3/3] Verify both sides"
+echo "[3/4] Verify both sides"
 EXP_IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "backend_${TARGET}" || true)"
 if [[ -z "$EXP_IP" ]]; then echo "!! backend_${TARGET} IP 조회 실패"; ROLLBACK=1; fi
 
@@ -60,5 +60,8 @@ if [[ "${ROLLBACK:-0}" -eq 1 ]]; then
   bash "$ROOT/scripts/switch_frontend.sh" "$PREV_FRONT" || true
   echo "Rolled back."; exit 1
 fi
+
+echo "[4/4] Update redis active:color -> $TARGET"
+docker exec redis redis-cli -a "$REDIS_PASSWORD" set active:color "$TARGET"
 
 echo; echo "✅ All good. Backend & Frontend now on '$TARGET'"
