@@ -70,7 +70,7 @@ const uiStore = useUiStore();
   width: 320px;
   height: calc(100vh - 100px);
   transition: right 0.3s ease-out;
-  z-index: 1000;
+  z-index: 999;
 }
 .right-panel-container.panel-open {
   right: 80px; /* Slide in next to sidebar */

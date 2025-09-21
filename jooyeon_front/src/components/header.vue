@@ -89,7 +89,7 @@ const selectStock = (stock) => {
         <ul class="menu">
           <li><RouterLink to="/">홈</RouterLink></li>
           <li><RouterLink to="/stock">주식목록</RouterLink></li>
-          <li><RouterLink to="/news">뉴스</RouterLink></li>
+<!--          <li><RouterLink to="/news">뉴스</RouterLink></li>-->
           <li><RouterLink to="/my-account">내계좌</RouterLink></li>
           <li><RouterLink to="/game">주식게임</RouterLink></li>
         </ul>

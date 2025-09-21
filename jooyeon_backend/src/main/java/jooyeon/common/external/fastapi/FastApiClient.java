@@ -2,9 +2,12 @@ package jooyeon.common.external.fastapi;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jooyeon.application.stock.dto.request.FastApiNewsSearchRequestDto;
 import jooyeon.application.game.dto.fastapi.DayBarDto;
 import jooyeon.application.game.dto.fastapi.FastApiPredictDto;
 import jooyeon.application.game.dto.fastapi.FastApiStartDto;
+import jooyeon.application.stock.dto.response.NewsSearchResponseDto;
+import jooyeon.application.stock.dto.response.NewsSearchResponseDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +24,7 @@ public class FastApiClient {
     private final RestClient rest;
     private final String startPath;
     private final String predictPath;
+    private final String newsPath;
     private final ObjectMapper objectMapper;
 
     @Autowired
@@ -28,24 +32,29 @@ public class FastApiClient {
             @Qualifier("fastApiRestClient") RestClient rest,
             @Value("${simulation.fastapi.start-path}") String startPath,
             @Value("${simulation.fastapi.predict-path}") String predictPath,
+            @Value("${simulation.fastapi.news-path}") String newsPath,
             ObjectMapper objectMapper
     ) {
         this.rest = rest;
         this.startPath = startPath;
         this.predictPath = predictPath;
+        this.newsPath = newsPath;
         this.objectMapper = objectMapper;
     }
 
     public Map<String, List<DayBarDto>> start(FastApiStartDto body) {
-        return postJson(startPath, body);
+        return postJson(startPath, body, new TypeReference<>() {});
     }
 
     public Map<String, List<DayBarDto>> predict(FastApiPredictDto body) {
-        return postJson(predictPath, body);
+        return postJson(predictPath, body, new TypeReference<>() {});
     }
 
-    /** 요청은 news+stock, 응답은 최상위 { code: [DayBar...] } 형태 */
-    public Map<String, List<DayBarDto>> postJson(String path, Object body) {
+    public NewsSearchResponseDto searchNews(FastApiNewsSearchRequestDto body) {
+        return postJson(newsPath, body, new TypeReference<>() {});
+    }
+
+    public <T> T postJson(String path, Object body, TypeReference<T> returnType) {
         final String raw;
         try {
             raw = rest.post()
@@ -73,7 +82,7 @@ public class FastApiClient {
         }
 
         try {
-            return objectMapper.readValue(raw, new TypeReference<>() {});
+            return objectMapper.readValue(raw, returnType);
         } catch (Exception e) {
             System.out.println("=== FastAPI PARSE ERROR ===");
             System.out.println("raw=" + raw);
