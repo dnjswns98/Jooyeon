@@ -14,8 +14,9 @@ services:
     volumes:
       - ./secrets/mysql_cdc_keys.json:/run/secrets/mysql_cdc_keys.json:ro
     expose:
-      - "${FLINK_CDC_WEB_CONTAINER_PORT}" # Flink Web UI
+      - "${FLINK_CDC_WEB_CONTAINER_PORT}"
       - "${FLINK_CDC_JMX_CONTAINER_PORT}"
+      - "6123"
     networks: [app-network]
     restart: unless-stopped
 

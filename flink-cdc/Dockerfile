@@ -6,9 +6,10 @@ WORKDIR /opt/flink
 # MySQL 클라이언트 설치 추가
 RUN apt update && apt install -y mysql-client && rm -rf /var/lib/apt/lists/*
 
-RUN wget -O /opt/flink/lib/flink-sql-connector-mysql-cdc-3.4.0.jar \
-    https://repo1.maven.org/maven2/org/apache/flink/flink-sql-connector-mysql-cdc/3.4.0/flink-sql-connector-mysql-cdc-3.4.0.jar
 
+RUN wget -O /opt/flink/lib/flink-sql-connector-mysql-cdc-3.2.1.jar \
+    https://repo1.maven.org/maven2/org/apache/flink/flink-sql-connector-mysql-cdc/3.2.1/flink-sql-connector-mysql-cdc-3.2.1.jar
+    
 # MySQL JDBC 드라이버 다운로드
 RUN wget -O /opt/flink/lib/mysql-connector-j-8.2.0.jar \
     https://repo1.maven.org/maven2/com/mysql/mysql-connector-j/8.2.0/mysql-connector-j-8.2.0.jar
