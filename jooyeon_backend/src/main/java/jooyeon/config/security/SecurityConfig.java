@@ -32,7 +32,8 @@ public class SecurityConfig {
             "/api/v1/auth/**",
             "/api/v1/user/regist",
 	    "/manage/health", "/manage/health/**",
-            "/manage/info","/manage/prometheus"
+            "/manage/info","/manage/prometheus",
+            "/api/v1/notify/**",
     };
 
     private static final String[] OPEN_API_ENDPOINT = {
