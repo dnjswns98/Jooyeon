@@ -5,7 +5,9 @@ services:
     image: bitnami/kafka:4.0
     container_name: kafka
     hostname: kafka
-    expose: ["${KAFKA_CONTAINER_PORT}"]
+    expose: ["${KAFKA_CONTAINER_PORT}"] 
+    ports:
+      - "${KAFKA_HOST_PORT}:${KAFKA_CONTAINER_PORT}"
     environment:
       - KAFKA_ENABLE_KRAFT=${KAFKA_ENABLE_KRAFT}
       - KAFKA_CFG_NODE_ID=${KAFKA_CFG_NODE_ID}
