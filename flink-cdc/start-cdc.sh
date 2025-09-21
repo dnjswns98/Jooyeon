@@ -4,7 +4,7 @@ echo "Starting Flink CDC for offers table..."
 
 # Flink 설정 - 체크포인트 비활성화
 cat > /opt/flink/conf/flink-conf.yaml << EOF
-jobmanager.rpc.address: localhost
+jobmanager.rpc.address: 0.0.0.0
 jobmanager.rpc.port: 6123
 jobmanager.memory.process.size: 1024m
 taskmanager.memory.process.size: 1024m
@@ -46,7 +46,7 @@ CREATE TABLE offers_cdc (
   'password' = '${MYSQL_PASSWORD}',
   'database-name' = '${MYSQL_DATABASE}',
   'table-name' = 'offers',
-  'scan.startup.mode' = 'initial'
+  'scan.startup.mode' = 'latest-offset'
 );
 
 CREATE TABLE new_orders_kafka (
@@ -66,10 +66,10 @@ CREATE TABLE new_orders_kafka (
   'properties.allow.auto.create.topics' = 'true'
 );
 
-INSERT INTO new_orders_kafka 
-SELECT offer_id, user_id, stock_code, type, status, price, quantity, created_at 
-FROM offers_cdc 
-WHERE status = 'OPEN';
+INSERT INTO new_orders_kafka
+SELECT offer_id, user_id, stock_code, type, status, price, quantity, created_at
+FROM offers_cdc
+WHERE status in ('OPEN', 'CANCELLED');
 EOF
 
 # 로그 파일 대기
