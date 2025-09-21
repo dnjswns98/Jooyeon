@@ -1,5 +1,7 @@
 package jooyeon.application.stock.controller;
 
+import jooyeon.application.stock.dto.request.NewsSearchRequestDto;
+import jooyeon.application.stock.dto.response.NewsSearchResponseDto;
 import io.swagger.v3.oas.annotations.Operation;
 import jooyeon.application.stock.dto.response.HoldingResponseDto;
 import jooyeon.application.stock.dto.response.StockInfoResponseDto;
@@ -55,6 +57,14 @@ public class StockController {
         Page<StockInfoResponseDto> result =
                 stockService.searchStocks(q, exchange, status, page, size, sort);
         return ResponseEntity.ok(result);
+    }
+
+    @Operation(summary = "뉴스 검색", description = "회사 이름으로 뉴스를 검색합니다.")
+    @PostMapping("/news/search")
+    public ResponseEntity<NewsSearchResponseDto> searchNews(
+            @RequestBody NewsSearchRequestDto request
+    ) {
+        return ResponseEntity.ok(stockService.searchNews(request));
     }
 
     @Operation(summary = "보유 주식 전체 조회", description = "로그인한 사용자의 보유 주식 전체 목록을 페이지네이션으로 조회합니다.")

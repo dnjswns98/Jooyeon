@@ -1,5 +1,9 @@
 package jooyeon.application.stock.service;
 
+import jooyeon.application.stock.dto.request.FastApiNewsSearchRequestDto;
+import jooyeon.application.stock.dto.request.NewsSearchRequestDto;
+import jooyeon.application.stock.dto.response.NewsSearchResponseDto;
+import jooyeon.common.external.fastapi.FastApiClient;
 import jooyeon.application.stock.dto.response.HoldingResponseDto;
 import jooyeon.application.stock.dto.response.StockInfoResponseDto;
 import jooyeon.application.stock.entity.Stocks;
@@ -21,6 +25,7 @@ public class StockService {
 
     private final StockRepository stockRepository;
     private final HoldingRepository holdingRepository;
+    private final FastApiClient fastApiClient;
 
     @Transactional(readOnly = true)
     public StockInfoResponseDto getStockInfo(String stockCode){
@@ -78,5 +83,17 @@ public class StockService {
     public Page<HoldingResponseDto> searchMyHoldings(Long userId, String q, Pageable pageable){
         String keyword = (q == null || q.isBlank()) ? null : q.trim();
         return holdingRepository.searchHoldingsByUser(userId, q, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public NewsSearchResponseDto searchNews(NewsSearchRequestDto request) {
+        Stocks stock = stockRepository.findById(request.getStockCode())
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 주식 코드입니다: " + request.getStockCode()));
+
+        String companyName = stock.getName();
+
+        FastApiNewsSearchRequestDto fastApiRequest = new FastApiNewsSearchRequestDto(companyName, request.getMaxResults());
+
+        return fastApiClient.searchNews(fastApiRequest);
     }
 }

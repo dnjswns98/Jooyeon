@@ -8,13 +8,21 @@
           <div v-if="loading" class="hint">불러오는 중…</div>
           <div v-else-if="error" class="hint error">에러: {{ error }}</div>
 
-          <InfoTabs />
-          <StockChart 
-            ref="chartRef"
-            :key="`c:${symbol}:${timeframe}`"
-            :symbol="symbol"
-            v-model:timeframe="timeframe" />
-          <DailyPriceTable :symbol="stockData.stockCode" />
+          <InfoTabs @tab-change="handleTabChange" />
+          
+          <div v-if="activeTab === '차트·호가'">
+            <StockChart 
+              ref="chartRef"
+              :key="`c:${symbol}:${timeframe}`"
+              :symbol="symbol"
+              v-model:timeframe="timeframe" />
+            <DailyPriceTable :symbol="stockData.stockCode" />
+          </div>
+          <div v-if="activeTab === '뉴스·공시'">
+            <StockNews :stock-code="stockData.stockCode" />
+          </div>
+          <!-- '종목 정보' 탭에 대한 컨텐츠는 여기에 추가할 수 있습니다. -->
+
         </div>
       </div>
       <div class="order">
@@ -43,8 +51,14 @@ import OrderPanel from '@/components/stock/OrderPanel.vue'
 import OrderBook from '@/components/stock/OrderBook.vue'
 import SideBar from '@/components/stock/SideBar.vue'
 import FooterBar from '@/components/stock/FooterBar.vue'
+import StockNews from '@/components/stock/StockNews.vue'; // Import new component
 
 const chartRef = ref(null)
+const activeTab = ref('차트·호가'); // Active tab state
+
+const handleTabChange = (tabName) => {
+  activeTab.value = tabName;
+};
 
 // ✅ 아이콘 URL 생성기
 function makeIconUrl(code, size = 50) {
