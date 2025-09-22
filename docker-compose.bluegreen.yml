@@ -7,14 +7,14 @@ x-backend-base: &backend-base
     context: ./jooyeon_backend
     dockerfile: Dockerfile
   expose: ["8080"]
-  environment:
-    - SPRING_PROFILES_ACTIVE=prod
-    - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info,prometheus
-    - TZ=Asia/Seoul
-    - JAVA_TOOL_OPTIONS=-Duser.timezone=Asia/Seoul
-    - SPRING_DATA_REDIS_HOST=redis
-    - SPRING_DATA_REDIS_PORT=6379
-    - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD}
+  environment: &env-backend
+    SPRING_PROFILES_ACTIVE: prod
+    MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+    TZ: Asia/Seoul
+    JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_DATA_REDIS_PORT: 6379
+    SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
   env_file:
     - ./jooyeon_backend/.env
   healthcheck:
@@ -82,14 +82,16 @@ services:
     <<: *backend-base
     container_name: backend_blue
     environment:
-      - APP_COLOR=blue
+      <<: *env-backend
+      APP_COLOR: blue
 
   backend_green:
     <<: *backend-base
     container_name: backend_green
     profiles: ["green"]
     environment:
-      - APP_COLOR=green
+      <<: *env-backend
+      APP_COLOR: green
 
   prometheus:
     image: prom/prometheus:latest
