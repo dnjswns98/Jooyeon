@@ -3,12 +3,31 @@ package com.example.pushgw;
 
 import market.EnvelopeOuterClass.CandleUpdate;
 import java.util.*;
+import java.util.Base64;
 
 public class Distributor {
   private final WsServer ws;
   private final RedisBus redis;
 
   public Distributor(WsServer ws, RedisBus redis) { this.ws = ws; this.redis = redis; }
+
+  // === RAW pass-through (no protobuf parsing) ===
+  // channel: "candles" | "trades" | "quotes"
+  public void forwardRaw(String channel, byte[] payload) {
+    try {
+      // WS: binary frame로 그대로 브로드캐스트 (심볼 구독 없이 채널 단위)
+      ws.enqueueBinaryToChannel(channel, payload);
+
+      // Redis: 그대로 base64로 pub (필요시 비활성화 가능)
+      Map<String, String> m = new HashMap<>();
+      m.put("channel", channel);
+      m.put("b64", Base64.getEncoder().encodeToString(payload));
+      // 선택: 키 없이 pub만. 기존 Redis 구조에 영향 최소화
+      // 주석 해제 시 구현 필요: redis.publishRaw(channel, m)
+    } catch (Exception e) {
+      System.err.println("[Distributor] forwardRaw failed: " + e.getMessage());
+    }
+  }
 
   public void onCandle(CandleUpdate c) {
     // --- Redis: 문자열 맵 유지 ---

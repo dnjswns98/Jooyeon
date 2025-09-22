@@ -22,6 +22,7 @@ public class WsServer {
 
   private final Map<ServerWebSocket, Map<String,Sub>> subs = new ConcurrentHashMap<>();
   private final Map<ServerWebSocket, ConcurrentLinkedQueue<String>> outBuf = new ConcurrentHashMap<>();
+  private final Map<ServerWebSocket, ConcurrentLinkedQueue<byte[]>> outBin = new ConcurrentHashMap<>();
   private final Map<ServerWebSocket, Long> lastActivity = new ConcurrentHashMap<>();
 
   private static final int SNAP_DEPTH = parseEnvInt("SNAP_DEPTH", 300);
@@ -33,6 +34,9 @@ public class WsServer {
   private static final long STALE_TICK_MS = parseEnvLong("STALE_TICK_MS", 10000); // 10s
   private static final long STALE_OB_MS = parseEnvLong("STALE_OB_MS", 10000); // 10s
   private static final long CONNECTION_TIMEOUT_MS = parseEnvLong("CONNECTION_TIMEOUT_MS", 300000); // 5분
+
+  // raw 채널 구독 관리
+  private final Map<ServerWebSocket, Set<String>> rawChannels = new ConcurrentHashMap<>();
 
   public WsServer(Vertx vertx, int port, int flushMsIgnored, RedisBus redis) {
     this.vertx = vertx; 
@@ -80,6 +84,8 @@ public class WsServer {
   private void onWebSocket(ServerWebSocket ws) {
     subs.put(ws, new ConcurrentHashMap<>());
     outBuf.put(ws, new ConcurrentLinkedQueue<>());
+    outBin.put(ws, new ConcurrentLinkedQueue<>());
+    rawChannels.put(ws, Collections.newSetFromMap(new ConcurrentHashMap<>()));
     lastActivity.put(ws, System.currentTimeMillis());
 
     ws.frameHandler(frame -> {
@@ -133,6 +139,18 @@ public class WsServer {
             if (symbol != null) {
               subs.get(ws).remove(symbol);
             }
+          }
+          case "subscribe_raw" -> { // { op: 'subscribe_raw', channels: ['candles','trades','quotes'] }
+            @SuppressWarnings("unchecked")
+            List<String> chs = (List<String>) m.getOrDefault("channels", List.of());
+            rawChannels.get(ws).addAll(chs);
+            System.out.println("[WsServer] Client " + ws.remoteAddress() + " subscribed RAW channels=" + chs);
+          }
+          case "unsubscribe_raw" -> {
+            @SuppressWarnings("unchecked")
+            List<String> chs = (List<String>) m.getOrDefault("channels", List.of());
+            rawChannels.get(ws).removeAll(chs);
+            System.out.println("[WsServer] Client " + ws.remoteAddress() + " unsubscribed RAW channels=" + chs);
           }
           default -> {
             System.err.println("[WsServer] Unknown operation: " + op);
@@ -288,6 +306,13 @@ public class WsServer {
     });
   }
 
+  // RAW 채널용 바이너리 브로드캐스트
+  public void enqueueBinaryToChannel(String channel, byte[] payload) {
+    rawChannels.forEach((ws, set) -> {
+      if (set.contains(channel)) enqueueBin(ws, payload);
+    });
+  }
+
   // ★ 즉시 write 금지: 무조건 큐에만 넣는다
   private void enqueue(ServerWebSocket ws, String json) {
     System.out.println("[WsServer] Enqueuing for " + ws.remoteAddress() + ": " + json);
@@ -299,6 +324,17 @@ public class WsServer {
         q.clear(); // 큐가 너무 크면 비우기
       }
       q.offer(json);
+    }
+  }
+
+  private void enqueueBin(ServerWebSocket ws, byte[] bin) {
+    var q = outBin.get(ws);
+    if (q != null) {
+      if (q.size() > 1000) {
+        System.err.println("[WsServer] Output BIN buffer overflow for WebSocket, dropping message");
+        q.clear();
+      }
+      q.offer(bin);
     }
   }
 
@@ -320,6 +356,23 @@ public class WsServer {
         }
       }
     });
+
+    outBin.forEach((ws, q) -> {
+      if (q.isEmpty()) return;
+      int sent = 0;
+      while (sent < MAX_DRAIN_PER_TICK && !ws.writeQueueFull()) {
+        byte[] b = q.poll();
+        if (b == null) break;
+        try {
+          ws.writeBinaryMessage(io.vertx.core.buffer.Buffer.buffer(b));
+          sent++;
+        } catch (Exception e) {
+          System.err.println("[WsServer] Failed to write BIN message: " + e.getMessage());
+          cleanupConnection(ws);
+          break;
+        }
+      }
+    });
   }
 
   // 연결 정리 메서드
@@ -327,6 +380,8 @@ public class WsServer {
     try {
       subs.remove(ws);
       outBuf.remove(ws);
+      outBin.remove(ws);
+      rawChannels.remove(ws);
       lastActivity.remove(ws);
       System.out.println("[WsServer] Cleaned up WebSocket connection");
     } catch (Exception e) {
