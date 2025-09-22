@@ -120,43 +120,6 @@ export const useStockListStore = defineStore('stockList', {
               
               // 성공적으로 업데이트됨
             }
-          } else if (typeof event.data === 'string') {
-            // 기존 JSON 메시지 처리 (호환성 유지)
-            const envelope = JSON.parse(event.data);
-            
-            // Envelope의 Trade만 처리
-            if (!envelope || envelope.type !== 'Trade') {
-              return;
-            }
-
-            const trade = envelope.payload;
-            if (!trade || !trade.stockCode) {
-              return;
-            }
-
-            // stockCode로 해당 종목 찾기
-            const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.stockCode);
-            if (stockIndex === -1) return;
-
-            const price = Number(trade.price);
-            if (!Number.isFinite(price)) return;
-
-            // 이전 가격과 비교하여 변화량 계산
-            const prevPrice = this.stocks[stockIndex].price || price;
-            const change = price - prevPrice;
-            const changePercent = prevPrice !== 0 ? ((change / prevPrice) * 100).toFixed(2) : '0.00';
-
-            // ✅ Pinia 반영 - 배열 요소를 새 객체로 교체하여 반응성 보장
-            this.stocks[stockIndex] = {
-              ...this.stocks[stockIndex],
-              price: price,
-              change: change,
-              changePercent: changePercent,
-              isPositive: change >= 0,
-              sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000], // 천원 단위로 정규화
-            };
-            
-            console.log(`[JSON UPDATE] ${trade.stockCode}: ₩${price.toLocaleString()} (${changePercent}%)`)
           }
           
         } catch (e) {
