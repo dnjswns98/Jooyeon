@@ -33,6 +33,8 @@ const toast = useToastStore();
   background-color: #F44336; /* Red */
 }
 
+.toast-container.warn    { background-color: #FF9800; } /* PARTIAL */
+
 .toast-fade-enter-active,
 .toast-fade-leave-active {
   transition: opacity 0.5s, transform 0.5s;
