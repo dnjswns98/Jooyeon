@@ -40,12 +40,19 @@
                   </div>
                 </td>
                 <td class="align-right">
-                  <div class="font-semibold">₩{{ Number(stock.price).toLocaleString() }}</div>
+                  <div class="font-semibold" :key="`price-${stock.stockCode}-${stock.price}`">
+                    <span v-if="stock.price !== null">₩{{ Number(stock.price).toLocaleString() }}</span>
+                    <span v-else class="text-secondary">로딩 중...</span>
+                  </div>
                 </td>
                 <td class="align-right">
-                  <div :class="stock.isPositive ? 'text-positive' : 'text-negative'">
+                  <div v-if="stock.price !== null" :class="stock.isPositive ? 'text-positive' : 'text-negative'" :key="`change-${stock.stockCode}-${stock.changePercent}`">
                     <div>{{ stock.changePercent }}%</div>
                     <div class="text-sm">{{ Number(stock.change).toLocaleString() }}</div>
+                  </div>
+                  <div v-else class="text-secondary">
+                    <div>-</div>
+                    <div class="text-sm">-</div>
                   </div>
                 </td>
                 <td class="align-center">
