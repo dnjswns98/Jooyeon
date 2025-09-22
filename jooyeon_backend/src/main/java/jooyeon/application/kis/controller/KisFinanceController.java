@@ -11,7 +11,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/kis")
+@RequestMapping("/api/v1/kis")
 @RequiredArgsConstructor
 @Tag(name = "KIS Finance", description = "KIS API 재무제표 조회 (대차대조표, 손익계산서)")
 public class KisFinanceController {
