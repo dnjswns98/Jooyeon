@@ -5,6 +5,7 @@ import stock from "@/views/stock.vue"
 import Login from "@/views/Login.vue"
 import Regist from "@/views/Regist.vue"
 import stocklist from '@/views/StockListView.vue'
+import MyAccount from '@/views/MyAccount.vue';
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -40,6 +41,11 @@ const router = createRouter({
 
     },
     { path: '/stock/:symbol/order', name: 'order', component: stock },
+    {
+      path: '/my',
+      name: 'my-account',
+      component: MyAccount
+    }
   ],
 })
 
