@@ -21,10 +21,16 @@
         </div>
 
         <div class="order-book">
+          <!-- 디버그 정보 -->
+          <div v-if="currentTradePrice" style="font-size: 10px; color: #999; padding: 4px; border-bottom: 1px solid #eee;">
+            Trade 현재가: {{ formatNumber(currentTradePrice) }}
+          </div>
+          
           <div
             v-for="ask in reversedAsks"
             :key="ask.price"
             class="order-row ask"
+            :class="{ 'current-price': isCurrentPrice(ask.price) }"
           >
             <div class="volume-bar" :style="{ width: `${(ask.volume / maxVolume) * 100}%` }"></div>
             <span class="price-col">
@@ -33,15 +39,8 @@
             </span>
             <span class="volume-col">{{ formatNumber(ask.volume) }}</span>
           </div>
-          
-          <div class="order-row current" v-if="!data.currentPrice?.isSyntheticMid" :class="{ up: data.currentPrice.changePercent > 0, down: data.currentPrice.changePercent < 0 }">
-            <span class="price-col">
-              <span class="price">{{ formatNumber(data.currentPrice.price) }}</span>
-              <span class="change">{{ data.currentPrice.changePercent.toFixed(2) }}%</span>
-            </span>
-          </div>
 
-          <div v-for="bid in data.bids" :key="bid.price" class="order-row bid">
+          <div v-for="bid in data.bids" :key="bid.price" class="order-row bid" :class="{ 'current-price': isCurrentPrice(bid.price) }">
             <div class="volume-bar" :style="{ width: `${(bid.volume / maxVolume) * 100}%` }"></div>
              <span class="price-col">
               <span class="price">{{ formatNumber(bid.price) }}</span>
@@ -102,6 +101,10 @@ const props = defineProps({
   data: {
     type: Object,
     default: () => {},
+  },
+  currentTradePrice: {
+    type: Number,
+    default: 0,
   }
 });
 
@@ -133,6 +136,12 @@ const bidRatio = computed(() => {
     if (!props.data) return 50;
     return (props.data.totalBidVolume / totalVolume.value) * 100;
 });
+
+// Trade의 현재가와 일치하는 호가인지 확인하는 함수
+const isCurrentPrice = (price) => {
+  if (!props.currentTradePrice || props.currentTradePrice <= 0) return false;
+  return Math.abs(price - props.currentTradePrice) < 0.01; // 소수점 오차 고려
+};
 
 </script>
 
@@ -200,10 +209,14 @@ const bidRatio = computed(() => {
 .order-row.ask .volume-bar { background-color: #1a73e8; }
 .order-row.bid .volume-bar { background-color: #d93025; }
 
-.order-row.current { border: 2px solid #495057; border-radius: 8px; background-color: #f8f9fa; box-shadow: 0 2px 6px rgba(0,0,0,0.08); height: 44px; }
-.order-row.current .price-col { text-align: center; font-weight: 700; font-size: 18px; }
-.order-row.current.up { border-color: #d93025; background-color: rgba(217,48,37,0.06); }
-.order-row.current.down { border-color: #1a73e8; background-color: rgba(26,115,232,0.06); }
+/* 현재가 박스 스타일 (실시간으로 이동 가능) */
+.order-row.current-price {
+  border: 1px solid #495057 !important;
+  border-radius: 8px;
+  background-color: #f8f9fa !important;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  transform: scale(1.02);
+}
 
 /* 2-3. 당일 정보 */
 .daily-stats { font-size: 12px; }

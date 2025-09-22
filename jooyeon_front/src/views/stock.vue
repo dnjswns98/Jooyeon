@@ -18,7 +18,7 @@
         </div>
       </div>
       <div class="order">
-        <OrderBook :data="orderbookData" />
+        <OrderBook :data="orderbookData" :current-trade-price="stockData.price" />
         <OrderPanel :symbol="stockData.stockCode" />
       </div>
     </div>
@@ -263,7 +263,6 @@ function handleCandle(m) {
 }
 
 function handleTick(m) {
-  console.log('[DEBUG] handleTick called with:', m)
   if (!m) return
   if (m.symbol !== symbol.value) return
   
@@ -272,23 +271,17 @@ function handleTick(m) {
   // 현재가 갱신
   const p = m?.price ?? m?.p ?? m?.last ?? m?.close ?? m?.c
   if (p != null && Number.isFinite(Number(p))) {
-    const oldPrice = stockData.value.price
     stockData.value.price = Number(p)
-    console.log('[DEBUG] Price updated:', oldPrice, '->', stockData.value.price)
   }
 
   // 전일대비(숫자) 갱신: 서버가 내려주면 반영
   if (m.change != null && Number.isFinite(Number(m.change))) {
-    const oldChange = stockData.value.changeAmount
     stockData.value.changeAmount = Number(m.change)
-    console.log('[DEBUG] ChangeAmount updated:', oldChange, '->', stockData.value.changeAmount)
   }
 
   // 전일대비율(문자열) 갱신: 부호 포함 문자열로 고정
   if (m.changePercent != null) {
-    const oldPercent = stockData.value.changePercent
     stockData.value.changePercent = m.changePercent
-    console.log('[DEBUG] ChangePercent updated:', oldPercent, '->', stockData.value.changePercent)
   }
 
   // 실시간 체결 내역 추가 (실제 거래만)
@@ -356,22 +349,21 @@ function onRaw(buf) {
   if (env) {
     const t = String(env.type || '').toUpperCase()
     
-    // type이 없어도 trade 필드가 있으면 TRADE 메시지로 처리
-    if ((t === 'TRADE' || env.trade) && env.trade) {
-      // 현재 종목만 처리
-      if (env.trade.symbol !== symbol.value) return
-      console.log('[DEBUG] Calling handleTick with trade data')
-      handleTick({
-        symbol: env.trade.symbol,
-        ts: env.trade.ts,
-        price: env.trade.price,
-        volume: env.trade.volume,
-        side: env.trade.side,
-        change: env.trade.change,
-        changePercent: env.trade.changePercent,
-      })
-      return
-    }
+     // type이 없어도 trade 필드가 있으면 TRADE 메시지로 처리
+     if ((t === 'TRADE' || env.trade) && env.trade) {
+       // 현재 종목만 처리
+       if (env.trade.symbol !== symbol.value) return
+       handleTick({
+         symbol: env.trade.symbol,
+         ts: env.trade.ts,
+         price: env.trade.price,
+         volume: env.trade.volume,
+         side: env.trade.side,
+         change: env.trade.change,
+         changePercent: env.trade.changePercent,
+       })
+       return
+     }
     if (t === 'QUOTE' && env.quote) {
       // 현재 종목만 처리
       if (env.quote.symbol !== symbol.value) return
