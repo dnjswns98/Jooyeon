@@ -103,24 +103,17 @@ class LLMAdjustmentService:
             })
 
         instruction = {
-            "task": "뉴스 내용을 기반으로 주식 예측값을 조정해주세요.",
-            "analysis_focus": [
-                "뉴스의 긍정적/부정적 sentiment 분석",
-                "게임 관련 뉴스가 주식에 미치는 영향도 평가",
-                "전체적인 시장 분위기 파악"
+            "task": "뉴스 내용을 보고 가장 관련있는 1개 종목만 조정하세요.",
+            "rules": [
+                "뉴스와 직접 관련된 종목만 조정 (-0.3 ~ +0.3 범위)",
+                "관련없는 종목은 0.0으로 설정",
+                "확실하지 않으면 조정하지 않음"
             ],
-            "adjustment_strategy": "뉴스의 sentiment에 따라 적절한 조정값을 적용하되, 너무 급격한 변화는 피해주세요. 일반적으로 -0.1 ~ +0.1 범위 내에서 조정하고, 매우 중요한 뉴스의 경우에만 -0.2 ~ +0.2 범위까지 사용하세요.",
-            "rules": {
-                "ratio_range": [-0.3, 0.3],
-                "impact_guidelines": "매우 긍정적: +0.1~+0.3 | 긍정적: +0.05~+0.1 | 중립: -0.02~+0.02 | 부정적: -0.05~-0.1 | 매우 부정적: -0.1~-0.3",
-                "ohlc_constraints": "OHLC 관계 유지: High >= max(Open,Close,Low), Low <= min(Open,Close,High)",
-                "stability": "기존 예측값의 전체적인 패턴을 크게 왜곡하지 않도록 주의"
-            },
-            "response_schema": {
+            "response_format": {
                 "adjustments": [
                     {
                         "stock_code": "종목코드",
-                        "adjustment_ratio": "조정비율(-0.3~0.3 범위의 소수)"
+                        "adjustment_ratio": "조정비율 (관련없으면 0.0)"
                     }
                 ]
             }
@@ -134,10 +127,9 @@ class LLMAdjustmentService:
         }
 
         return (
-            "뉴스 sentiment 분석으로 주식 예측 조정:\n"
-            "- 긍정 뉴스: +0.05~+0.3 조정\n"
-            "- 부정 뉴스: -0.05~-0.3 조정\n"
-            "- 중립: -0.02~+0.02\n"
+            "뉴스 내용을 보고 가장 관련있는 1개 종목만 조정하세요.\n"
+            "- 직접 관련: -0.3 ~ +0.3 조정\n"
+            "- 관련없음: 0.0\n"
             "JSON만 응답:\n"
             + json.dumps(prompt_payload, ensure_ascii=False)
         )
