@@ -12,9 +12,9 @@ x-backend-base: &backend-base
     MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
     TZ: Asia/Seoul
     JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul
-    SPRING_REDIS_HOST: redis
-    SPRING_REDIS_PORT: 6379
-    SPRING_REDIS_PASSWORD: ${REDIS_PASSWORD}
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_DATA_REDIS_PORT: 6379
+    SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
   env_file:
     - ./jooyeon_backend/.env
   healthcheck:
