@@ -14,7 +14,7 @@
             :key="`c:${symbol}:${timeframe}`"
             :symbol="symbol"
             v-model:timeframe="timeframe" />
-          <DailyPriceTable :symbol="stockData.stockCode" />
+          <DailyPriceTable :symbol="stockData.stockCode" :realtime-trades="realtimeTrades" />
         </div>
       </div>
       <div class="order">
@@ -108,6 +108,10 @@ const status = ref('disconnected')
 // === Orderbook state ===
 const orderbookData = ref(null)
 let obFrame = null
+
+// === Realtime trades state ===
+const realtimeTrades = ref([])
+const MAX_TRADES = 100 // 최대 100개 체결 내역 유지
 function normalizeOrderbook(msg) {
   const sym = msg.symbol || msg.code || msg.s
   const asksRaw = msg.asks || msg.A || msg.ask || msg.a || []
@@ -261,12 +265,8 @@ function handleCandle(m) {
 function handleTick(m) {
   console.log('[DEBUG] handleTick called with:', m)
   if (!m) return
-  if (m.symbol !== symbol.value) {
-    console.log('[DEBUG] Symbol mismatch:', m.symbol, 'vs', symbol.value)
-    return
-  }
+  if (m.symbol !== symbol.value) return
   
-  console.log('[DEBUG] Processing tick for symbol:', m.symbol)
   chartRef.value?.pushTick?.(m)
 
   // 현재가 갱신
@@ -290,6 +290,54 @@ function handleTick(m) {
     stockData.value.changePercent = m.changePercent
     console.log('[DEBUG] ChangePercent updated:', oldPercent, '->', stockData.value.changePercent)
   }
+
+  // 실시간 체결 내역 추가 (실제 거래만)
+  if (m.side && m.side !== 'mid' && m.volume && Number(m.volume) > 0) {
+    addRealtimeTrade(m)
+  }
+}
+
+// 실시간 체결 내역 추가 함수
+let tradeUpdateTimer = null
+const pendingTrades = []
+
+function addRealtimeTrade(tradeData) {
+  pendingTrades.push(tradeData)
+  
+  // 디바운스: 100ms마다 배치로 처리
+  if (tradeUpdateTimer) return
+  
+  tradeUpdateTimer = setTimeout(() => {
+    const now = new Date()
+    const timeStr = now.toLocaleTimeString('ko-KR', { 
+      hour12: false, 
+      hour: '2-digit', 
+      minute: '2-digit', 
+      second: '2-digit' 
+    })
+
+    // 배치로 추가
+    const newTrades = pendingTrades.splice(0).map((trade, index) => ({
+      id: Date.now() + index, // 고유 ID
+      price: Number(trade.price),
+      volume: Number(trade.volume),
+      changePercent: trade.changePercent || stockData.value.changePercent,
+      totalVolume: 0, // 누적 거래량은 별도 계산 필요
+      time: timeStr,
+      side: trade.side === 'B' ? 'buy' : trade.side === 'S' ? 'sell' : trade.side, // B=매수, S=매도
+      timestamp: now.getTime()
+    }))
+
+    // 최신 체결을 맨 앞에 추가
+    realtimeTrades.value.unshift(...newTrades)
+    
+    // 최대 개수 초과시 오래된 것 제거
+    if (realtimeTrades.value.length > MAX_TRADES) {
+      realtimeTrades.value = realtimeTrades.value.slice(0, MAX_TRADES)
+    }
+    
+    tradeUpdateTimer = null
+  }, 100)
 }
 
 
@@ -303,18 +351,13 @@ function resubscribe() {
 
 // RAW Protobuf 디코딩 (심볼 필터링 적용)
 function onRaw(buf) {
-  // buf: Uint8Array
-  console.log('[DEBUG] onRaw called with buffer length:', buf.length)
-  
   // 1) Envelope 시도 (trades/quotes 채널용)
   const env = tryDecodeEnvelope(buf)
   if (env) {
     const t = String(env.type || '').toUpperCase()
-    console.log('[DEBUG] Decoded envelope type:', t, 'for symbol:', env.trade?.symbol || env.quote?.symbol || env.order_book_l5?.symbol)
     
     // type이 없어도 trade 필드가 있으면 TRADE 메시지로 처리
     if ((t === 'TRADE' || env.trade) && env.trade) {
-      console.log('[DEBUG] TRADE message for symbol:', env.trade.symbol, 'current symbol:', symbol.value)
       // 현재 종목만 처리
       if (env.trade.symbol !== symbol.value) return
       console.log('[DEBUG] Calling handleTick with trade data')
