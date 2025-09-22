@@ -23,7 +23,7 @@ class NaverImageSearchService:
         self.client_id = settings.NAVER_CLIENT_ID2
         self.client_secret = settings.NAVER_CLIENT_SECRET2
         self.image_search_url = "https://openapi.naver.com/v1/search/image"
-        self.semaphore = asyncio.Semaphore(10)  # 동시 요청 수 제한
+        self.semaphore = asyncio.Semaphore(3)  # 동시 요청 수 제한
 
     async def search_news_image(
         self,
@@ -44,6 +44,9 @@ class NaverImageSearchService:
         """
         async with self.semaphore:  # 동시 요청 수 제한
             try:
+                # 429 에러 방지를 위한 지연
+                await asyncio.sleep(0.1)  # 100ms 지연
+
                 # 뉴스 타이틀을 그대로 사용 (HTML 태그만 제거)
                 clean_title = self._clean_html_tags(news_title)
 
