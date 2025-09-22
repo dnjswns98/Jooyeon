@@ -64,11 +64,12 @@ async def search_company_news(
             company_name=company_name,
             max_results=max_results
         )
-        await asyncio.to_thread(
-            stock_service.save_unique_news,
+        # 이미지 검색을 포함한 새로운 메소드 사용
+        saved_count = await stock_service.save_unique_news_with_images(
             company_name=company_name,
             news_list=fresh_batch
         )
+        logging.info(f"신규 뉴스 {saved_count}개 저장 완료 (이미지 검색 포함)")
         current_news = await asyncio.to_thread(
             stock_service.get_latest_news,
             company_name=company_name,
