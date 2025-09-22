@@ -12,7 +12,7 @@ class Settings(BaseSettings):
 
     # 환경 설정
     ENVIRONMENT: str = "development"
-    DEBUG: bool = False
+    DEBUG: bool = True
 
     # 서버 설정
     HOST: str
@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     NAVER_CLIENT_ID: str
     NAVER_CLIENT_SECRET: str
     NAVER_SEARCH_URL: str = "https://openapi.naver.com/v1/search/news.json"
+    STATIC_FILES_PATH: str = "app/data/static"
+    STATIC_URL_PATH: str = "/static"
+    PUBLIC_BASE_URL: str = "http://localhost:9000"
+    TEST_IMAGE_URL: str = "http://localhost:9000/static/newtitle.png"
     
     # OpenAI/GMS 설정 
     GMS_API_KEY: str

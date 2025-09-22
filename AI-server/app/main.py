@@ -3,8 +3,10 @@ from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from functools import lru_cache
+from pathlib import Path
 import json
 import time
 
@@ -24,6 +26,10 @@ def get_prediction_orchestrator() -> PredictionOrchestrator:
 # FastAPI 애플리케이션 생성
 app = FastAPI()
 
+# Configure static file serving
+static_directory = Path(settings.STATIC_FILES_PATH).resolve()
+static_directory.mkdir(parents=True, exist_ok=True)
+app.mount(settings.STATIC_URL_PATH, StaticFiles(directory=str(static_directory)), name="static")
 
 # CORS 미들웨어 설정
 app.add_middleware(

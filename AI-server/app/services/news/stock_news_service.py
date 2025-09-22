@@ -7,7 +7,6 @@ from email.utils import parsedate_to_datetime
 from app.core.config import settings
 import logging
 
-TEST_IMAGE_URL = "[image 1536x1024 PNG]"
 
 class StockNewsService:
     """ChromaDB stock_news 컬렉션 관리 서비스"""
@@ -99,9 +98,6 @@ class StockNewsService:
                 pub_date=normalized_pub_date.isoformat()
             )
 
-            if self._news_exists(news_id):
-                continue
-
             document = f"{news['title']} {news['description']}"
             metadata = {
                 "company_name": company_name,
@@ -110,10 +106,21 @@ class StockNewsService:
                 "pubDate": normalized_pub_date.isoformat(),
                 "sentiment": news.get("sentiment", "positive"),
                 "link": news.get("link", ""),
-                "image_url": news.get("image_url", TEST_IMAGE_URL),
+                "image_url": news.get("image_url", settings.TEST_IMAGE_URL),
                 "source_pub_date": news.get("source_pub_date", ""),
                 "created_at": time.time()
             }
+
+            if self._news_exists(news_id):
+                try:
+                    self.stock_news_collection.update(
+                        ids=[news_id],
+                        metadatas=[metadata],
+                        documents=[document]
+                    )
+                except Exception as update_error:
+                    logging.warning(f"Failed to update existing news metadata: {update_error}")
+                continue
 
             documents.append(document)
             metadatas.append(metadata)
@@ -160,7 +167,7 @@ class StockNewsService:
                 "pubDate": metadata.get("pubDate", ""),
                 "sentiment": metadata.get("sentiment", "positive"),
                 "link": metadata.get("link", ""),
-                "image_url": metadata.get("image_url", TEST_IMAGE_URL),
+                "image_url": metadata.get("image_url", settings.TEST_IMAGE_URL),
                 "source_pub_date": metadata.get("source_pub_date", ""),
                 "created_at": metadata.get("created_at", 0)
             })
@@ -169,15 +176,43 @@ class StockNewsService:
 
     def _parse_pub_date(self, value: Any) -> datetime:
         if isinstance(value, datetime):
+            logging.debug(f"StockNews: datetime object received: {value}")
             parsed = value
-        elif value:
+        elif isinstance(value, str) and value:
+            cleaned = value.strip()
+            logging.debug(f"StockNews parsing: Original='{value}', Cleaned='{cleaned}'")
+
+            # ISO 형식 처리
+            iso_candidate = cleaned
+            if cleaned.endswith('Z'):
+                iso_candidate = cleaned[:-1] + '+00:00'
+
             try:
-                parsed = parsedate_to_datetime(value)
-            except Exception:
+                parsed = datetime.fromisoformat(iso_candidate)
+                logging.debug(f"StockNews ISO parsing successful: {parsed.isoformat()}")
+            except ValueError:
+                try:
+                    parsed = parsedate_to_datetime(value)  # 원본 값 사용
+                    logging.debug(f"StockNews RFC2822 parsing successful: {parsed.isoformat()}")
+                except Exception as e:
+                    logging.error(f"StockNews CRITICAL: PARSING FAILED")
+                    logging.error(f"  Original: '{value}' | ISO candidate: '{iso_candidate}'")
+                    logging.error(f"  Error: {e}")
+                    parsed = datetime.min.replace(tzinfo=timezone.utc)
+        elif value:
+            logging.debug(f"StockNews: Non-string value type {type(value)}: {value}")
+            try:
+                parsed = parsedate_to_datetime(str(value))
+                logging.debug(f"StockNews str conversion successful: {parsed.isoformat()}")
+            except Exception as e:
+                logging.error(f"StockNews: str conversion failed: {e}")
                 parsed = datetime.min.replace(tzinfo=timezone.utc)
         else:
+            logging.debug(f"StockNews: Empty value, using datetime.min")
             parsed = datetime.min.replace(tzinfo=timezone.utc)
 
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.astimezone(timezone.utc)
+        result = parsed.astimezone(timezone.utc)
+        logging.debug(f"StockNews final result: {result.isoformat()}")
+        return result

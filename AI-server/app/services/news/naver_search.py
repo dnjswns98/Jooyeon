@@ -4,8 +4,8 @@ from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 from app.core.config import settings
 import logging
+import html
 
-TEST_IMAGE_URL = "[image 1536x1024 PNG]"
 
 class NaverNewsSearchService:
     """네이버 뉴스 검색 서비스"""
@@ -61,9 +61,12 @@ class NaverNewsSearchService:
         parsed_news: List[Dict[str, Any]] = []
 
         for item in items:
+            logging.debug(f"Processing item: {item}")
             title = self._remove_html_tags(item.get('title', ''))
             description = self._remove_html_tags(item.get('description', ''))
-            normalized_pub_date = self._normalize_pub_date(item.get('pubDate'))
+            raw_pub_date = item.get('pubDate')
+            logging.debug(f"Raw pubDate from API: {raw_pub_date}")
+            normalized_pub_date = self._normalize_pub_date(raw_pub_date)
 
             news_data = {
                 'title': title,
@@ -71,7 +74,7 @@ class NaverNewsSearchService:
                 'pubDate': normalized_pub_date.isoformat(),
                 'source_pub_date': item.get('pubDate', ''),
                 'link': item.get('originallink', item.get('link', '')),
-                'image_url': item.get('thumbnail', TEST_IMAGE_URL),
+                'image_url': item.get('thumbnail', settings.TEST_IMAGE_URL),
                 'sentiment': 'positive'
             }
             parsed_news.append(news_data)
@@ -81,17 +84,43 @@ class NaverNewsSearchService:
     def _remove_html_tags(self, text: str) -> str:
         import re
         clean = re.compile('<.*?>')
-        return re.sub(clean, '', text).strip()
+        stripped = re.sub(clean, '', text)
+        return html.unescape(stripped).strip()
 
     def _normalize_pub_date(self, value: str) -> datetime:
         if not value:
+            logging.error(f"Empty pubDate value received - this should not happen")
             return datetime.min.replace(tzinfo=timezone.utc)
 
+        cleaned = value.strip()
+        logging.debug(f"Parsing pubDate: Original='{value}', Cleaned='{cleaned}'")
+
+        # ISO 형식 처리 (Z suffix)
+        iso_candidate = cleaned
+        if cleaned.endswith('Z'):
+            iso_candidate = cleaned[:-1] + '+00:00'
+
+        # 1차 시도: ISO 형식
         try:
-            parsed = parsedate_to_datetime(value)
-            if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=timezone.utc)
-            return parsed.astimezone(timezone.utc)
-        except Exception:
-            logging.warning(f"pubDate 파싱 실패: {value}")
-            return datetime.min.replace(tzinfo=timezone.utc)
+            parsed = datetime.fromisoformat(iso_candidate)
+            logging.debug(f"ISO format parsing successful: {parsed.isoformat()}")
+        except ValueError as iso_error:
+            # 2차 시도: RFC2822 형식 (네이버 API 표준)
+            try:
+                parsed = parsedate_to_datetime(value)  # 원본 값 사용
+                logging.debug(f"RFC2822 format parsing successful: {parsed.isoformat()}")
+            except Exception as rfc_error:
+                logging.error(f"CRITICAL: ALL PARSING FAILED")
+                logging.error(f"  Original: '{value}'")
+                logging.error(f"  ISO candidate: '{iso_candidate}'")
+                logging.error(f"  ISO error: {iso_error}")
+                logging.error(f"  RFC error: {rfc_error}")
+                logging.error(f"  RETURNING datetime.min - THIS CAUSES 0001-01-01")
+                return datetime.min.replace(tzinfo=timezone.utc)
+
+        # 타임존 정규화
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        result = parsed.astimezone(timezone.utc)
+        logging.debug(f"Final normalized pubDate: {result.isoformat()}")
+        return result

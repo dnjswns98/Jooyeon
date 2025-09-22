@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Depends
 
 from app.models.news.request_models import CompanyNewsRequest
 from app.models.news.response_models import NewsResponse, NewsItem
+from app.core.config import settings
 from app.services.news.naver_search import NaverNewsSearchService
 from app.services.news.stock_news_service import StockNewsService
 
@@ -87,7 +88,7 @@ async def search_company_news(
             pubDate=news['pubDate'],
             sentiment=news.get('sentiment', 'positive'),
             link=news.get('link'),
-            image_url=news.get('image_url', "[image 1536x1024 PNG]")
+            image_url=news.get('image_url') or settings.TEST_IMAGE_URL
         )
         for news in current_news[:max_results]
     ]
