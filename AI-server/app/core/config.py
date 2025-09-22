@@ -5,10 +5,17 @@
 
 import os
 from typing import List
+from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     """애플리케이션 설정"""
+
+    model_config = ConfigDict(
+        env_file=".env",
+        case_sensitive=False,
+        extra="allow"
+    )
 
     # 환경 설정
     ENVIRONMENT: str = "development"
@@ -21,19 +28,19 @@ class Settings(BaseSettings):
     # AI 모델 설정
     PREDICTION_MODEL_PATH: str = "models/prediction"
 
-    # GRU 모델 설정 
+    # GRU 모델 설정
     GRU_MODEL_PATH: str = "app/models/prediction/best_returns_model.pth"
     GRU_CONFIG_PATH: str = "app/models/prediction/returns_config.joblib"
     GRU_SCALER_X_PATH: str = "app/models/prediction/returns_scaler_x.joblib"
     GRU_SCALER_Y_PATH: str = "app/models/prediction/returns_scaler_y.joblib"
 
-    # ChromaDB 설정 
+    # ChromaDB 설정
     CHROMA_HOST: str
     CHROMA_PORT: int
     CHROMA_PORT_INTERNAL: int
     CHROMA_PORT_EXTERNAL: int
     CHROMA_GAME_NEWS_COLLECTION: str
-    
+
     # ChromaDB 토큰 인증 설정
     CHROMA_SERVER_AUTHN_PROVIDER: str = ""
     CHROMA_SERVER_AUTHN_CREDENTIALS_PROVIDER: str = ""
@@ -49,8 +56,8 @@ class Settings(BaseSettings):
     STATIC_URL_PATH: str = "/static"
     PUBLIC_BASE_URL: str = "http://localhost:9000"
     TEST_IMAGE_URL: str = "http://localhost:9000/static/newtitle.png"
-    
-    # OpenAI/GMS 설정 
+
+    # OpenAI/GMS 설정
     GMS_API_KEY: str
     GMS_BASE_URL: str
     OPENAI_GPT_MODEL: str
@@ -58,7 +65,7 @@ class Settings(BaseSettings):
     CHATBOT_MAX_MESSAGE_LENGTH: int
     STOCK_DATA_PATH: str = "app/data/stock_data.json"
 
-    # 예측 설정 
+    # 예측 설정
     SEQUENCE_LENGTH: int
     NUM_STOCKS: int
     PREDICTION_BATCH_SIZE: int
@@ -66,12 +73,33 @@ class Settings(BaseSettings):
     # 로깅 설정
     LOG_LEVEL: str = "INFO"
 
+    # 감정 분석 설정
+    SENTIMENT_MODEL_PATH: str = "app/models/sentiment"
+    SENTIMENT_CACHE_TTL: int = 3600
+    SENTIMENT_BATCH_SIZE: int = 8
+    CUDA_VISIBLE_DEVICES: str = "0"
+
     # CORS 설정
     ALLOWED_ORIGINS: List[str] = ["*"]
 
-    class Config:
-        env_file = ".env"
 
 # Settings 인스턴스 생성
 settings = Settings()
 
+
+class SentimentSettings(BaseSettings):
+    model_config = ConfigDict(
+        env_file=".env",
+        env_prefix="SENTIMENT_",
+        case_sensitive=False,
+        extra="allow"
+    )
+
+    MODEL_PATH: str = "app/models/sentiment"
+    CACHE_TTL: int = 3600
+    BATCH_SIZE: int = 8
+    USE_CUDA: bool = True
+    MAX_CONCURRENT_REQUESTS: int = 10
+
+
+sentiment_settings = SentimentSettings()

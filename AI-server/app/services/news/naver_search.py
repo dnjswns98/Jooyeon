@@ -1,11 +1,12 @@
 import aiohttp
+import asyncio
 from typing import List, Dict, Any
 from email.utils import parsedate_to_datetime
 from datetime import datetime, timezone
 from app.core.config import settings
 import logging
 import html
-
+from app.services.sentiment.simple_sentiment_service import get_sentiment_service
 
 class NaverNewsSearchService:
     """네이버 뉴스 검색 서비스"""
@@ -14,6 +15,7 @@ class NaverNewsSearchService:
         self.client_id = settings.NAVER_CLIENT_ID
         self.client_secret = settings.NAVER_CLIENT_SECRET
         self.search_url = settings.NAVER_SEARCH_URL
+        self.sentiment_service = get_sentiment_service()
 
     async def search_news(self, company_name: str, max_results: int = 20) -> List[Dict[str, Any]]:
         """
@@ -48,7 +50,7 @@ class NaverNewsSearchService:
                 ) as response:
                     if response.status == 200:
                         data = await response.json()
-                        return self._parse_news_results(data.get('items', []))
+                        return await self._parse_news_results(data.get('items', []))
                     error_text = await response.text()
                     logging.error(f"네이버 뉴스 검색 실패: {response.status}, {error_text}")
                     return []
@@ -56,7 +58,7 @@ class NaverNewsSearchService:
             logging.error(f"네이버 뉴스 검색 중 예외 발생: {e}")
             return []
 
-    def _parse_news_results(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    async def _parse_news_results(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """네이버 뉴스 검색 결과 파싱"""
         parsed_news: List[Dict[str, Any]] = []
 
@@ -67,6 +69,11 @@ class NaverNewsSearchService:
             raw_pub_date = item.get('pubDate')
             logging.debug(f"Raw pubDate from API: {raw_pub_date}")
             normalized_pub_date = self._normalize_pub_date(raw_pub_date)
+            sentiment = await asyncio.to_thread(
+                self.sentiment_service.analyze_news_content,
+                title,
+                description
+            )
 
             news_data = {
                 'title': title,
@@ -75,7 +82,7 @@ class NaverNewsSearchService:
                 'source_pub_date': item.get('pubDate', ''),
                 'link': item.get('originallink', item.get('link', '')),
                 'image_url': item.get('thumbnail', settings.TEST_IMAGE_URL),
-                'sentiment': 'positive'
+                'sentiment': sentiment
             }
             parsed_news.append(news_data)
 
