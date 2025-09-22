@@ -367,8 +367,6 @@ public class KisSession implements WebSocket.Listener {
   private String addChangePrefix(String prdyVrssSign, String prdyCtrt) {
     if (prdyVrssSign.equals("1") || prdyVrssSign.equals("2")) {
       return "+".concat(prdyCtrt);
-    } else if (prdyVrssSign.equals("4") || prdyVrssSign.equals("5")) {
-      return "-".concat(prdyCtrt);
     } else {
       return prdyCtrt;
     }
