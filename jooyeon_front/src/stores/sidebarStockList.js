@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { getStockList, searchStocks } from '@/api/stock/stockInfoApi';
+import { WsClient, bus } from '@/lib/ws/ws.js';
 
 export const useSidebarStockListStore = defineStore('sidebarStockList', {
   state: () => ({
@@ -7,7 +8,7 @@ export const useSidebarStockListStore = defineStore('sidebarStockList', {
     page: 0,
     loading: false,
     hasMore: true,
-    socket: null,
+    client: null,
   }),
   actions: {
     async fetchStocks(keyword = '') {
@@ -19,7 +20,7 @@ export const useSidebarStockListStore = defineStore('sidebarStockList', {
         const response = keyword
           ? await searchStocks(keyword, this.page, pageSize)
           : await getStockList(this.page, pageSize);
-        
+
         const data = response.data;
 
         if (data.content && data.content.length > 0) {
@@ -56,12 +57,7 @@ export const useSidebarStockListStore = defineStore('sidebarStockList', {
       await this.fetchStocks(keyword);
     },
 
-    async resetAndFetch(keyword = '') {
-      this.$reset();
-      await this.fetchStocks(keyword);
-    },
-
-    async fetchAndSubscribe(stockCodes) {
+    async resetAndFetch(stockCodes) {
       if (!stockCodes || stockCodes.length === 0) {
         this.stocks = [];
         return;
@@ -93,74 +89,65 @@ export const useSidebarStockListStore = defineStore('sidebarStockList', {
     },
 
     connectWebSocket() {
-      const wsUrl = 'wss://j13d205a.p.ssafy.io/ws';
-      if (this.socket && this.socket.readyState < 2) return;
+      if (this.client && this.client.connected) return;
 
-      this.socket = new WebSocket(wsUrl);
-
-      this.socket.onopen = () => {
-        console.log('WebSocket connected for sidebar stock list.');
+      this.client = new WsClient();
+      this.client.connect().then(() => {
+        console.log('WsClient connected for sidebar stock list.');
         const symbols = this.stocks.map(s => s.stockCode).filter(Boolean);
-          if (symbols.length > 0) {
-            this.socket.send(JSON.stringify({
-              type: 'subscribe',
-              channel: 'tick',
-              symbols,
-            }));
-          }
-      };
-
-      this.socket.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          const msgs = Array.isArray(payload) ? payload : [payload];
-          const stockMap = new Map(this.stocks.map(s => [s.stockCode, s]));
-
-          for (const m of msgs) {
-            if (!m || typeof m !== 'object') continue;
-            if (String(m.type || '').toLowerCase() !== 'tick') continue;
-
-            const code = m.symbol;
-            const item = stockMap.get(code);
-            if (!item) continue;
-
-            const price = Number(m.price);
-            if (!Number.isFinite(price)) continue;
-
-            const chg  = Number(m.change ?? 0);
-            let chgPct = m.changePercent;
-            if (chgPct == null) {
-              chgPct = '0.00';
-            } else {
-              chgPct = typeof chgPct === 'number' ? chgPct.toFixed(2) : String(chgPct);
-            }
-
-            item.price = price;
-            item.change = chg;
-            item.changePercent = chgPct;
-            item.isPositive = chg >= 0;
-            item.sparklineData = [...item.sparklineData.slice(1), item.price];
-          }
-        } catch (e) {
-          console.error('Error processing WebSocket message:', e);
+        if (symbols.length > 0) {
+          this.client.send({
+            op: 'subscribe',
+            symbols,
+            streams: { ticks: true }
+          });
         }
-      };
+      });
 
-      this.socket.onerror = (error) => {
-        console.error('WebSocket Error:', error);
-      };
+      bus.on('tick', (m) => {
+        if (!m || typeof m !== 'object') return;
 
-      this.socket.onclose = () => {
-        console.log('WebSocket disconnected. Attempting to reconnect...');
+        const code = m.symbol;
+        const stockIndex = this.stocks.findIndex(s => s.stockCode === code);
+        if (stockIndex === -1) return;
+
+        const item = this.stocks[stockIndex];
+
+        const price = Number(m.price);
+        if (!Number.isFinite(price)) return;
+
+        const chg  = Number(m.change ?? 0);
+        let chgPct = m.changePercent;
+        if (chgPct == null) {
+          chgPct = '0.00';
+        } else {
+          chgPct = typeof chgPct === 'number' ? chgPct.toFixed(2) : String(chgPct);
+        }
+
+        this.stocks[stockIndex] = {
+          ...item,
+          price: price,
+          change: chg,
+          changePercent: chgPct,
+          isPositive: chg >= 0,
+          sparklineData: [...item.sparklineData.slice(1), item.price],
+        };
+      });
+
+      bus.on('error', (error) => {
+        console.error('WsClient Error:', error);
+      });
+
+      bus.on('close', () => {
+        console.log('WsClient disconnected. Attempting to reconnect...');
         setTimeout(() => this.connectWebSocket(), 5000);
-      };
+      });
     },
 
     closeWebSocket() {
-      if (this.socket) {
-        this.socket.onclose = null;
-        this.socket.close();
-        this.socket = null;
+      if (this.client) {
+        this.client.destroy();
+        this.client = null;
       }
     },
 

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { getStockList, searchStocks } from '@/api/stock/stockInfoApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
+import { WsClient, bus } from '@/lib/ws/ws.js';
 
 export const useStockListStore = defineStore('stockList', {
   state: () => ({
@@ -8,8 +9,7 @@ export const useStockListStore = defineStore('stockList', {
     page: 0,
     loading: false,
     hasMore: true,
-    socket: null,
-    // keyword: '', // keyword를 state에서 제거
+    client: null, // socket 대신 client 사용
   }),
   actions: {
     async fetchStocks(keyword = '') { // keyword를 인자로 받음
@@ -66,82 +66,56 @@ export const useStockListStore = defineStore('stockList', {
     },
 
     connectWebSocket() {
-      // const wsUrl = 'wss://j13d205a.p.ssafy.io/ws';
-      const wsUrl = 'ws://localhost:9001';
-      if (this.socket && this.socket.readyState < 2) return;
+      if (this.client && this.client.connected) return;
 
-      this.socket = new WebSocket(wsUrl);
-      this.socket.binaryType = 'arraybuffer'; // 바이너리 메시지 수신 설정
+      this.client = new WsClient();
+      this.client.connect().then(() => {
+        console.log('WsClient connected for stock list.');
+        this.client.subscribeRaw(['trades']);
+      });
 
-      this.socket.onopen = () => {
-        console.log('WebSocket connected for stock list.');
-        // RAW 채널 구독 (trades 채널만 구독)
-        this.socket.send(JSON.stringify({
-          op: 'subscribe_raw',
-          channels: ['trades']
-        }));
-      };
+      bus.on('raw', (buf) => {
+        const envelope = tryDecodeEnvelope(buf);
+        if (!envelope) return;
+        
+        if (envelope.trade) {
+          const trade = envelope.trade;
+          if (!trade || !trade.symbol) return;
 
-      this.socket.onmessage = (event) => {
-        try {
-          // 메시지 수신
-          
-          if (event.data instanceof ArrayBuffer) {
-            // Raw Protobuf 메시지 처리
-            const buf = new Uint8Array(event.data);
-            const envelope = tryDecodeEnvelope(buf);
-            
-            if (!envelope) return;
-            
-            if (envelope.trade) {
-              const trade = envelope.trade;
-              if (!trade || !trade.symbol) return;
+          const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
+          if (stockIndex === -1) return;
 
-              // symbol로 해당 종목 찾기
-              const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
-              if (stockIndex === -1) return;
+          const price = Number(trade.price);
+          if (!Number.isFinite(price)) return;
 
-              const price = Number(trade.price);
-              if (!Number.isFinite(price)) return;
+          const change = Number(trade.change || 0);
+          const changePercent = trade.changePercent || '0.00';
 
-              // Trade 메시지의 change와 changePercent 직접 사용
-              const change = Number(trade.change || 0);
-              const changePercent = trade.changePercent || '0.00';
-
-              // ✅ Pinia 반영 - 배열 요소를 새 객체로 교체하여 반응성 보장
-              this.stocks[stockIndex] = {
-                ...this.stocks[stockIndex],
-                price: price,
-                change: change,
-                changePercent: changePercent,
-                isPositive: change >= 0,
-                sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000], // 천원 단위로 정규화
-              };
-              
-              // 성공적으로 업데이트됨
-            }
-          }
-          
-        } catch (e) {
-          console.error('Error processing WebSocket message:', e);
+          this.stocks[stockIndex] = {
+            ...this.stocks[stockIndex],
+            price: price,
+            change: change,
+            changePercent: changePercent,
+            isPositive: change >= 0,
+            sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
+          };
         }
-      };
+      });
 
-      this.socket.onerror = (error) => {
-        console.error('WebSocket Error:', error);
-      };
+      bus.on('error', (error) => {
+        console.error('WsClient Error:', error);
+      });
 
-      this.socket.onclose = () => {
-        console.log('WebSocket disconnected. Attempting to reconnect...');
+      bus.on('close', () => {
+        console.log('WsClient disconnected. Attempting to reconnect...');
         setTimeout(() => this.connectWebSocket(), 5000);
-      };
+      });
     },
 
     closeWebSocket() {
-      if (this.socket) {
-        this.socket.onclose = null; // Prevent reconnection attempts
-        this.socket.close();
-        this.socket = null;
+      if (this.client) {
+        this.client.destroy();
+        this.client = null;
       }
     },
 
@@ -151,7 +125,6 @@ export const useStockListStore = defineStore('stockList', {
       this.page = 0;
       this.loading = false;
       this.hasMore = true;
-      this.keyword = '';
     },
   },
 });
