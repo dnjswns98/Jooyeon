@@ -13,7 +13,7 @@
         <span v-else class="icon-fallback">{{ (stockData.iconInitial || stockData.name?.[0] || 'S') }}</span>
       </div>
       <div class="stock-info">
-        <p class="stock-name">{{ stockData.name }} {{ stockData.stockCode }}</p>
+        <p class="stock-name">{{ stockData.name }} <span class="stock-code">{{ stockData.stockCode }}</span></p>
         <div class="price-info">
           <span class="current-price">{{ formatCurrency(stockData.price) }}</span>
           <span class="price-change">
@@ -136,6 +136,10 @@ const getChangeClass = (value) => {
   font-weight: 600;
   color: #202124;
   margin: 0;
+}
+
+.stock-code {
+  color: #5f6368 !important;
 }
 
 .price-info {
