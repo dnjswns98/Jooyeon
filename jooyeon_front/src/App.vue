@@ -14,15 +14,66 @@
 </template>
 
 <script setup>
-import Header from '@/components/header.vue';
-import Toast from '@/components/common/Toast.vue';
-import "@/asset/reset.css"
+import "@/asset/reset.css";
+import Header from "@/components/header.vue";
 import SideBar from "@/components/stock/SideBar.vue";
-import { useUiStore } from '@/stores/ui';
-import { onMounted } from 'vue';
-import { useRoute } from 'vue-router'
 import RightPanel from "@/components/common/RightPanel.vue";
+import Toast from "@/components/common/Toast.vue";
+
+import { useUiStore } from "@/stores/ui";
+import { useAuthStore } from "@/stores/auth";
+import { useToastStore } from "@/stores/toast";
+
+import { onMounted, onBeforeUnmount, watch } from "vue";
+import { connect, disconnect, on as onSse, isConnected } from "@/lib/sse/sseClient";
+
 const uiStore = useUiStore();
+const auth = useAuthStore();
+const toast = useToastStore();
+//const BASE = import.meta.env.VITE_API_BASE || '';
+const BASE = "http://localhost:8080";
+
+// ORDER_STATUS(FILLED | PARTIAL) 수신 → 토스트
+const offOrder = onSse("ORDER_STATUS", (data) => {
+  const status = (data?.status || "").toUpperCase(); // FILLED | PARTIAL
+  const orderId = data?.orderId ?? "-";
+  const type = status === "FILLED" ? "success" : "warn"; // warn 컬러 추가 권장
+  toast.showToast(`주문 ${orderId} 상태: ${status}`, type, 3000);
+});
+
+watch(
+  () => auth.accessToken,
+  (t) => {
+    if (t) connect({ baseUrl: BASE, token: t });
+    else disconnect();
+  },
+  { immediate: true }
+);
+
+const handleVisibility = () => {
+  if (document.visibilityState === "visible" && !isConnected() && auth.accessToken) {
+    connect({ baseUrl: BASE, token: auth.accessToken });
+  }
+};
+const handleOnline = () => {
+  if (!isConnected() && auth.accessToken) {
+    connect({ baseUrl: BASE, token: auth.accessToken });
+  }
+};
+
+onMounted(() => {
+  if (auth.accessToken) connect({ baseUrl: BASE, token: auth.accessToken });
+  document.addEventListener("visibilitychange", handleVisibility);
+  window.addEventListener("online", handleOnline);
+});
+
+onBeforeUnmount(() => {
+  offOrder && offOrder();
+
+  // App.vue는 보통 앱 생애 동안 유지되지만, 안전하게 정리
+  document.removeEventListener("visibilitychange", handleVisibility);
+  window.removeEventListener("online", handleOnline);
+});
 </script>
 
 <style scoped>
