@@ -259,24 +259,36 @@ function handleCandle(m) {
 }
 
 function handleTick(m) {
+  console.log('[DEBUG] handleTick called with:', m)
   if (!m) return
-  if (m.symbol !== symbol.value) return
+  if (m.symbol !== symbol.value) {
+    console.log('[DEBUG] Symbol mismatch:', m.symbol, 'vs', symbol.value)
+    return
+  }
+  
+  console.log('[DEBUG] Processing tick for symbol:', m.symbol)
   chartRef.value?.pushTick?.(m)
 
   // 현재가 갱신
   const p = m?.price ?? m?.p ?? m?.last ?? m?.close ?? m?.c
   if (p != null && Number.isFinite(Number(p))) {
+    const oldPrice = stockData.value.price
     stockData.value.price = Number(p)
+    console.log('[DEBUG] Price updated:', oldPrice, '->', stockData.value.price)
   }
 
   // 전일대비(숫자) 갱신: 서버가 내려주면 반영
   if (m.change != null && Number.isFinite(Number(m.change))) {
+    const oldChange = stockData.value.changeAmount
     stockData.value.changeAmount = Number(m.change)
+    console.log('[DEBUG] ChangeAmount updated:', oldChange, '->', stockData.value.changeAmount)
   }
 
   // 전일대비율(문자열) 갱신: 부호 포함 문자열로 고정
   if (m.changePercent != null) {
+    const oldPercent = stockData.value.changePercent
     stockData.value.changePercent = m.changePercent
+    console.log('[DEBUG] ChangePercent updated:', oldPercent, '->', stockData.value.changePercent)
   }
 }
 
@@ -292,15 +304,20 @@ function resubscribe() {
 // RAW Protobuf 디코딩 (심볼 필터링 적용)
 function onRaw(buf) {
   // buf: Uint8Array
+  console.log('[DEBUG] onRaw called with buffer length:', buf.length)
   
   // 1) Envelope 시도 (trades/quotes 채널용)
   const env = tryDecodeEnvelope(buf)
-  if (env && env.type) {
-    const t = String(env.type).toUpperCase()
+  if (env) {
+    const t = String(env.type || '').toUpperCase()
+    console.log('[DEBUG] Decoded envelope type:', t, 'for symbol:', env.trade?.symbol || env.quote?.symbol || env.order_book_l5?.symbol)
     
-    if (t === 'TRADE' && env.trade) {
+    // type이 없어도 trade 필드가 있으면 TRADE 메시지로 처리
+    if ((t === 'TRADE' || env.trade) && env.trade) {
+      console.log('[DEBUG] TRADE message for symbol:', env.trade.symbol, 'current symbol:', symbol.value)
       // 현재 종목만 처리
       if (env.trade.symbol !== symbol.value) return
+      console.log('[DEBUG] Calling handleTick with trade data')
       handleTick({
         symbol: env.trade.symbol,
         ts: env.trade.ts,
@@ -315,6 +332,7 @@ function onRaw(buf) {
     if (t === 'QUOTE' && env.quote) {
       // 현재 종목만 처리
       if (env.quote.symbol !== symbol.value) return
+      
       handleOrderbook({
         type: 'orderbook',
         symbol: env.quote.symbol,
@@ -330,6 +348,25 @@ function onRaw(buf) {
     if (t === 'ORDERBOOK' && env.order_book_l5) {
       // 현재 종목만 처리
       if (env.order_book_l5.symbol !== symbol.value) return
+      
+      // ORDERBOOK에서 중간가 계산해서 StockInfo 가격 업데이트
+      const asks = env.order_book_l5.asks || []
+      const bids = env.order_book_l5.bids || []
+      if (asks.length > 0 && bids.length > 0) {
+        const bestAsk = Number(asks[0])
+        const bestBid = Number(bids[0])
+        const midPrice = (bestAsk + bestBid) / 2
+        if (midPrice > 0) {
+          handleTick({
+            symbol: env.order_book_l5.symbol,
+            ts: env.order_book_l5.ts,
+            price: midPrice,
+            volume: 0,
+            side: 'mid'
+          })
+        }
+      }
+      
       handleOrderbook({
         type: 'orderbook',
         symbol: env.order_book_l5.symbol,
@@ -387,6 +424,11 @@ onMounted(() => {
 
   // ✅ RAW(Protobuf) 디코딩 → 기존 핸들러로 전달
   bus.on('raw', onRaw)
+  
+  // ✅ 실시간 데이터 이벤트 리스너
+  bus.on('tick', handleTick)
+  bus.on('candle', handleCandle)
+  bus.on('orderbook', handleOrderbook)
 })
 
 onBeforeUnmount(() => {
@@ -395,6 +437,9 @@ onBeforeUnmount(() => {
   if (stockVueHandlers.close) bus.off('close', stockVueHandlers.close)
   if (stockVueHandlers.error) bus.off('error', stockVueHandlers.error)
   bus.off('raw', onRaw)
+  bus.off('tick', handleTick)
+  bus.off('candle', handleCandle)
+  bus.off('orderbook', handleOrderbook)
   try { client.value?.destroy?.() } catch {}
 })
 

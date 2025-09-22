@@ -5,14 +5,14 @@
         <h2 class="title">일별 • 실시간 시세</h2>
         <div class="tabs">
           <button 
-            :class="{ active: activeTab === 'daily' }" 
-            @click="activeTab = 'daily'">
-            일별
-          </button>
-          <button 
             :class="{ active: activeTab === 'realtime' }" 
             @click="activeTab = 'realtime'">
             실시간
+          </button>
+          <button 
+            :class="{ active: activeTab === 'daily' }" 
+            @click="activeTab = 'daily'">
+            일별
           </button>
         </div>
       </div>
@@ -60,7 +60,7 @@
 <script setup>
 import { ref, computed } from 'vue';
 
-const activeTab = ref('daily');
+const activeTab = ref('realtime');
 const sortKey = ref('date');
 
 // 샘플 데이터

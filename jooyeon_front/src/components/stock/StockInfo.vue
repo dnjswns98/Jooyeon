@@ -45,7 +45,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const imgErr = ref(false)
 // props 정의: 부모 컴포넌트로부터 주식 데이터를 전달받습니다.
@@ -65,9 +65,9 @@ const detailItems = computed(() => [
   { label: '1년 최고', value: formatCurrency(props.stockData.yearlyHigh) },
 ]);
 
-// 숫자를 통화 형식(원)으로 변환하는 헬퍼 함수
+// 숫자를 통화 형식(원)으로 변환하는 헬퍼 함수  
 const formatCurrency = (value) => {
-  if (typeof value !== 'number') return value;
+  if (typeof value !== 'number') return value || '0원';
   return `${value.toLocaleString('ko-KR')}원`;
 };
 
@@ -84,6 +84,8 @@ const getChangeClass = (value) => {
   if (value < 0) return 'negative'; // 하락 (파란색)
   return 'neutral'; // 보합 (회색)
 };
+
+// Vue의 반응성 시스템이 자동으로 처리하므로 별도 watcher 불필요
 </script>
 
 <style scoped>
