@@ -392,7 +392,7 @@ public class DbSession implements WebSocket.Listener {
     if (raw == null) return "U";
     String s = raw.trim();
     if (s.equals("01") || s.equals("1") || s.equalsIgnoreCase("B") || s.equalsIgnoreCase("BUY")  || s.equals("+")) return "B";
-    if (s.equals("02") || s.equals("2") || s.equalsIgnoreCase("S") || s.equalsIgnoreCase("SELL") || s.equals("-")) return "S";
+    if (s.equals("05") || s.equals("5") || s.equalsIgnoreCase("S") || s.equalsIgnoreCase("SELL") || s.equals("-")) return "S";
     return "U";
   }
 
