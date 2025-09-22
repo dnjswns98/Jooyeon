@@ -37,12 +37,12 @@ const { stocks, loading } = storeToRefs(sidebarStockListStore);
 onMounted(() => {
   recentlyViewedStore.loadStocks();
   const stockCodes = recentlyViewedStore.stocks.map(s => s.stockCode);
-  sidebarStockListStore.fetchAndSubscribe(stockCodes);
+  sidebarStockListStore.resetAndFetch(stockCodes);
 });
 
 watch(() => recentlyViewedStore.stocks, (newStocks) => {
   const stockCodes = newStocks.map(s => s.stockCode);
-  sidebarStockListStore.fetchAndSubscribe(stockCodes);
+  sidebarStockListStore.resetAndFetch(stockCodes);
 }, { deep: true });
 
 onUnmounted(() => {

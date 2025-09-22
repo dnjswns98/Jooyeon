@@ -27,7 +27,7 @@
           <button @click="changePrice(priceStep)" class="control-btn">+</button>
         </div>
         <div v-else class="market-price-display">
-          <span>시장가 ({{ formattedCurrentPrice }})</span>
+          <span>{{ formattedCurrentPrice }}</span>
         </div>
       </div>
       
@@ -119,8 +119,15 @@ const holdingQuantity = computed(() => holdingForStock.value?.quantity || 0);
 
 const currentMarketPrice = computed(() => stockInfoStore.stock?.closePrice || 0);
 
+watch(() => props.stockCode, (newVal, oldVal) => {
+  if (newVal !== oldVal) {
+    price.value = 0;
+    quantity.value = null;
+  }
+});
+
 watch(currentMarketPrice, (newPrice) => {
-  if (price.value === 0) { // Initialize price only once
+  if (price.value === 0 || priceType.value === 'market') {
     price.value = newPrice;
   }
 }, { immediate: true });
@@ -357,7 +364,7 @@ onMounted(() => {
 .market-price-display {
     padding: 12px 0;
     text-align: center;
-    font-size: 16px;
+    font-size: 17px;
     color: #343a40;
     border: 1px solid #dee2e6;
     border-radius: 8px;

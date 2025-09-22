@@ -21,5 +21,11 @@ export const useStockStore = defineStore('stock', () => {
     }
   }
 
-  return { stock, loading, error, fetchStock }
+  function setPrice(price) {
+    if (stock.value) {
+      stock.value.closePrice = price;
+    }
+  }
+
+  return { stock, loading, error, fetchStock, setPrice }
 })

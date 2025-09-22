@@ -19,7 +19,7 @@
       </div>
       <div class="order">
         <OrderBook :data="orderbookData" :current-trade-price="stockData.price" />
-        <OrderPanel :symbol="stockData.stockCode" />
+        <OrderPanel :stockCode="stockData.stockCode" />
       </div>
     </div>
 
@@ -205,12 +205,14 @@ function applyApiToUi(dto) {
 // 종목 정보 로더
 async function loadStock(symbolCode) {
   try {
-    const dto = await getStock(symbolCode)
-    applyApiToUi(dto)
-    // 아이콘 사전 로드(UX 미세개선)
-    await preload(stockData.value.iconUrl)
+    await store.fetchStock(symbolCode);
+    if (store.stock) {
+      applyApiToUi(store.stock);
+      // 아이콘 사전 로드(UX 미세개선)
+      await preload(stockData.value.iconUrl);
+    }
   } catch (e) {
-    console.error('getStock failed', e)
+    console.error('getStock failed', e);
   }
 }
 
@@ -270,6 +272,7 @@ function handleTick(m) {
   const p = m?.price ?? m?.p ?? m?.last ?? m?.close ?? m?.c
   if (p != null && Number.isFinite(Number(p))) {
     stockData.value.price = Number(p)
+    store.setPrice(Number(p));
   }
 
   // 전일대비(숫자) 갱신: 서버가 내려주면 반영
