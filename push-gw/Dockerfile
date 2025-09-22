@@ -9,7 +9,8 @@ WORKDIR /app
 COPY --from=build /build/target/app.jar /app/app.jar
 ENV KAFKA_BOOTSTRAP=kafka:9092 \
     CANDLES_TOPIC=candles.krw \
-    TICKS_TOPIC=ticks.krw \
+    TRADES_TOPIC=ticks.trades.krw \
+    QUOTES_TOPIC=ticks.quotes.krw \
     REDIS_HOST=redis \
     REDIS_PORT=6379 \
     HTTP_PORT=9000 \

@@ -278,6 +278,9 @@ public class KisSession implements WebSocket.Listener {
 
     String side = mapSide(c[IDX_CCLD_DVSN]);
 
+    String changePercent = addChangePrefix(c[3], c[5]);
+    long change = parseLongStrict(c[4]);
+
     // if ("U".equals(side)) {
     //   TradeSide inferred = decideSide(symbol, price); // 이전에 제안한 함수
     //   if (inferred == TradeSide.BUY)  side = "B";
@@ -285,7 +288,7 @@ public class KisSession implements WebSocket.Listener {
     // }
 
     Trade trade = Trade.newBuilder()
-        .setSymbol(symbol).setTs(ts).setPrice(price).setVolume(vol).setSide(side).build();
+        .setSymbol(symbol).setTs(ts).setPrice(price).setVolume(vol).setSide(side).setChangePercent(changePercent).setChange(change).build();
 
     Envelope env = Envelope.newBuilder()
         .setSchemaVersion("1").setVendor("KIS").setTrId(trId).setType(EventType.TRADE).setTrade(trade).build();
@@ -358,6 +361,14 @@ public class KisSession implements WebSocket.Listener {
       return Long.parseLong(s);
     } catch (NumberFormatException e) {
       return 0L;
+    }
+  }
+
+  private String addChangePrefix(String prdyVrssSign, String prdyCtrt) {
+    if (prdyVrssSign.equals("1") || prdyVrssSign.equals("2")) {
+      return "+".concat(prdyCtrt);
+    } else {
+      return prdyCtrt;
     }
   }
 

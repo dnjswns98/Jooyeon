@@ -12,8 +12,8 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
 
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
-ENV SERVER_PORT=8080
-EXPOSE 8080
+ENV SERVER_PORT=8085
+EXPOSE 8085
 
 COPY --from=build /app/build/libs/*.jar /app/app.jar
 

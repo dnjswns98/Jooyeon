@@ -8,14 +8,14 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
 
-  // 환경변수 FRONT_ORIGIN로 교체 가능. 기본은 Vite dev 서버
-  @Value("${front.origin:http://localhost:5173}")
-  private String frontOrigin;
+  // 환경변수 FRONT_ORIGIN 여러 개 가능 → 콤마로 분리해서 지정 가능
+  @Value("${front.origins:http://localhost:5173,http://localhost:5174}")
+  private String[] frontOrigins;
 
   @Override
   public void addCorsMappings(CorsRegistry registry) {
-    registry.addMapping("/api/**")
-        .allowedOrigins(frontOrigin)
+    registry.addMapping("/stock/**")
+        .allowedOrigins(frontOrigins)          // ✅ 배열로 처리
         .allowedMethods("GET", "HEAD", "OPTIONS")
         .allowedHeaders("*")
         .exposedHeaders("Content-Type")

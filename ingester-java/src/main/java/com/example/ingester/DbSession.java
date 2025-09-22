@@ -244,6 +244,9 @@ public class DbSession implements WebSocket.Listener {
 
       String symbol  = normalizeSymbol(code);
 
+      long change = parseLong(get(body, "PrdyVrss"));
+      String changePercent = addChangePrefix(get(body, "PrdyVrsssign"), get(body, "PrdyCtrt"));
+
       if (symbol == null || symbol.isEmpty()) {
         System.err.println("[DB-WS][TRADE][SKIP] empty symbol, body=" + body.toString());
         return;
@@ -255,6 +258,8 @@ public class DbSession implements WebSocket.Listener {
           .setPrice(price)
           .setVolume(vol)
           .setSide(side)
+          .setChange(change)
+          .setChangePercent(changePercent)
           .build();
 
       Envelope env = Envelope.newBuilder()
@@ -389,5 +394,14 @@ public class DbSession implements WebSocket.Listener {
     if (s.equals("01") || s.equals("1") || s.equalsIgnoreCase("B") || s.equalsIgnoreCase("BUY")  || s.equals("+")) return "B";
     if (s.equals("02") || s.equals("2") || s.equalsIgnoreCase("S") || s.equalsIgnoreCase("SELL") || s.equals("-")) return "S";
     return "U";
+  }
+
+  
+  private String addChangePrefix(String prdyVrssSign, String prdyCtrt) {
+    if (prdyVrssSign.equals("1") || prdyVrssSign.equals("2")) {
+      return "+".concat(prdyCtrt);
+    } else {
+      return prdyCtrt;
+    }
   }
 }
