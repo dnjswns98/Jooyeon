@@ -19,6 +19,9 @@ export class WsClient {
     // ✅ 구독 상태
     this.subs = new Map()
 
+    // ✅ RAW 채널 구독 상태
+    this.rawChannels = new Set()
+
     // ✅ 연결 중(pending) 소켓들을 모두 추적 → 타임아웃/재시도 전에 전부 닫아버림
     this.inflight = new Set()
     this.connectPromise = null
@@ -47,6 +50,8 @@ export class WsClient {
 
       try {
         localWs = new WebSocket(this.url)
+        // RAW 바이너리 수신 지원
+        localWs.binaryType = 'arraybuffer'
       } catch (e) {
         this.connecting = false
         bus.emit('error', e?.message || 'ws create failed')
@@ -77,11 +82,24 @@ export class WsClient {
         bus.emit('open')
         this.startPing()
         this.resubscribeAll()
+        this.resubscribeRaw()
         resolve(true)
       }
 
       localWs.onmessage = (ev) => {
         try {
+          // === 바이너리 프레임: RAW ===
+          if (typeof ev.data !== 'string') {
+            let buf
+            if (ev.data instanceof ArrayBuffer) buf = new Uint8Array(ev.data)
+            else if (ev.data && typeof ev.data.arrayBuffer === 'function') {
+              ev.data.arrayBuffer().then(ab => bus.emit('raw', new Uint8Array(ab))).catch(()=>{})
+              return
+            }
+            if (buf) bus.emit('raw', buf)
+            return
+          }
+
           const fixed = String(ev.data).replace(/}\s*{/g, '}\n{')
 
           const looksLikeOrderbook = (o) => {
@@ -293,6 +311,21 @@ export class WsClient {
   resubscribeAll() {
     for (const [sym, opt] of this.subs.entries()) {
       this.sendSubscribe(sym, opt.timeframes, opt.ticks, opt.orderbook)
+    }
+  }
+
+  // === RAW 채널 구독 ===
+  subscribeRaw(channels = ['trades','quotes']) {
+    channels.forEach(c => this.rawChannels.add(c))
+    this.send({ op: 'subscribe_raw', channels: Array.from(this.rawChannels) })
+  }
+  unsubscribeRaw(channels = []) {
+    channels.forEach(c => this.rawChannels.delete(c))
+    this.send({ op: 'unsubscribe_raw', channels })
+  }
+  resubscribeRaw() {
+    if (this.rawChannels.size > 0) {
+      this.send({ op: 'subscribe_raw', channels: Array.from(this.rawChannels) })
     }
   }
 

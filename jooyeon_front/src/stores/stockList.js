@@ -71,55 +71,45 @@ export const useStockListStore = defineStore('stockList', {
 
       this.socket.onopen = () => {
         console.log('WebSocket connected for stock list.');
-        const symbols = this.stocks.map(s => s.stockCode).filter(Boolean);
-          if (symbols.length > 0) {
-            // 서버 프로토콜에 맞춰 수정하세요.
-            // 예: {type:'subscribe', channel:'tick', symbols:[...]}
-            this.socket.send(JSON.stringify({
-              type: 'subscribe',
-              channel: 'tick',
-              symbols,
-              // 필요시 배치 옵션 등
-            }));
-          }
+        // push-gw에서 raw 메시지를 구독 (특별한 구독 메시지 없이 바로 수신)
       };
 
       this.socket.onmessage = (event) => {
         try {
-          const payload = JSON.parse(event.data);
-          const msgs = Array.isArray(payload) ? payload : [payload]; // ✅ 배치/단일 모두 지원
-          const stockMap = new Map(this.stocks.map(s => [s.stockCode, s]));
-
-          for (const m of msgs) {
-            if (!m || typeof m !== 'object') continue;
-            if (String(m.type || '').toLowerCase() !== 'tick') continue; // 리스트는 tick만 사용
-
-            const code = m.symbol;
-            const item = stockMap.get(code);
-            if (!item) continue;
-
-            const price = Number(m.price);
-            if (!Number.isFinite(price)) continue;
-
-            // 변화/변화% 우선: 서버가 주면 그대로, 없으면 0 처리(또는 필요시 계산)
-            const chg  = Number(m.change ?? 0);
-            let chgPct = m.changePercent;
-            if (chgPct == null) {
-              // 백엔드가 changePercent 미포함이면, 대체로 0.00으로
-              // (참고: 기준가가 있으면 여기서 계산 가능)
-              chgPct = '0.00';
-            } else {
-              chgPct = typeof chgPct === 'number' ? chgPct.toFixed(2) : String(chgPct);
-            }
-
-            // ✅ Pinia 반영
-            item.price = price;
-            item.change = chg;
-            item.changePercent = chgPct;
-            item.isPositive = chg >= 0;
-            // 스파크라인은 가격 넣기
-            item.sparklineData = [...item.sparklineData.slice(1), item.price];
+          // push-gw에서 보내는 raw 메시지 파싱
+          const envelope = JSON.parse(event.data);
+          
+          // Envelope의 Trade만 처리
+          if (!envelope || envelope.type !== 'Trade') {
+            return;
           }
+
+          const trade = envelope.payload;
+          if (!trade || !trade.stockCode) {
+            return;
+          }
+
+          const stockMap = new Map(this.stocks.map(s => [s.stockCode, s]));
+          const item = stockMap.get(trade.stockCode);
+          if (!item) return;
+
+          const price = Number(trade.price);
+          if (!Number.isFinite(price)) return;
+
+          // 이전 가격과 비교하여 변화량 계산
+          const prevPrice = item.price || price;
+          const change = price - prevPrice;
+          const changePercent = prevPrice !== 0 ? ((change / prevPrice) * 100).toFixed(2) : '0.00';
+
+          // ✅ Pinia 반영
+          item.price = price;
+          item.change = change;
+          item.changePercent = changePercent;
+          item.isPositive = change >= 0;
+          
+          // 스파크라인 데이터 업데이트 (최신 20개 유지)
+          item.sparklineData = [...item.sparklineData.slice(1), price / 1000]; // 천원 단위로 정규화
+          
         } catch (e) {
           console.error('Error processing WebSocket message:', e);
         }
