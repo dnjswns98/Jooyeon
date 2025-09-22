@@ -8,26 +8,18 @@
           <div v-if="loading" class="hint">불러오는 중…</div>
           <div v-else-if="error" class="hint error">에러: {{ error }}</div>
 
-          <InfoTabs @tab-change="handleTabChange" />
-          
-          <div v-if="activeTab === '차트·호가'">
-            <StockChart 
-              ref="chartRef"
-              :key="`c:${symbol}:${timeframe}`"
-              :symbol="symbol"
-              v-model:timeframe="timeframe" />
-            <DailyPriceTable :symbol="stockData.stockCode" />
-          </div>
-          <div v-if="activeTab === '뉴스·공시'">
-            <StockNews :stock-code="stockData.stockCode" />
-          </div>
-          <!-- '종목 정보' 탭에 대한 컨텐츠는 여기에 추가할 수 있습니다. -->
-
+          <InfoTabs />
+          <StockChart 
+            ref="chartRef"
+            :key="`c:${symbol}:${timeframe}`"
+            :symbol="symbol"
+            v-model:timeframe="timeframe" />
+          <DailyPriceTable :symbol="stockData.stockCode" />
         </div>
       </div>
       <div class="order">
         <OrderBook :data="orderbookData" />
-        <OrderPanel :stock-code="stockData.stockCode" />
+        <OrderPanel :symbol="stockData.stockCode" />
       </div>
     </div>
 
@@ -40,6 +32,7 @@
 import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { WsClient, bus } from '@/lib/ws/ws.js'
+import { tryDecodeEnvelope, tryDecodeCandle } from '@/lib/ws/proto.js'
 import { useStockStore } from '@/stores/stock/stockInfo'
 import { getStock } from '@/api/stock/stockInfoApi.js'
 
@@ -49,16 +42,10 @@ import StockChart from '@/components/stock/StockChart.vue'
 import DailyPriceTable from '@/components/stock/DailyPriceTable.vue'
 import OrderPanel from '@/components/stock/OrderPanel.vue'
 import OrderBook from '@/components/stock/OrderBook.vue'
-
+import SideBar from '@/components/stock/SideBar.vue'
 import FooterBar from '@/components/stock/FooterBar.vue'
-import StockNews from '@/components/stock/StockNews.vue'; // Import new component
 
 const chartRef = ref(null)
-const activeTab = ref('차트·호가'); // Active tab state
-
-const handleTabChange = (tabName) => {
-  activeTab.value = tabName;
-};
 
 // ✅ 아이콘 URL 생성기
 function makeIconUrl(code, size = 50) {
@@ -162,17 +149,11 @@ function normalizeOrderbook(msg) {
   const bestBid = bids.length ? bids[0].price : null
   const mid = (Number.isFinite(bestAsk) && Number.isFinite(bestBid)) ? Math.round((bestAsk + bestBid) / 2) : (bestBid ?? bestAsk ?? 0)
 
-  // cp 존재 여부 판별 (숫자나 객체에 유효 필드가 있으면 실제 현재가로 간주)
-  const cpPriceRaw = (cp && (typeof cp === 'object')) ? (cp.price ?? cp.p) : (typeof cp === 'number' ? cp : undefined)
-  const hasRealCp = Number.isFinite(Number(cpPriceRaw ?? (msg.last ?? msg.close ?? msg.c)))
-  const resolvedPrice = hasRealCp ? Number(cpPriceRaw ?? msg.last ?? msg.close ?? msg.c) : Number(mid ?? 0)
-
   return {
     symbol: sym,
     currentPrice: {
-      price: resolvedPrice,
+      price: Number(cp.price ?? cp.p ?? msg.last ?? msg.close ?? msg.c ?? mid ?? 0),
       changePercent: Number(cp.changePercent ?? cp.chgPct ?? msg.changePercent ?? 0),
-      isSyntheticMid: !hasRealCp
     },
     asks: asks.slice(0, topN),
     bids: bids.slice(0, topN),
@@ -250,6 +231,8 @@ function reconnect() {
   client.value.connect().then(() => {
     // 연결되면 전부 구독 (캔들/틱/호가)
     resubscribe()
+    // RAW(Protobuf) 채널도 함께 구독 (trades/quotes/candles)
+    try { client.value.subscribeRaw(['trades','quotes','candles']) } catch {}
   })
 }
 
@@ -306,6 +289,83 @@ function resubscribe() {
   client.value.subscribe(symbol.value, [canonTf(timeframe.value)], true, true)
 }
 
+// RAW Protobuf 디코딩 (심볼 필터링 적용)
+function onRaw(buf) {
+  // buf: Uint8Array
+  
+  // 1) Envelope 시도 (trades/quotes 채널용)
+  const env = tryDecodeEnvelope(buf)
+  if (env && env.type) {
+    const t = String(env.type).toUpperCase()
+    
+    if (t === 'TRADE' && env.trade) {
+      // 현재 종목만 처리
+      if (env.trade.symbol !== symbol.value) return
+      handleTick({
+        symbol: env.trade.symbol,
+        ts: env.trade.ts,
+        price: env.trade.price,
+        volume: env.trade.volume,
+        side: env.trade.side,
+        change: env.trade.change,
+        changePercent: env.trade.changePercent,
+      })
+      return
+    }
+    if (t === 'QUOTE' && env.quote) {
+      // 현재 종목만 처리
+      if (env.quote.symbol !== symbol.value) return
+      handleOrderbook({
+        type: 'orderbook',
+        symbol: env.quote.symbol,
+        ts: env.quote.ts,
+        asks: [env.quote.ask],
+        askSzs: [env.quote.askSz],
+        bids: [env.quote.bid],
+        bidSzs: [env.quote.bidSz],
+        isSnapshot: true,
+      })
+      return
+    }
+    if (t === 'ORDERBOOK' && env.order_book_l5) {
+      // 현재 종목만 처리
+      if (env.order_book_l5.symbol !== symbol.value) return
+      handleOrderbook({
+        type: 'orderbook',
+        symbol: env.order_book_l5.symbol,
+        ts: env.order_book_l5.ts,
+        asks: env.order_book_l5.asks || [],
+        askSzs: env.order_book_l5.askSzs || [],
+        bids: env.order_book_l5.bids || [],
+        bidSzs: env.order_book_l5.bidSzs || [],
+        isSnapshot: !!env.order_book_l5.isSnapshot,
+      })
+      return
+    }
+  }
+
+  // 2) CandleUpdate 시도 (candles 채널용)
+  const cu = tryDecodeCandle(buf)
+  if (cu && cu.symbol) {
+    // 현재 종목만 처리
+    if (cu.symbol !== symbol.value) return
+    handleCandle({
+      type: 'candle',
+      symbol: cu.symbol,
+      tf: cu.timeframe,
+      windowStart: cu.windowStart,
+      windowEnd: cu.windowEnd,
+      open: cu.open,
+      high: cu.high,
+      low: cu.low,
+      close: cu.close,
+      volume: cu.volume,
+      isFinal: cu.isFinal,
+      wm: cu.wm,
+    })
+  }
+}
+
 watch(wsUrl, v => localStorage.setItem(LS_WS, v ?? ''))
 watch(timeframe, v => { localStorage.setItem(LS_TF, v ?? ''); resubscribe() })
 watch(symbol, pushUrl)
@@ -325,11 +385,8 @@ onMounted(() => {
   bus.on('close', onClose)
   bus.on('error', onError)
 
-  // ✅ 실시간 캔들/틱은 부모가 모두 받음 → 차트로 전달
-  bus.on('candle', handleCandle)
-  bus.on('tick',   handleTick)
-  // ✅ 호가 갱신 처리
-  bus.on('orderbook', handleOrderbook)
+  // ✅ RAW(Protobuf) 디코딩 → 기존 핸들러로 전달
+  bus.on('raw', onRaw)
 })
 
 onBeforeUnmount(() => {
@@ -337,9 +394,7 @@ onBeforeUnmount(() => {
   if (stockVueHandlers.open)  bus.off('open',  stockVueHandlers.open)
   if (stockVueHandlers.close) bus.off('close', stockVueHandlers.close)
   if (stockVueHandlers.error) bus.off('error', stockVueHandlers.error)
-  bus.off('candle', handleCandle)
-  bus.off('tick',   handleTick)
-  bus.off('orderbook', handleOrderbook)
+  bus.off('raw', onRaw)
   try { client.value?.destroy?.() } catch {}
 })
 
