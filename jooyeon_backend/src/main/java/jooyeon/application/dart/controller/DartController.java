@@ -1,7 +1,7 @@
 package jooyeon.application.dart.controller;
 
+import jooyeon.application.dart.service.DartClient;
 import jooyeon.application.stock.repository.StockRepository;
-import jooyeon.config.DartClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
