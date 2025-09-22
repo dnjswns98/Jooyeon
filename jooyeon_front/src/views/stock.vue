@@ -93,9 +93,7 @@ const ready = ref(false)
 const LS_WS = 'krw.ws'
 const LS_TF = 'krw.tf'
 
-// URL 쿼리 사용 안 함(깔끔한 주소 유지)
-const wsUrl = ref('ws://localhost:9001')
-// const wsUrl = ref('wss://j13d205a.p.ssafy.io/ws')
+
 const timeframe = ref(localStorage.getItem(LS_TF) || '1m')
 
 const symbolFromUrl = String(route.params.symbol ?? '').trim() || '005930'
@@ -231,7 +229,7 @@ function applySymbol() {
 function reconnect() {
   status.value = client.value ? 'reconnecting...' : 'connecting...'
   try { client.value?.destroy?.() } catch {}
-  client.value = new WsClient(wsUrl.value)
+  client.value = new WsClient()
   client.value.connect().then(() => {
     // 연결되면 전부 구독 (캔들/틱/호가)
     resubscribe()
@@ -438,7 +436,6 @@ function onRaw(buf) {
   }
 }
 
-watch(wsUrl, v => localStorage.setItem(LS_WS, v ?? ''))
 watch(timeframe, v => { localStorage.setItem(LS_TF, v ?? ''); resubscribe() })
 watch(symbol, pushUrl)
 

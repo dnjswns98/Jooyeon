@@ -6,8 +6,8 @@ const WS_READY = 1
 const CONNECT_TIMEOUT_MS = 4000  // ⏱️ 연결 타임아웃
 
 export class WsClient {
-  constructor(url) {
-    this.url = url
+  constructor() {
+    this.url = process.env.VITE_WS_URL;
     this.ws = null
     this.connected = false
     this.connecting = false
