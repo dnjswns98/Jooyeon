@@ -80,7 +80,7 @@ public class StockController {
     }
 
     @Operation(summary = "보유 주식 검색")
-    @GetMapping
+    @GetMapping("/holdings/search")
     public ResponseEntity<Page<HoldingResponseDto>> searchMyHoldings(
             @AuthenticationPrincipal CustomUserDetails user,
             @RequestParam(required = false) String q,

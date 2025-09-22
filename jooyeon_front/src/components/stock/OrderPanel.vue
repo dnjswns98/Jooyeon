@@ -1,120 +1,248 @@
-<template>
+'''<template>
   <div class="place-order-card">
-    <h2 class="card-title">주문하기</h2>
-
-    <div class="form-section">
-      <label class="form-label">주문 유형</label>
-      <div class="btn-group">
-        <button
-          :class="{ active: orderType === 'normal' }"
-          @click="orderType = 'normal'"
-        >일반 주문</button>
-        <button
-          :class="{ active: orderType === 'conditional' }"
-          @click="orderType = 'conditional'"
-        >조건 주문</button>
-      </div>
+    <div class="tabs">
+      <button :class="{ active: activeTab === 'buy' }" @click="setActiveTab('buy')">매수</button>
+      <button :class="{ active: activeTab === 'sell' }" @click="setActiveTab('sell')">매도</button>
+      <button :class="{ active: activeTab === 'pending' }" @click="setActiveTab('pending')">미체결</button>
     </div>
 
-    <div class="form-section">
-      <label class="form-label">구매 가격</label>
-      <div class="btn-group">
-        <button
-          :class="{ active: priceType === 'limit' }"
-          @click="priceType = 'limit'"
-        >지정가</button>
-        <button
-          :class="{ active: priceType === 'market' }"
-          @click="priceType = 'market'"
-        >시장가</button>
+    <!-- 매수/매도 탭 -->
+    <div v-if="activeTab === 'buy' || activeTab === 'sell'" class="order-form">
+      <div class="form-section">
+        <label class="form-label">주문 방식</label>
+        <div class="btn-group">
+          <button :class="{ active: priceType === 'limit' }" @click="setPriceType('limit')">지정가</button>
+          <div class="tooltip-container">
+            <button :class="{ active: priceType === 'market' }" @click="setPriceType('market')">시장가</button>
+            <div class="tooltip">시장가 주문은 현재가 기준 ±5% 범위 내에서 체결될 수 있습니다.</div>
+          </div>
+        </div>
       </div>
-      <div v-if="priceType === 'limit'" class="input-group">
-        <button @click="changePrice(-priceStep)" class="control-btn">-</button>
-        <input type="text" :value="formattedPrice" readonly class="price-input" />
-        <button @click="changePrice(priceStep)" class="control-btn">+</button>
+
+      <div class="form-section">
+        <label class="form-label">주문 가격</label>
+        <div v-if="priceType === 'limit'" class="input-group">
+          <button @click="changePrice(-priceStep)" class="control-btn">-</button>
+          <input type="text" :value="formattedPrice" readonly class="price-input" />
+          <button @click="changePrice(priceStep)" class="control-btn">+</button>
+        </div>
+        <div v-else class="market-price-display">
+          <span>시장가 ({{ formattedCurrentPrice }})</span>
+        </div>
       </div>
-    </div>
-    
-    <div class="form-section">
-      <label class="form-label">구매 수량</label>
-      <div class="input-group">
-        <button @click="changeQuantity(-1)" class="control-btn">-</button>
-        <input type="number" v-model="quantity" placeholder="수량 입력" class="quantity-input" />
-        <button @click="changeQuantity(1)" class="control-btn">+</button>
+      
+      <div class="form-section">
+        <label class="form-label">주문 수량</label>
+        <div class="input-group">
+          <button @click="changeQuantity(-1)" class="control-btn">-</button>
+          <input type="number" v-model="quantity" placeholder="수량 입력" class="quantity-input" />
+          <button @click="changeQuantity(1)" class="control-btn">+</button>
+        </div>
+        <div class="percentage-buttons">
+          <button @click="setQuantityByPercentage(10)">10%</button>
+          <button @click="setQuantityByPercentage(25)">25%</button>
+          <button @click="setQuantityByPercentage(50)">50%</button>
+          <button @click="setQuantityByPercentage(100)">최대</button>
+        </div>
       </div>
-      <div class="percent-group">
-        <button @click="setQuantityByPercent(0.1)">10%</button>
-        <button @click="setQuantityByPercent(0.25)">25%</button>
-        <button @click="setQuantityByPercent(0.5)">50%</button>
-        <button @click="setQuantityByPercent(1)">최대</button>
+
+      <div class="info-section">
+        <div v-if="activeTab === 'buy'" class="info-row">
+          <span>구매 가능 금액</span>
+          <span class="amount">{{ formatNumber(availableCash) }}원</span>
+        </div>
+        <div v-if="activeTab === 'sell'" class="info-row">
+          <span>보유 수량</span>
+          <span class="amount">{{ formatNumber(holdingQuantity) }}주</span>
+        </div>
+        <div class="info-row">
+          <span>총 주문 금액</span>
+          <span class="amount">{{ formatNumber(totalOrderAmount) }}원</span>
+        </div>
       </div>
+      
+      <button @click="handleOrder" class="submit-btn" :class="activeTab">
+        {{ activeTab === 'buy' ? '매수 주문' : '매도 주문' }}
+      </button>
     </div>
 
-    <div class="info-section">
-      <div class="info-row">
-        <span>구매 가능 금액</span>
-        <span class="amount">{{ formatNumber(availableFunds) }}원</span>
+    <!-- 미체결 탭 -->
+    <div v-if="activeTab === 'pending'" class="pending-orders">
+      <div v-if="pendingOrders.length === 0" class="no-orders">
+        미체결 내역이 없습니다.
       </div>
-      <div class="info-row">
-        <span>총 주문 금액</span>
-        <span class="amount">{{ formatNumber(totalOrderAmount) }}원</span>
-      </div>
+      <ul v-else class="order-list">
+        <li v-for="order in pendingOrders" :key="order.offerId" class="order-item">
+          <div class="order-info">
+            <span :class="order.type === 'BUY' ? 'buy' : 'sell'">{{ order.type === 'BUY' ? '매수' : '매도' }}</span>
+            <span>{{ formatNumber(order.price) }}원</span>
+            <span>{{ order.notTraded }}주</span>
+          </div>
+          <button @click="handleCancelOrder(order.offerId)" class="cancel-btn">취소</button>
+        </li>
+      </ul>
     </div>
-    
-    <button class="submit-btn">로그인하고 구매 예약하기</button>
 
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onMounted } from 'vue';
+import { useAuthStore } from '@/stores/auth';
+import { useToastStore } from '@/stores/toast';
+import { placeBuyOrder, placeSellOrder, getOpenOffers, cancelOrder } from '@/api/trading/tradingApi';
+import { useStockStore } from '@/stores/stock/stockInfo';
+import { useAccountStore } from '@/stores/account';
 
-// --- 상태 (State) ---
-const orderType = ref('normal'); // 'normal' | 'conditional'
-const priceType = ref('limit'); // 'limit' | 'market'
-const price = ref(343912);
-const quantity = ref(null);
-const availableFunds = ref(10000000); // 예시: 구매 가능 금액 1,000만원
-const priceStep = ref(100); // 가격 변경 단위
-
-// --- 계산된 속성 (Computed) ---
-// 가격을 통화 형식으로 변환
-const formattedPrice = computed(() => {
-  return `${price.value.toLocaleString('ko-KR')} 원`;
-});
-
-// 총 주문 금액 계산
-const totalOrderAmount = computed(() => {
-  if (priceType.value === 'market' || !quantity.value || quantity.value <= 0) {
-    return 0;
+const props = defineProps({
+  stockCode: {
+    type: String,
+    required: true
   }
-  return price.value * quantity.value;
 });
 
-// --- 메소드 (Methods) ---
-const formatNumber = (num) => num.toLocaleString('ko-KR');
+const authStore = useAuthStore();
+const toastStore = useToastStore();
+const stockInfoStore = useStockStore();
+const accountStore = useAccountStore();
+
+const activeTab = ref('buy');
+const priceType = ref('limit'); // 'limit' or 'market'
+const price = ref(0); // For limit orders
+const quantity = ref(null);
+const priceStep = ref(100);
+const pendingOrders = ref([]);
+
+const availableCash = computed(() => accountStore.availableCash);
+const holdingForStock = computed(() => accountStore.getHoldingByStockCode(props.stockCode));
+const holdingQuantity = computed(() => holdingForStock.value?.quantity || 0);
+
+const currentMarketPrice = computed(() => stockInfoStore.stock?.closePrice || 0);
+
+watch(currentMarketPrice, (newPrice) => {
+  if (price.value === 0) { // Initialize price only once
+    price.value = newPrice;
+  }
+}, { immediate: true });
+
+const orderPrice = computed(() => {
+  return priceType.value === 'market' ? currentMarketPrice.value : price.value;
+});
+
+const formattedPrice = computed(() => `${price.value.toLocaleString('ko-KR')} 원`);
+const formattedCurrentPrice = computed(() => `${currentMarketPrice.value.toLocaleString('ko-KR')} 원`);
+const totalOrderAmount = computed(() => {
+  if (!quantity.value || quantity.value <= 0) return 0;
+  return orderPrice.value * quantity.value;
+});
+
+const formatNumber = (num) => num ? num.toLocaleString('ko-KR') : '0';
 
 const changePrice = (amount) => {
   const newPrice = price.value + amount;
-  if (newPrice > 0) {
-    price.value = newPrice;
-  }
+  if (newPrice > 0) price.value = newPrice;
 };
 
 const changeQuantity = (amount) => {
   const newQuantity = (quantity.value || 0) + amount;
-   if (newQuantity >= 0) {
-    quantity.value = newQuantity;
+  if (newQuantity >= 0) quantity.value = newQuantity;
+};
+
+const setPriceType = (type) => {
+  priceType.value = type;
+  if (type === 'market') {
+    price.value = currentMarketPrice.value;
   }
 };
 
-const setQuantityByPercent = (percent) => {
-  if (price.value > 0) {
-    const maxQuantity = Math.floor(availableFunds.value / price.value);
-    quantity.value = Math.floor(maxQuantity * percent);
+const setQuantityByPercentage = (percentage) => {
+  const percent = percentage / 100;
+  if (activeTab.value === 'buy') {
+    if (orderPrice.value > 0) {
+      quantity.value = Math.floor((availableCash.value * percent) / orderPrice.value);
+    }
+  } else { // 'sell'
+    quantity.value = Math.floor(holdingQuantity.value * percent);
   }
 };
 
+const setActiveTab = (tab) => {
+  activeTab.value = tab;
+  if (tab === 'pending' && authStore.isLoggedIn) {
+    fetchOpenOffers();
+  }
+};
+
+const fetchOpenOffers = async () => {
+  if (!props.stockCode || !authStore.isLoggedIn) return;
+  try {
+    const response = await getOpenOffers(props.stockCode);
+    pendingOrders.value = response.data;
+  } catch (error) {
+    console.error('미체결 내역 조회 실패:', error);
+    toastStore.showToast('미체결 내역을 불러오는 데 실패했습니다.', 'error');
+  }
+};
+
+const handleOrder = async () => {
+  if (!authStore.isLoggedIn) {
+    toastStore.showToast('로그인이 필요합니다.', 'error');
+    return;
+  }
+  if (!quantity.value || quantity.value <= 0) {
+    toastStore.showToast('주문 수량을 입력해주세요.', 'error');
+    return;
+  }
+
+  const orderData = {
+    stockCode: props.stockCode,
+    quantity: quantity.value,
+    price: orderPrice.value, // Use computed orderPrice
+  };
+
+  try {
+    if (activeTab.value === 'buy') {
+      await placeBuyOrder(orderData.stockCode, orderData.quantity, orderData.price);
+      toastStore.showToast('매수 주문이 접수되었습니다.', 'success');
+    } else {
+      await placeSellOrder(orderData.stockCode, orderData.quantity, orderData.price);
+      toastStore.showToast('매도 주문이 접수되었습니다.', 'success');
+    }
+    quantity.value = null;
+    // Refresh account data after order
+    await accountStore.fetchAccount();
+    await accountStore.fetchHoldings();
+  } catch (error) {
+    console.error('주문 실패:', error);
+    toastStore.showToast(error.response?.data?.message || '주문 처리 중 오류가 발생했습니다.', 'error');
+  }
+};
+
+const handleCancelOrder = async (offerId) => {
+  try {
+    await cancelOrder(offerId);
+    toastStore.showToast('주문이 취소되었습니다.', 'success');
+    fetchOpenOffers(); // Refresh list
+    // Refresh account data after cancellation
+    await accountStore.fetchAccount();
+  } catch (error) {
+    console.error('주문 취소 실패:', error);
+    toastStore.showToast(error.response?.data?.message || '주문 취소 중 오류가 발생했습니다.', 'error');
+  }
+};
+
+watch(activeTab, (newTab) => {
+  if (newTab === 'pending' && authStore.isLoggedIn) {
+    fetchOpenOffers();
+  }
+});
+
+onMounted(() => {
+  if (authStore.isLoggedIn) {
+    accountStore.fetchAccount();
+    accountStore.fetchHoldings();
+  }
+});
 </script>
 
 <style scoped>
@@ -124,12 +252,31 @@ const setQuantityByPercent = (percent) => {
   border-radius: 16px;
   padding: 24px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  flex: 2;
 }
-.card-title {
-  font-size: 22px;
+.tabs {
+  display: flex;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #dee2e6;
+}
+.tabs button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  background-color: transparent;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #868e96;
+  border-bottom: 2px solid transparent;
+}
+.tabs button.active {
+  color: #212529;
   font-weight: 600;
-  margin: 0 0 24px 0;
+  border-bottom-color: #212529;
+}
+.order-form, .pending-orders {
+  display: flex;
+  flex-direction: column;
 }
 .form-section {
   margin-bottom: 24px;
@@ -153,31 +300,39 @@ const setQuantityByPercent = (percent) => {
   cursor: pointer;
   transition: all 0.2s;
 }
-.btn-group button:first-child {
-  border-radius: 8px 0 0 8px;
-  border-right: none;
+.btn-group button:first-child { border-radius: 8px 0 0 8px; border-right: none; }
+.btn-group .tooltip-container { flex: 1; position: relative; }
+.btn-group .tooltip-container button { width: 100%; border-radius: 0 8px 8px 0; }
+
+.tooltip-container .tooltip {
+  visibility: hidden;
+  width: 220px;
+  background-color: #555;
+  color: #fff;
+  text-align: center;
+  border-radius: 6px;
+  padding: 8px;
+  position: absolute;
+  z-index: 1;
+  bottom: 125%;
+  left: 50%;
+  margin-left: -110px;
+  opacity: 0;
+  transition: opacity 0.3s;
+  font-size: 12px;
 }
-.btn-group button:last-child {
-  border-radius: 0 8px 8px 0;
-}
+.tooltip-container:hover .tooltip { visibility: visible; opacity: 1; }
+
 .btn-group button.active {
-  background-color: #4c6ef5;
-  color: white;
-  border-color: #4c6ef5;
-}
-/* 두 번째 버튼 그룹 활성 스타일 오버라이드 */
-.form-section:nth-of-type(2) .btn-group button.active {
   background-color: #fff;
   color: #343a40;
   border-color: #495057;
   font-weight: 600;
 }
-
 .input-group {
   display: flex;
   align-items: center;
   width: 100%;
-  margin-top: 12px;
   border: 1px solid #dee2e6;
   border-radius: 8px;
   overflow: hidden;
@@ -197,33 +352,38 @@ const setQuantityByPercent = (percent) => {
   font-size: 16px;
   padding: 12px 0;
   width: 100%;
-  -moz-appearance: textfield; /* Firefox */
+  -moz-appearance: textfield;
 }
+.market-price-display {
+    padding: 12px 0;
+    text-align: center;
+    font-size: 16px;
+    color: #343a40;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+}
+.percentage-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.percentage-buttons button {
+  background: #F7F8FA;
+  border: 1px solid #E4E5E7;
+  border-radius: 6px;
+  padding: 8px;
+  cursor: pointer;
+  transition: background-color .2s;
+}
+.percentage-buttons button:hover { background-color: #eef2ff; }
+
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-
-
-.percent-group {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 12px;
-  gap: 8px;
-}
-.percent-group button {
-  flex: 1;
-  background-color: #f1f3f5;
-  border: 1px solid #f1f3f5;
-  border-radius: 8px;
-  padding: 10px;
-  font-size: 14px;
-  cursor: pointer;
-}
-.info-section {
-  margin: 32px 0;
-}
+.info-section { margin: 24px 0; }
 .info-row {
   display: flex;
   justify-content: space-between;
@@ -231,20 +391,18 @@ input::-webkit-inner-spin-button {
   color: #495057;
   margin-bottom: 12px;
 }
-.info-row .amount {
-  font-weight: 600;
-  color: #212529;
-}
-
-.submit-btn {
-  width: 100%;
-  background-color: #fa5252;
-  color: white;
-  border: none;
-  border-radius: 8px;
-  padding: 16px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-}
+.info-row .amount { font-weight: 600; color: #212529; }
+.submit-btn { width: 100%; color: white; border: none; border-radius: 8px; padding: 16px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color .2s; }
+.submit-btn.buy { background-color: #D64545; }
+.submit-btn.buy:hover { background-color: #b83b3b; }
+.submit-btn.sell { background-color: #4575D6; }
+.submit-btn.sell:hover { background-color: #3a62b3; }
+.pending-orders .no-orders { text-align: center; padding: 40px 0; color: #868e96; }
+.order-list { list-style: none; padding: 0; margin: 0; }
+.order-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 8px; border-bottom: 1px solid #f1f3f5; }
+.order-info { display: flex; align-items: center; gap: 16px; font-size: 15px; }
+.order-info .buy { color: #D64545; font-weight: 600; }
+.order-info .sell { color: #4575D6; font-weight: 600; }
+.cancel-btn { background-color: #f1f3f5; border: 1px solid #dee2e6; color: #495057; font-size: 13px; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
 </style>
+'''

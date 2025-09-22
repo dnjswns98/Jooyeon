@@ -1,0 +1,29 @@
+import http from '../axios';
+
+// 주식 매수 주문
+export const placeBuyOrder = (stockCode, quantity, price) => {
+  return http.post('/api/v1/trading/buy', {
+    stockCode,
+    quantity,
+    price,
+  });
+};
+
+// 주식 매도 주문
+export const placeSellOrder = (stockCode, quantity, price) => {
+  return http.post('/api/v1/trading/sell', {
+    stockCode,
+    quantity,
+    price,
+  });
+};
+
+// 특정 종목의 미체결 주문 내역 조회
+export const getOpenOffers = (stockCode) => {
+  return http.get(`/api/v1/trading/offers/open/${stockCode}`);
+};
+
+// 주문 취소
+export const cancelOrder = (offerId) => {
+  return http.patch(`/api/v1/trading/${offerId}`);
+};

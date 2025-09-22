@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 
 // Base64-url decoding function
@@ -28,6 +28,8 @@ export const useAuthStore = defineStore('auth', () => {
     const accessToken = ref(localStorage.getItem('accessToken') || null);
     const refreshToken = ref(localStorage.getItem('refreshToken') || null);
     const nickname = ref(null);
+
+    const isLoggedIn = computed(() => !!accessToken.value);
 
     if (accessToken.value) {
         const decoded = decodeJwt(accessToken.value);
@@ -64,5 +66,5 @@ export const useAuthStore = defineStore('auth', () => {
         accessToken.value = newAccessToken;
     }
 
-    return { accessToken, refreshToken, nickname, login, logout, setAccessToken };
+    return { accessToken, refreshToken, nickname, isLoggedIn, login, logout, setAccessToken };
 });
