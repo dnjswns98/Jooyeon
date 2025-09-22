@@ -1,4 +1,4 @@
-package com.example.ingester;
+package com.jooyeon.ingester;
 
 import java.io.IOException;
 import java.nio.file.*;

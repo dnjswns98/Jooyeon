@@ -1,10 +1,24 @@
-package com.example.ingester;
+package com.jooyeon.ingester;
 
 import org.apache.kafka.clients.producer.*;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Autowired;
+import com.jooyeon.ingester.config.AppProperties;
 import java.util.Properties;
 
+@Configuration
 public class KafkaFactory {
+  
+  @Autowired
+  private AppProperties appProperties;
+  
+  @Bean
+  public KafkaProducer<String, byte[]> kafkaProducer() {
+    return binaryProducer(appProperties.kafka().bootstrap());
+  }
+  
   public static KafkaProducer<String, byte[]> binaryProducer(String bootstrap) {
     Properties p = new Properties();
     p.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
@@ -18,3 +32,4 @@ public class KafkaFactory {
     return new KafkaProducer<>(p);
   }
 }
+

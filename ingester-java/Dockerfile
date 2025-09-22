@@ -1,14 +1,15 @@
 # ---- Build stage ----
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM gradle:8.5-jdk17-alpine AS build
 WORKDIR /build
-COPY pom.xml .
+COPY build.gradle settings.gradle gradlew gradlew.bat ./
+COPY gradle gradle
 COPY src ./src
-RUN mvn -B -DskipTests package
+RUN gradle bootJar --no-daemon
 
 # ---- Runtime stage ----
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
-COPY --from=build /build/target/ingester.jar /app/app.jar
+COPY --from=build /build/build/libs/ingester.jar /app/app.jar
 # 런타임 환경변수 예시 (compose에서 override)
 ENV KAFKA_BOOTSTRAP=kafka:9092 \
     KAFKA_TOPIC_TRADES=ticks.trades.krw \
