@@ -7,6 +7,8 @@ from app.core.config import settings
 import logging
 import html
 from app.services.sentiment.simple_sentiment_service import get_sentiment_service
+from app.services.news.naver_image_search import get_image_search_service
+
 
 class NaverNewsSearchService:
     """네이버 뉴스 검색 서비스"""
@@ -16,6 +18,7 @@ class NaverNewsSearchService:
         self.client_secret = settings.NAVER_CLIENT_SECRET
         self.search_url = settings.NAVER_SEARCH_URL
         self.sentiment_service = get_sentiment_service()
+        self.image_search_service = get_image_search_service()
 
     async def search_news(self, company_name: str, max_results: int = 20) -> List[Dict[str, Any]]:
         """
@@ -59,21 +62,16 @@ class NaverNewsSearchService:
             return []
 
     async def _parse_news_results(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        """네이버 뉴스 검색 결과 파싱"""
+        """네이버 뉴스 검색 결과 파싱 (이미지 검색 포함)"""
         parsed_news: List[Dict[str, Any]] = []
 
+        # 1단계: 기본 뉴스 데이터 파싱
+        news_data_list = []
         for item in items:
-            logging.debug(f"Processing item: {item}")
             title = self._remove_html_tags(item.get('title', ''))
             description = self._remove_html_tags(item.get('description', ''))
             raw_pub_date = item.get('pubDate')
-            logging.debug(f"Raw pubDate from API: {raw_pub_date}")
             normalized_pub_date = self._normalize_pub_date(raw_pub_date)
-            sentiment = await asyncio.to_thread(
-                self.sentiment_service.analyze_news_content,
-                title,
-                description
-            )
 
             news_data = {
                 'title': title,
@@ -81,9 +79,32 @@ class NaverNewsSearchService:
                 'pubDate': normalized_pub_date.isoformat(),
                 'source_pub_date': item.get('pubDate', ''),
                 'link': item.get('originallink', item.get('link', '')),
-                'image_url': item.get('thumbnail', settings.TEST_IMAGE_URL),
-                'sentiment': sentiment
+                'image_url': settings.TEST_IMAGE_URL,  # 기본값 설정
             }
+            news_data_list.append(news_data)
+
+        # 2단계: 감정 분석만 수행 (이미지 검색은 중복 제거 후 수행)
+        sentiment_tasks = [
+            asyncio.to_thread(
+                self.sentiment_service.analyze_news_content,
+                news['title'],
+                news['description']
+            )
+            for news in news_data_list
+        ]
+
+        # 감정 분석 비동기 실행
+        sentiment_results = await asyncio.gather(*sentiment_tasks, return_exceptions=True)
+
+        # 3단계: 감정 분석 결과 병합
+        for i, news_data in enumerate(news_data_list):
+            # 감정 분석 결과 설정
+            sentiment = sentiment_results[i]
+            if not isinstance(sentiment, Exception):
+                news_data['sentiment'] = sentiment
+            else:
+                news_data['sentiment'] = 'positive'  # 기본값
+
             parsed_news.append(news_data)
 
         return parsed_news
@@ -96,7 +117,7 @@ class NaverNewsSearchService:
 
     def _normalize_pub_date(self, value: str) -> datetime:
         if not value:
-            logging.error(f"Empty pubDate value received - this should not happen")
+            logging.error("Empty pubDate value received - this should not happen")
             return datetime.min.replace(tzinfo=timezone.utc)
 
         cleaned = value.strip()
@@ -117,12 +138,12 @@ class NaverNewsSearchService:
                 parsed = parsedate_to_datetime(value)  # 원본 값 사용
                 logging.debug(f"RFC2822 format parsing successful: {parsed.isoformat()}")
             except Exception as rfc_error:
-                logging.error(f"CRITICAL: ALL PARSING FAILED")
+                logging.error("CRITICAL: ALL PARSING FAILED")
                 logging.error(f"  Original: '{value}'")
                 logging.error(f"  ISO candidate: '{iso_candidate}'")
                 logging.error(f"  ISO error: {iso_error}")
                 logging.error(f"  RFC error: {rfc_error}")
-                logging.error(f"  RETURNING datetime.min - THIS CAUSES 0001-01-01")
+                logging.error("  RETURNING datetime.min - THIS CAUSES 0001-01-01")
                 return datetime.min.replace(tzinfo=timezone.utc)
 
         # 타임존 정규화

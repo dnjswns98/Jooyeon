@@ -3,10 +3,10 @@
 애플리케이션 설정 관리
 """
 
-import os
 from typing import List
 from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
+
 
 class Settings(BaseSettings):
     """애플리케이션 설정"""
@@ -51,11 +51,20 @@ class Settings(BaseSettings):
     # 네이버 뉴스 검색 API 설정
     NAVER_CLIENT_ID: str
     NAVER_CLIENT_SECRET: str
+    NAVER_CLIENT_ID2: str  # 이미지 검색용 별도 API 키
+    NAVER_CLIENT_SECRET2: str  # 이미지 검색용 별도 API 키
     NAVER_SEARCH_URL: str = "https://openapi.naver.com/v1/search/news.json"
     STATIC_FILES_PATH: str = "app/data/static"
     STATIC_URL_PATH: str = "/static"
     PUBLIC_BASE_URL: str = "http://localhost:9000"
     TEST_IMAGE_URL: str = "http://localhost:9000/static/newtitle.png"
+
+    # 이미지 검색 설정
+    IMAGE_SEARCH_STRATEGY: str = "cached"  # realtime, cached, background, fallback
+    IMAGE_CACHE_TTL: int = 3600 * 24 * 7   # 7일
+    IMAGE_SEARCH_TIMEOUT: int = 5          # 5초
+    IMAGE_SEARCH_MAX_CONCURRENT: int = 10  # 동시 요청 수
+    IMAGE_SEARCH_RATE_LIMIT: int = 200     # 분당 요청 수
 
     # OpenAI/GMS 설정
     GMS_API_KEY: str

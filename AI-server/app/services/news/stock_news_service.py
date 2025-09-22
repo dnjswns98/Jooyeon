@@ -1,7 +1,8 @@
 import chromadb
 import time
 import hashlib
-from typing import List, Dict, Any
+import asyncio
+from typing import List, Dict, Any, Optional
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from app.core.config import settings
@@ -81,14 +82,16 @@ class StockNewsService:
             return []
 
     def save_unique_news(self, company_name: str, news_list: List[Dict[str, Any]]) -> int:
-        """중복을 제거하며 뉴스 저장"""
+        """중복을 제거하며 뉴스 저장 (기존 메소드, 호환성 유지)"""
+        return asyncio.run(self.save_unique_news_with_images(company_name, news_list))
+
+    async def save_unique_news_with_images(self, company_name: str, news_list: List[Dict[str, Any]]) -> int:
+        """중복 제거 후 이미지 검색하여 저장 (최적화된 버전)"""
         if not news_list:
             return 0
 
-        documents: List[str] = []
-        metadatas: List[Dict[str, Any]] = []
-        ids: List[str] = []
-
+        # 1단계: 중복 검사 및 신규 뉴스 필터링
+        new_news_items = []
         for news in news_list:
             normalized_pub_date = self._parse_pub_date(news.get("pubDate"))
             news_id = self._build_news_id(
@@ -98,21 +101,25 @@ class StockNewsService:
                 pub_date=normalized_pub_date.isoformat()
             )
 
-            document = f"{news['title']} {news['description']}"
-            metadata = {
-                "company_name": company_name,
-                "title": news["title"],
-                "description": news["description"],
-                "pubDate": normalized_pub_date.isoformat(),
-                "sentiment": news.get("sentiment", "positive"),
-                "link": news.get("link", ""),
-                "image_url": news.get("image_url", settings.TEST_IMAGE_URL),
-                "source_pub_date": news.get("source_pub_date", ""),
-                "created_at": time.time()
-            }
-
-            if self._news_exists(news_id):
+            if not self._news_exists(news_id):
+                news['_internal_id'] = news_id
+                news['_normalized_pub_date'] = normalized_pub_date
+                new_news_items.append(news)
+            else:
+                # 기존 뉴스는 메타데이터만 업데이트
                 try:
+                    document = f"{news['title']} {news['description']}"
+                    metadata = {
+                        "company_name": company_name,
+                        "title": news["title"],
+                        "description": news["description"],
+                        "pubDate": normalized_pub_date.isoformat(),
+                        "sentiment": news.get("sentiment", "positive"),
+                        "link": news.get("link", ""),
+                        "image_url": news.get("image_url", settings.TEST_IMAGE_URL),
+                        "source_pub_date": news.get("source_pub_date", ""),
+                        "created_at": time.time()
+                    }
                     self.stock_news_collection.update(
                         ids=[news_id],
                         metadatas=[metadata],
@@ -120,21 +127,68 @@ class StockNewsService:
                     )
                 except Exception as update_error:
                     logging.warning(f"Failed to update existing news metadata: {update_error}")
-                continue
+
+        if not new_news_items:
+            logging.info(f"모든 뉴스가 중복됨. 새로운 뉴스 없음 ({company_name})")
+            return 0
+
+        # 2단계: 신규 뉴스에 대해서만 이미지 검색
+        logging.info(f"신규 뉴스 {len(new_news_items)}개에 대해 이미지 검색 시작 ({company_name})")
+
+        image_search_tasks = [
+            self._search_single_image(news['title'])
+            for news in new_news_items
+        ]
+
+        image_results = await asyncio.gather(*image_search_tasks, return_exceptions=True)
+
+        # 3단계: 메타데이터 구성 및 저장
+        documents: List[str] = []
+        metadatas: List[Dict[str, Any]] = []
+        ids: List[str] = []
+
+        for i, news in enumerate(new_news_items):
+            # 이미지 URL 설정
+            image_url = settings.TEST_IMAGE_URL  # 기본값
+            if i < len(image_results) and isinstance(image_results[i], str) and image_results[i]:
+                image_url = image_results[i]
+
+            document = f"{news['title']} {news['description']}"
+            metadata = {
+                "company_name": company_name,
+                "title": news["title"],
+                "description": news["description"],
+                "pubDate": news['_normalized_pub_date'].isoformat(),
+                "sentiment": news.get("sentiment", "positive"),
+                "link": news.get("link", ""),
+                "image_url": image_url,  # 검색된 또는 기본 이미지 URL
+                "source_pub_date": news.get("source_pub_date", ""),
+                "created_at": time.time()
+            }
 
             documents.append(document)
             metadatas.append(metadata)
-            ids.append(news_id)
+            ids.append(news['_internal_id'])
 
-        if not ids:
-            return 0
-
+        # 4단계: ChromaDB 저장
         self.stock_news_collection.add(
             documents=documents,
             metadatas=metadatas,
             ids=ids
         )
-        return len(ids)
+
+        logging.info(f"신규 뉴스 {len(new_news_items)}개 저장 완료 (이미지 검색 포함)")
+        return len(new_news_items)
+
+    async def _search_single_image(self, title: str) -> Optional[str]:
+        """단일 뉴스 제목에 대한 이미지 검색"""
+        try:
+            from app.services.news.naver_image_search import get_image_search_service
+            image_service = get_image_search_service()
+            return await image_service.search_news_image(title)
+        except Exception as e:
+            logging.warning(f"이미지 검색 실패: {title[:30]}... - {e}")
+            return None
 
     def total_news_count(self) -> int:
         try:
