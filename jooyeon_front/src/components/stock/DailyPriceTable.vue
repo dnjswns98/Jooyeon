@@ -16,7 +16,7 @@
           </button>
         </div>
       </div>
-      <div class="sort-options">
+      <div class="sort-options" v-if="activeTab === 'daily'">
         <select v-model="sortKey">
           <option value="date">최신순</option>
           <option value="high">고가순</option>
@@ -26,7 +26,37 @@
       </div>
     </div>
 
-    <div class="table-container">
+    <!-- 실시간 탭 -->
+    <div v-if="activeTab === 'realtime'" class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>체결가</th>
+            <th>체결량 (주)</th>
+            <th>등락률</th>
+            <th>거래량 (주)</th>
+            <th>시간</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="trade in visibleTrades" :key="trade.id">
+            <td>{{ formatCurrency(trade.price) }}</td>
+            <td :class="getVolumeClass(trade.side)">{{ formatNumber(trade.volume) }}</td>
+            <td :class="getChangeClass(trade.changePercent)">{{ trade.changePercent }}%</td>
+            <td>{{ formatNumber(trade.totalVolume) }}</td>
+            <td>{{ trade.time }}</td>
+          </tr>
+          <tr v-if="props.realtimeTrades.length === 0">
+            <td colspan="5" style="text-align: center; color: #868e96; padding: 20px;">
+              실시간 체결 내역을 기다리는 중...
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 일별 탭 -->
+    <div v-else class="table-container">
       <table>
         <thead>
           <tr>
@@ -60,16 +90,36 @@
 <script setup>
 import { ref, computed } from 'vue';
 
+// Props
+const props = defineProps({
+  symbol: {
+    type: String,
+    required: true
+  },
+  realtimeTrades: {
+    type: Array,
+    default: () => []
+  }
+});
+
 const activeTab = ref('realtime');
 const sortKey = ref('date');
 
-// 샘플 데이터
+// 가상 스크롤링을 위한 computed (성능 최적화)
+const visibleTrades = computed(() => {
+  // 최대 50개만 DOM에 렌더링 (성능 향상)
+  return props.realtimeTrades.slice(0, 50);
+});
+
+// 일별 데이터
 const dailyData = ref([
-  { date: '08.27', close: 487936, change: -0.58, volume: 65519012, value: '32.2조원', open: 491202, high: 496017, low: 487308 },
-  { date: '08.25', close: 479298, change: -0.03, volume: 86670327, value: '41.2조원', open: 472000, high: 487298, low: 467600 },
-  { date: '08.24', close: 478500, change: +0.82, volume: 72000000, value: '34.8조원', open: 470000, high: 482000, low: 465000 },
-  { date: '08.23', close: 471200, change: +0.64, volume: 68220421, value: '31.5조원', open: 472100, high: 476200, low: 468000 },
-  { date: '08.22', close: 468900, change: -1.12, volume: 75100000, value: '35.0조원', open: 475000, high: 478000, low: 465500 },
+  { date: '09.22', close: 83800, change: +5.14, volume: 28863083, value: '2.4조원', open: 79900, high: 84000, low: 79900 },
+  { date: '09.19', close: 79900, change: -0.74, volume: 31825156, value: '2.6조원', open: 80800, high: 81800, low: 79600 },
+  { date: '09.18', close: 80600, change: +3.06, volume: 38295501, value: '3.1조원', open: 78400, high: 80600, low: 78300 },
+  { date: '09.17', close: 78400, change: -1.25, volume: 33470054, value: '2.6조원', open: 79600, high: 79700, low: 77100 },
+  { date: '09.16', close: 79600, change: +4.05, volume: 41433781, value: '3.2조원', open: 76300, high: 79600, low: 76300 },
+  { date: '09.15', close: 76300, change: +1.19, volume: 30964276, value: '2.4조원', open: 75400, high: 77600, low: 75300 },
+  { date: '09.12', close: 75300, change: +2.58, volume: 41419954, value: '3.1조원', open: 73400, high: 75600, low: 73100 },
 ]);
 
 // 정렬 로직
@@ -78,7 +128,6 @@ const sortedData = computed(() => {
   if (sortKey.value !== 'date') {
     data.sort((a, b) => b[sortKey.value] - a[sortKey.value]);
   }
-  // 'date'는 기본이 최신순이므로 별도 정렬 불필요
   return data;
 });
 
@@ -86,9 +135,14 @@ const sortedData = computed(() => {
 const formatNumber = (num) => num.toLocaleString('ko-KR');
 const formatCurrency = (num) => `${formatNumber(num)}원`;
 const getChangeClass = (change) => {
-  if (change > 0) return 'positive';
-  if (change < 0) return 'negative';
+  const numChange = typeof change === 'string' ? parseFloat(change.replace(/[+%]/g, '')) : change;
+  if (numChange > 0) return 'positive';
+  if (numChange < 0) return 'negative';
   return '';
+};
+const getVolumeClass = (side) => {
+  // 매수(buy) = 빨강(positive), 매도(sell) = 파랑(negative)
+  return side === 'buy' ? 'positive' : 'negative';
 };
 </script>
 
@@ -146,6 +200,14 @@ const getChangeClass = (change) => {
 
 .table-container {
   width: 100%;
+  max-height: 400px; /* 최대 높이 설정 */
+  overflow-y: auto; /* 세로 스크롤 활성화 */
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  /* 성능 최적화 */
+  will-change: scroll-position;
+  transform: translateZ(0); /* 하드웨어 가속 */
+  -webkit-overflow-scrolling: touch; /* iOS 스크롤 최적화 */
 }
 
 table {
@@ -161,11 +223,19 @@ th, td {
 }
 
 th {
-  display: none; /* 이미지에는 헤더가 없으므로 숨김. 필요시 display: table-cell; 로 변경 */
+  background-color: #f8f9fa;
+  font-weight: 600;
+  color: #495057;
+  border-bottom: 1px solid #dee2e6;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 tbody tr {
   border-bottom: 1px solid #f1f3f5;
+  /* 렌더링 최적화 */
+  contain: layout style;
 }
 
 td:first-child {
