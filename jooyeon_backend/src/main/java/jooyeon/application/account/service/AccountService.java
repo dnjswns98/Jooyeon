@@ -1,5 +1,6 @@
 package jooyeon.application.account.service;
 
+import jooyeon.application.account.dto.AccountResponseDto;
 import jooyeon.application.account.entity.Account;
 import jooyeon.application.account.repository.AccountRepository;
 import jooyeon.application.trading.entity.Offer.OfferStatus;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -55,7 +57,6 @@ public class AccountService {
         accountRepository.findById(userId).ifPresent(accountRepository::delete);
     }
 
-    @Transactional
     public void resetForUser(Long userId) {
         // 미체결 주문 상태 CANCELLED
         offerRepository.updateStatusByUserId(
@@ -71,5 +72,11 @@ public class AccountService {
         Account account = accountRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("계좌 없음"));
         account.reset(INITIAL_BALANCE);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<AccountResponseDto> getAccount(Long userId) {
+        return accountRepository.findById(userId)
+                .map(AccountResponseDto::new);
     }
 }

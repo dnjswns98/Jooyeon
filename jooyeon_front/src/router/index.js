@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuthStore } from '@/stores/auth';
 import game from "@/views/game.vue"
 import stock from "@/views/stock.vue"
 import Login from "@/views/Login.vue"
@@ -30,7 +31,7 @@ const router = createRouter({
       path: '/game',
       name: 'game',
       component: game,
-        meta :{hideSide : true}
+      meta: { hideSide: true},
     },
     {
       path : '/stock',
@@ -41,5 +42,7 @@ const router = createRouter({
     { path: '/stock/:symbol/order', name: 'order', component: stock },
   ],
 })
+
+
 
 export default router

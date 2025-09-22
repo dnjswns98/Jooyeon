@@ -27,7 +27,7 @@
       </div>
       <div class="order">
         <OrderBook :data="orderbookData" />
-        <OrderPanel :symbol="stockData.stockCode" />
+        <OrderPanel :stock-code="stockData.stockCode" />
       </div>
     </div>
 
@@ -49,7 +49,7 @@ import StockChart from '@/components/stock/StockChart.vue'
 import DailyPriceTable from '@/components/stock/DailyPriceTable.vue'
 import OrderPanel from '@/components/stock/OrderPanel.vue'
 import OrderBook from '@/components/stock/OrderBook.vue'
-import SideBar from '@/components/stock/SideBar.vue'
+
 import FooterBar from '@/components/stock/FooterBar.vue'
 import StockNews from '@/components/stock/StockNews.vue'; // Import new component
 

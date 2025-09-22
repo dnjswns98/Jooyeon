@@ -55,7 +55,9 @@ const uiStore = useUiStore();
 
   padding : 110px 0px 10px 0px;
 }
-
+.panel{
+  padding-right: 85px;
+}
 .main-content.panel-open {
   margin-right: 410px;
 }
