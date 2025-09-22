@@ -53,6 +53,10 @@ public class FastApiClient {
     public NewsSearchResponseDto searchNews(FastApiNewsSearchRequestDto body) {
         return postJson(newsPath, body, new TypeReference<>() {});
     }
+    
+    public Map<String, Object> chatbot(Map<String, Object> body) {
+        return postJson("/api/chatbot", body, new TypeReference<>() {});
+    }
 
     public <T> T postJson(String path, Object body, TypeReference<T> returnType) {
         final String raw;
