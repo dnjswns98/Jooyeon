@@ -1,4 +1,4 @@
-package jooyeon.config;
+package jooyeon.application.dart.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.ParameterizedTypeReference;
@@ -8,8 +8,6 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
-
-import jooyeon.application.dart.service.DartApiProperties;
 
 import java.net.URI;
 import java.util.Map;
