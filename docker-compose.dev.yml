@@ -129,19 +129,43 @@ services:
     volumes:
       - ./hdfs:/opt/conf:ro
 
-  ingester:
-    build: ingester-java
+  market-data-platform:
+    build: market-data-platform
+    container_name: market-data-platform
+    hostname: market-data-platform
     environment:
+      # Kafka Configuration
       - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_TOPIC_TRADES=ticks.trades.krw
+      - KAFKA_TOPIC_QUOTES=ticks.quotes.krw
+      
+      # Ingester Configuration (KIS/DB)
       - KIS_KEYS_JSON=/run/secrets/kis_keys.json
       - KIS_SYMBOLS_FILE=/run/secrets/kis.txt
       - DB_KEYS_JSON=/run/secrets/db_keys.json
       - DB_SYMBOLS_FILE=/run/secrets/db.txt
+      
+      # Candle API Configuration
+      - CANDLES_HDFS_URI=hdfs://hdfs-name:8020
+      - CANDLES_HDFS_ROOT=/lake/candles.krw
+      - CANDLES_TIMEZONE=Asia/Seoul
+      - CANDLES_DEFAULT_LOOKBACKDAYS=5
+      - CANDLES_DEFAULT_LIMIT=2000
+      
+      # Hadoop Configuration
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
     volumes:
+      # Secrets for ingester
       - ./secrets/kis_keys.json:/run/secrets/kis_keys.json:ro
       - ./secrets/db_keys.json:/run/secrets/db_keys.json:ro
       - ./secrets/kis.txt:/run/secrets/kis.txt:ro
       - ./secrets/db.txt:/run/secrets/db.txt:ro
+      # Hadoop configuration for candle API
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    ports:
+      - "${CANDLE_API_HOST_PORT}:${CANDLE_API_CONTAINER_PORT}"  # Candle API port
     depends_on:
       kafka:
         condition: service_healthy
@@ -209,30 +233,6 @@ services:
   push-gw-worker-5: { <<: *pushgw-worker }
   push-gw-worker-6: { <<: *pushgw-worker }
 
-  candle-api:
-    build: candle-api                    # candle-api 폴더에 Dockerfile 존재
-    container_name: candle-api
-    hostname: candle-api
-    environment:
-      # Spring Boot
-      - SERVER_PORT=8085
-      # Candle props (application.properties override 가능)
-      - CANDLES_HDFS_URI=hdfs://hdfs-name:8020
-      - CANDLES_HDFS_ROOT=/lake/candles.krw
-      - CANDLES_TIMEZONE=Asia/Seoul
-      - CANDLES_DEFAULT_LOOKBACKDAYS=5
-      - CANDLES_DEFAULT_LIMIT=2000
-      # Hadoop client 설정 (push-gw와 동일 패턴)
-      - HADOOP_CONF_DIR=/opt/conf
-      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
-    volumes:
-      - ./hdfs:/opt/conf:ro              # core-site.xml, hdfs-site.xml
-      - hadoop_client_jars:/opt/hadoop-lib:ro
-    depends_on:
-      hdfs-name:
-        condition: service_started
-    ports:
-      - "${CANDLE_API_HOST_PORT}:${CANDLE_API_CONTAINER_PORT}"
 
 networks:
   flink-net: {}
