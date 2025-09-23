@@ -69,7 +69,9 @@ class Settings(BaseSettings):
     # OpenAI/GMS 설정
     GMS_API_KEY: str
     GMS_BASE_URL: str
+    GMS_CLAUDE_URL: str
     OPENAI_GPT_MODEL: str
+    CLAUDE_MODEL: str
 
     CHATBOT_MAX_MESSAGE_LENGTH: int
     STOCK_DATA_PATH: str = "app/data/stock_data.json"

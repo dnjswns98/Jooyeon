@@ -16,13 +16,15 @@ from app.models.prediction.gru_model import MultiStockGRUReturns, create_model_f
 class GRUEngine:
     """실제 훈련된 GRU 모델을 사용한 주식 수익률 예측 엔진"""
     
-    def __init__(self):
+    def __init__(self, volatility_scale_factor: float = 3.0):
         self.settings = settings
         self.model = None
-        self.scaler_x = None  
-        self.scaler_y = None 
+        self.scaler_x = None
+        self.scaler_y = None
         self.config = None
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        # 🎯 변화율 조정 파라미터 추가
+        self.volatility_scale_factor = volatility_scale_factor
         self._load_model()
     
     def _load_model(self):
@@ -94,65 +96,70 @@ class GRUEngine:
             return 0.0
     
     def _convert_returns_to_ohlc(self, last_ohlc: Dict[str, float], returns: np.ndarray) -> Dict[str, float]:
-        """수익률을 실제 OHLC 가격으로 변환 (갭 로직 적용)"""
+        """개선된 수익률을 실제 OHLC 가격으로 변환 (다양성 증대 + OHLC 규칙 준수)"""
         high_return, low_return, open_return, close_return = returns
-
-        # 전날 Close가 다음날 Open이 되는 것이 일반적
         prev_close = last_ohlc["close"]
 
-        # 갭 계산 (뉴스나 특별한 상황에서만 갭 발생)
-        gap_adjustment = open_return / 100 * 0.3
-        next_open = prev_close * (1 + gap_adjustment)
+        next_open = prev_close
 
-        # Close는 Open 기준으로 계산
-        next_close = next_open * (1 + close_return / 100)
+        next_close = prev_close * (1 + close_return / 100)
 
-        # High/Low 계산 - 수익률을 절대값으로 제한하여 극단적 상황 방지
-        # High는 항상 상승 방향으로만 적용
-        high_adjustment = abs(high_return) / 100
-        potential_high = next_open * (1 + high_adjustment)
+        # High 계산: 양수면 상승, 음수면 기본값 사용
+        if high_return >= 0:
+            high_adjustment = high_return / 100
+            potential_high = max(next_open, next_close) * (1 + high_adjustment)
+        else:
+            # 음수일 때는 Open/Close 중 큰 값을 기본으로 사용
+            potential_high = max(next_open, next_close) * (1 + abs(high_return) / 200)
 
-        # Low는 항상 하락 방향으로만 적용
-        low_adjustment = abs(low_return) / 100
-        potential_low = next_open * (1 - low_adjustment)
+        # Low 계산: 음수면 하락, 양수면 기본값 사용
+        if low_return <= 0:
+            low_adjustment = abs(low_return) / 100
+            potential_low = min(next_open, next_close) * (1 - low_adjustment)
+        else:
+            # 양수일 때는 Open/Close 중 작은 값을 기본으로 사용
+            potential_low = min(next_open, next_close) * (1 - low_return / 200)
 
-        # OHLC 규칙을 엄격하게 적용
-        # 1. High는 Open, Close 중 최대값 이상
-        # 2. Low는 Open, Close 중 최소값 이하
-        # 3. High >= Low 보장
+        # OHLC 규칙 적용 전 기본값 설정
         max_oc = max(next_open, next_close)
         min_oc = min(next_open, next_close)
 
         next_high = max(max_oc, potential_high)
         next_low = min(min_oc, potential_low)
 
-        # CRITICAL: Open과 Close가 반드시 High와 Low 사이에 있어야 함
+        # CRITICAL: OHLC 규칙 강제 적용
         next_high = max(next_high, next_open, next_close)
         next_low = min(next_low, next_open, next_close)
 
-        # 최종 안전장치: High < Low인 경우 강제 조정
         if next_high < next_low:
             logging.warning(f"OHLC 규칙 위반 감지: High={next_high:.2f} < Low={next_low:.2f}")
-            # Open/Close 기준으로 안전한 범위 설정
-            safe_range = abs(max_oc - min_oc) * 0.1  # 10% 버퍼
+            # 더 작은 버퍼로 보수성 감소
+            safe_range = abs(max_oc - min_oc) * 0.03  # 3% 버퍼
+            if safe_range < 0.01:  # 최소 범위 보장
+                safe_range = prev_close * 0.005  # 0.5%
             next_high = max_oc + safe_range
             next_low = min_oc - safe_range
 
-        # 마지막 검증: 음수 가격 방지
         if any(price <= 0 for price in [next_open, next_high, next_low, next_close]):
-            logging.error(f"음수 가격 생성: O={next_open}, H={next_high}, L={next_low}, C={next_close}")
-            # 전날 가격을 기반으로 안전한 기본값 설정
-            next_open = max(prev_close, 1.0)
-            next_close = next_open
-            next_high = next_open * 1.01  # 1% 상승
-            next_low = next_open * 0.99   # 1% 하락
+            logging.error(f"음수 가격 생성: O={next_open:.3f}, H={next_high:.3f}, L={next_low:.3f}, C={next_close:.3f}")
+            # 전날 가격 기반 안전값 설정
+            next_open = max(next_open, prev_close * 0.95) if next_open > 0 else prev_close * 0.95
+            next_close = max(next_close, prev_close * 0.95) if next_close > 0 else prev_close * 1.05
+            next_high = max(next_high, max(next_open, next_close) * 1.01)
+            next_low = max(next_low, min(next_open, next_close) * 0.99)
 
-        return {
-            "open": next_open,
-            "high": next_high,
-            "low": next_low,
-            "close": next_close
+        result = {
+            "open": max(next_open, 0.01),
+            "high": max(next_high, 0.01),
+            "low": max(next_low, 0.01),
+            "close": max(next_close, 0.01)
         }
+
+        # 디버그 정보 (옵션)
+        if abs(close_return) > 0.1:  # 0.1% 이상 변화시만 로그
+            logging.debug(f"OHLC 변환: 수익률={close_return:.3f}% → Close {prev_close:.2f}→{result['close']:.2f}")
+
+        return result
     
     def _sanitize_ohlc_day(self, day: Dict[str, float], day_index: int) -> Dict[str, float]:
         """Adjust a single OHLC entry to satisfy Open/Close within [Low, High]."""
@@ -326,13 +333,13 @@ class GRUEngine:
     
     def _postprocess_prediction(self, prediction: np.ndarray) -> np.ndarray:
         """
-        예측 결과 후처리 (역정규화)
-        
+        예측 결과 후처리 (역정규화 + 변화율 조정)
+
         Args:
             prediction: 모델 예측값
-            
+
         Returns:
-            np.ndarray: 실제 OHLC 값
+            np.ndarray: 조정된 수익률 값
         """
         feature_names = getattr(self.scaler_y, "feature_names_in_", None)
         prediction_2d = prediction.reshape(1, -1)
@@ -344,7 +351,20 @@ class GRUEngine:
         if hasattr(denormalized, "to_numpy"):
             denormalized = denormalized.to_numpy()
 
-        return denormalized.flatten()
+        base_returns = denormalized.flatten()
+
+        if self.volatility_scale_factor != 1.0:
+            adjusted_returns = base_returns * self.volatility_scale_factor
+
+            adjusted_returns = np.clip(adjusted_returns, -20.0, 20.0)  # ±20% 제한
+
+            logging.debug(f"변화율 조정: {self.volatility_scale_factor}x 적용, "
+                         f"원본: [{base_returns.min():.3f}, {base_returns.max():.3f}] "
+                         f"→ 조정: [{adjusted_returns.min():.3f}, {adjusted_returns.max():.3f}]")
+
+            return adjusted_returns
+
+        return base_returns
     
     def _calculate_confidence(self, data: np.ndarray) -> float:
         """

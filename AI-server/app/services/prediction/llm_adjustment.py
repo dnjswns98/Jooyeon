@@ -15,8 +15,11 @@ class LLMAdjustmentService:
 
         # GMS API 클라이언트 설정
         self.client = OpenAI(
-            api_key=self.settings.GMS_API_KEY,  
-            base_url=self.settings.GMS_BASE_URL 
+            api_key=self.settings.GMS_API_KEY,
+            base_url=self.settings.GMS_CLAUDE_URL,
+            default_headers={
+                "x-api-key": self.settings.GMS_API_KEY
+            }
         )
 
         self.model_name = self.settings.OPENAI_GPT_MODEL
@@ -105,8 +108,8 @@ class LLMAdjustmentService:
         instruction = {
             "task": "뉴스 1개당 가장 관련있는 4개 종목 또는 4개 섹터만 조정하세요.",
             "rules": [
-                "뉴스와 직접 관련된 종목들만 조정 (최대 4개, -0.3 ~ +0.3 범위)",
-                "관련없는 종목은 0.0으로 설정"
+                "뉴스와 직접 관련된 종목들만 조정 (4개만 조정, -0.3 ~ +0.3 범위)",
+                "관련없는 종목은 0.03으로 설정"
             ],
             "response_format": {
                 "adjustments": [
@@ -127,7 +130,7 @@ class LLMAdjustmentService:
 
         return (
             "뉴스 내용을 분석하여 최대 4개의 관련 종목 또는 섹터를 조정하세요.\n"
-            "긍정 뉴스면 +0.05~+0.3, 부정 뉴스면 -0.05~-0.3, 관련없으면 0.0\n"
+            "긍정 뉴스면 +0.05~+0.3, 부정 뉴스면 -0.05~-0.3, 관련없으면 +0.03 or - 0.03\n"
             "다음 형식으로만 응답하세요:\n"
             '{"adjustments": [{"stock_code": "종목코드", "adjustment_ratio": 조정값}]}\n\n'
             f"분석할 데이터:\n{json.dumps(prompt_payload, ensure_ascii=False)}"
@@ -150,10 +153,10 @@ class LLMAdjustmentService:
                 response = self.client.chat.completions.create(
                     model=self.model_name,  
                     messages=[
-                        {
-                            "role": "developer", 
-                            "content": "Answer in Korean and provide JSON response only."
-                        },
+                        # {
+                        #     "role": "developer", 
+                        #     "content": "Answer in Korean and provide JSON response only."
+                        # },
                         {
                             "role": "user",
                             "content": prompt
