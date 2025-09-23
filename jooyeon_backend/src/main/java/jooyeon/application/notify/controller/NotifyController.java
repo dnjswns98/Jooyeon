@@ -10,6 +10,8 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.util.UUID;
+
 /**
  * GET /api/v1/notify/stream?token=eyJ...
  * - SecurityConfig에서 이 경로는 permitAll (다른 API는 기존 인증 유지)
@@ -37,10 +39,10 @@ public class NotifyController {
     }
 
     @Operation(summary = "테스트용 알림 보내기")
-    @PostMapping("/{userId}/{orderId}/{status}")
+    @PostMapping("/{userId}/{offerId}/{status}")
     public void send(@PathVariable Long userId,
-                     @PathVariable Long orderId,
+                     @PathVariable UUID offerId,
                      @PathVariable Offer.OfferStatus status) {
-        sse.sendOfferStatus(userId, orderId, "ORDER_STATUS", status);
+        sse.sendOfferStatus(userId, offerId, "ORDER_STATUS", status);
     }
 }

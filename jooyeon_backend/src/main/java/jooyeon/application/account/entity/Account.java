@@ -46,6 +46,7 @@ public class Account {
     }
 
     public void releaseCash(long amount) {
+        if (amount < 0) throw new IllegalArgumentException("amount < 0");
         reservedBalance -= amount;
         balance += amount;
     }
@@ -55,6 +56,12 @@ public class Account {
             throw new IllegalArgumentException("예약 현금 부족");
         }
         reservedBalance -= amount;
+    }
+
+    // 매도 대금 등 순입금
+    public void deposit(long amount) {
+        if (amount < 0) throw new IllegalArgumentException("amount < 0");
+        balance += amount;
     }
 
     public void reset(long initialBalance) {

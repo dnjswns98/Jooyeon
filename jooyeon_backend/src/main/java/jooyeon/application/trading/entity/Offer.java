@@ -75,5 +75,19 @@ public class Offer {
         }
         this.status = OfferStatus.CANCELLED;
     }
+
+    // 체결 누적 반영: traded/notTraded 갱신 + 상태 전이
+    public void applyExecution(int filledQty) {
+        if (filledQty <= 0) throw new IllegalArgumentException("filledQty <= 0");
+        int newTraded = this.traded + filledQty;
+        if (newTraded > this.quantity) throw new IllegalStateException("체결 수량이 잔량을 초과");
+
+        this.traded = newTraded;
+        this.notTraded = this.quantity - newTraded;
+        this.status = (this.notTraded == 0) ? OfferStatus.FILLED : OfferStatus.PARTIAL;
+    }
+
+    public boolean isBuy()  { return this.type == OfferType.BUY; }
+    public boolean isSell() { return this.type == OfferType.SELL; }
 }
 

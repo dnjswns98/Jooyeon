@@ -16,6 +16,7 @@ public interface TradeRepository extends JpaRepository<Trade, UUID> {
         select new jooyeon.application.trading.dto.response.TradeResponseDto(
             t.tradeId,
             o.offerId,
+            s.name,
             s.stockCode,
             t.quantity,
             t.price,
