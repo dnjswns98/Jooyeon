@@ -6,14 +6,21 @@
         <p>보유 주식이 없습니다.</p>
       </div>
       <ul v-else class="holding-list">
-        <li v-for="holding in holdings" :key="holding.stockCode" class="holding-item">
+        <li v-for="holding in holdings" :key="holding.stockCode" class="holding-item" @click="goToStockDetail(holding)">
           <div class="item-info">
             <span class="stock-name">{{ holding.stockName }}</span>
             <span class="stock-code">{{ holding.stockCode }}</span>
+            <div class="quantity-price">
+              <span class="quantity">{{ holding.quantity }}주</span>
+              <span class="avg-price">평단 {{ holding.avgPrice.toLocaleString() }}원</span>
+            </div>
           </div>
-          <div class="item-details">
-            <span class="quantity">{{ holding.quantity }}주</span>
-            <span class="avg-price">평단 {{ holding.avgPrice.toLocaleString() }}원</span>
+          <div class="item-details" :class="getChangeClass(holding.changePercent)">
+            <span class="current-price">{{ holding.currentPrice ? holding.currentPrice.toLocaleString() + '원' : '-' }}</span>
+            <span class="change">
+              {{ holding.change ? holding.change.toLocaleString() : '' }} ({{ (holding.changePercent ? parseFloat(holding.changePercent) : 0).toFixed(2) }}%)
+            </span>
+            <span class="rate-of-return">{{ holding.rateOfReturn.toFixed(2) }}%</span>
           </div>
         </li>
       </ul>
@@ -22,17 +29,32 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue';
+import { onMounted, onUnmounted } from 'vue';
 import { useHoldingStore } from '@/stores/holdingStore';
 import { storeToRefs } from 'pinia';
-
+import { useRouter } from "vue-router";
+function goToStockDetail(stock) {
+  router.push(`/stock/${stock.stockCode}/order`)
+}
 const holdingStore = useHoldingStore();
 const { holdings, loading } = storeToRefs(holdingStore);
 
 onMounted(() => {
   holdingStore.reset();
+  holdingStore.setupListeners();
   holdingStore.fetchHoldings();
 });
+
+onUnmounted(() => {
+  holdingStore.teardownListeners();
+  holdingStore.unsubscribeFromTicks();
+});
+
+const getChangeClass = (changePercent) => {
+  if (changePercent > 0) return 'positive';
+  if (changePercent < 0) return 'negative';
+  return 'neutral';
+};
 </script>
 
 <style scoped>
@@ -67,6 +89,13 @@ onMounted(() => {
   justify-content: space-between;
   padding: 12px 0;
   border-bottom: 1px solid #e9ecef;
+  cursor: pointer; /* 기본 포인터 */
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.holding-item:hover {
+  background-color: #f8f9fa; /* 마우스 올렸을 때 배경 강조 */
+  transform: translateX(2px); /* 살짝 밀리는 효과 */
 }
 
 .item-info {
@@ -83,18 +112,43 @@ onMounted(() => {
   color: #868e96;
 }
 
+.quantity-price {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: #868e96;
+  margin-top: 4px;
+}
+
 .item-details {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-}
-
-.quantity {
   font-size: 14px;
 }
 
-.avg-price {
+.current-price {
+  font-weight: 500;
+}
+
+.change {
   font-size: 12px;
-  color: #868e96;
+}
+
+.rate-of-return {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.positive {
+  color: #c84a31;
+}
+
+.negative {
+  color: #1261c4;
+}
+
+.neutral {
+  color: #333;
 }
 </style>

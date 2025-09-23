@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { getStockList, searchStocks } from '@/api/stock/stockInfoApi';
-import { WsClient, bus } from '@/lib/ws/ws.js';
+import { client } from '@/lib/ws/wsClientManager'; // Import singleton
+import { bus } from '@/lib/ws/ws.js';
 
 export const useSidebarStockListStore = defineStore('sidebarStockList', {
   state: () => ({
@@ -8,7 +9,6 @@ export const useSidebarStockListStore = defineStore('sidebarStockList', {
     page: 0,
     loading: false,
     hasMore: true,
-    client: null,
   }),
   actions: {
     async fetchStocks(keyword = '') {
@@ -80,7 +80,6 @@ export const useSidebarStockListStore = defineStore('sidebarStockList', {
           });
           this.stocks = augmentedStocks;
         }
-        this.connectWebSocket();
       } catch (error) {
         console.error('Error fetching stocks by codes:', error);
       } finally {
@@ -88,71 +87,56 @@ export const useSidebarStockListStore = defineStore('sidebarStockList', {
       }
     },
 
-    connectWebSocket() {
-      if (this.client && this.client.connected) return;
-
-      this.client = new WsClient();
-      this.client.connect().then(() => {
-        console.log('WsClient connected for sidebar stock list.');
-        const symbols = this.stocks.map(s => s.stockCode).filter(Boolean);
-        if (symbols.length > 0) {
-          this.client.send({
-            op: 'subscribe',
-            symbols,
-            streams: { ticks: true }
-          });
-        }
-      });
-
-      bus.on('tick', (m) => {
-        if (!m || typeof m !== 'object') return;
-
-        const code = m.symbol;
-        const stockIndex = this.stocks.findIndex(s => s.stockCode === code);
-        if (stockIndex === -1) return;
-
-        const item = this.stocks[stockIndex];
-
-        const price = Number(m.price);
-        if (!Number.isFinite(price)) return;
-
-        const chg  = Number(m.change ?? 0);
-        let chgPct = m.changePercent;
-        if (chgPct == null) {
-          chgPct = '0.00';
-        } else {
-          chgPct = typeof chgPct === 'number' ? chgPct.toFixed(2) : String(chgPct);
-        }
-
-        this.stocks[stockIndex] = {
-          ...item,
-          price: price,
-          change: chg,
-          changePercent: chgPct,
-          isPositive: chg >= 0,
-          sparklineData: [...item.sparklineData.slice(1), item.price],
-        };
-      });
-
-      bus.on('error', (error) => {
-        console.error('WsClient Error:', error);
-      });
-
-      bus.on('close', () => {
-        console.log('WsClient disconnected. Attempting to reconnect...');
-        setTimeout(() => this.connectWebSocket(), 5000);
-      });
-    },
-
-    closeWebSocket() {
-      if (this.client) {
-        this.client.destroy();
-        this.client = null;
+    subscribeToUpdates(symbols) {
+      if (symbols && symbols.length > 0) {
+        client.send({
+          op: 'subscribe',
+          symbols,
+          streams: { ticks: true }
+        });
       }
     },
 
+    unsubscribeFromUpdates(symbols) {
+      if (symbols && symbols.length > 0) {
+        symbols.forEach(symbol => client.unsubscribe(symbol));
+      }
+    },
+
+    setupListeners() {
+      bus.on('tick', this.handleTickMessage);
+    },
+
+    teardownListeners() {
+      bus.off('tick', this.handleTickMessage);
+    },
+
+    handleTickMessage(m) {
+      if (!m || typeof m !== 'object') return;
+
+      const code = m.symbol;
+      const stockIndex = this.stocks.findIndex(s => s.stockCode === code);
+      if (stockIndex === -1) return;
+
+      const item = this.stocks[stockIndex];
+      const price = Number(m.price);
+      if (!Number.isFinite(price)) return;
+
+      const chg  = Number(m.change ?? 0);
+      let chgPct = m.changePercent ?? '0.00';
+      chgPct = typeof chgPct === 'number' ? chgPct.toFixed(2) : String(chgPct);
+
+      this.stocks[stockIndex] = {
+        ...item,
+        price: price,
+        change: chg,
+        changePercent: chgPct,
+        isPositive: chg >= 0,
+        sparklineData: [...item.sparklineData.slice(1), item.price],
+      };
+    },
+
     $reset() {
-      this.closeWebSocket();
       this.stocks = [];
       this.page = 0;
       this.loading = false;
