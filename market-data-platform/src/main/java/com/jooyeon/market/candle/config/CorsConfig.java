@@ -9,7 +9,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class CorsConfig implements WebMvcConfigurer {
 
   // 환경변수 FRONT_ORIGIN 여러 개 가능 → 콤마로 분리해서 지정 가능
-  @Value("${front.origins:http://localhost:5173, http://localhost:5174, https://j13d205a.p.ssafy.io}")
+  @Value("${front.origins:http://localhost:5173,http://localhost:5174,https://j13d205.p.ssafy.io,https://j13d205a.p.ssafy.io}")
   private String[] frontOrigins;
 
   @Override
