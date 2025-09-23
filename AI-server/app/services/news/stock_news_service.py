@@ -66,16 +66,20 @@ class StockNewsService:
     def get_latest_news(self, company_name: str, limit: int = 20) -> List[Dict[str, Any]]:
         """회사별 최신 뉴스 조회"""
         try:
+            # 먼저 모든 뉴스를 가져옵니다 (limit 없이).
             results = self.stock_news_collection.get(
                 where={"company_name": company_name},
-                limit=limit,
                 include=["documents", "metadatas"]
             )
             news_items = self._parse_get_results(results)
+            
+            # 모든 뉴스를 날짜순으로 정렬합니다.
             news_items.sort(
                 key=lambda x: self._parse_pub_date(x.get("pubDate")),
                 reverse=True
             )
+            
+            # 정렬된 결과에서 상위 limit 개수만큼 반환합니다.
             return news_items[:limit]
         except Exception as e:
             logging.error(f"ChromaDB 최신 뉴스 조회 실패 (기업: {company_name}): {e}")

@@ -72,26 +72,26 @@ class LLMAdjustmentService:
         stock_codes: List[str]
     ) -> str:
         """
-        LLM 분석을 위한 프롬프트 생성 (4개 레벨 뉴스 활용)
+        LLM 분석을 위한 프롬프트 생성 (group_id로 조회된 뉴스 활용)
         
         Args:
             predictions: 예측 데이터
-            news_data: 4개 레벨 뉴스 데이터
+            news_data: 그룹 ID로 조회된 뉴스 데이터
             stock_codes: 종목 코드
             
         Returns:
             str: LLM 프롬프트
         """
-        news_levels = news_data.get("levels", [])
-        news_id = news_data.get("news_id", 0)
+        news_items = news_data.get("news", [])
+        group_id = news_data.get("group_id", 0)
 
-        condensed_levels = []
-        for level_data in news_levels:
-            condensed_levels.append({
-                "level": level_data.get("level", 0),
-                "title": level_data.get("title", "")[:60],
-                "sentiment": level_data.get("sentiment", "neutral"),
-                "summary": (level_data.get("summary") or level_data.get("content", ""))[:160]
+        condensed_news = []
+        for news_item in news_items:
+            condensed_news.append({
+                "title": news_item.get("title", ""),
+                "summary": news_item.get("summary", ""),
+                "company": news_item.get("company", ""),
+                "sector": news_item.get("sector", "")
             })
 
         compact_predictions = []
@@ -122,8 +122,8 @@ class LLMAdjustmentService:
         }
 
         prompt_payload = {
-            "news_id": news_id,
-            "news_levels": condensed_levels,
+            "group_id": group_id,
+            "news": condensed_news,
             "predictions": compact_predictions,
             "instruction": instruction
         }

@@ -62,70 +62,67 @@ class NewsService:
     
     async def get_news_by_id(self, news_id: int) -> Dict[str, Any]:
         """
-        게임 뉴스 ID로 4개 레벨 뉴스 조회
+        Group ID로 4개의 뉴스를 조회
         
         Args:
-            news_id: 게임 뉴스 식별자
+            news_id: 뉴스 그룹 식별자 (group_id)
             
         Returns:
-            Dict: 4개 레벨 뉴스 데이터 (레벨1: 포괄적 → 레벨4: 회사명 상세)
+            Dict: 4개 뉴스 데이터
         """
         try:
-            # ChromaDB 게임 뉴스 컬렉션에서 조회 (1개 ID → 4개 레벨 뉴스)
-            # 게임 뉴스 ID 패턴: news_id_level_1, news_id_level_2, news_id_level_3, news_id_level_4
-            level_ids = [f"{news_id}_level_{level}" for level in range(1, 5)]
-            results = self.game_collection.get(
-                ids=level_ids,
+            # ChromaDB에서 group_id로 4개 뉴스 조회
+            results = self.game_collection.query(
+                query_texts=["*"],  # Query for all documents
+                where={"group_id": news_id},
+                n_results=4,
                 include=["documents", "metadatas"]
             )
             
-            if not results["documents"] or len(results["documents"]) == 0:
-                raise ValueError(f"게임 뉴스 ID {news_id}를 찾을 수 없습니다")
+            if not results["documents"] or len(results["documents"][0]) == 0:
+                raise ValueError(f"뉴스 그룹 ID {news_id}를 찾을 수 없습니다")
             
-            # 4개 레벨 뉴스 데이터 파싱
-            news_levels = self._parse_four_level_news(results)
+            # 뉴스 데이터 파싱
+            news_items = self._parse_news_results(results)
             
             return {
-                "news_id": news_id,
-                "levels": news_levels,  # 4개 레벨 뉴스 리스트
-                "total_levels": len(news_levels),
+                "group_id": news_id,
+                "news": news_items,
+                "total_news": len(news_items),
                 "collection_type": "game_news"
             }
             
         except Exception as e:
-            raise RuntimeError(f"게임 뉴스 조회 실패 (ID: {news_id}): {e}")
+            raise RuntimeError(f"뉴스 조회 실패 (Group ID: {news_id}): {e}")
     
-    def _parse_four_level_news(self, results: Dict) -> List[Dict[str, Any]]:
+    def _parse_news_results(self, results: Dict) -> List[Dict[str, Any]]:
         """
-        ChromaDB 결과를 4개 레벨 게임 뉴스로 변환
+        ChromaDB 쿼리 결과를 뉴스 리스트로 변환
         
         Args:
-            results: ChromaDB 쿼리 결과 (documents 4개, metadatas 4개)
+            results: ChromaDB 쿼리 결과
             
         Returns:
-            List[Dict]: 4개 레벨 뉴스 [레벨1(포괄적) → 레벨4(회사명 상세)]
+            List[Dict]: 뉴스 리스트
         """
-        documents = results.get("documents", [])
-        metadatas = results.get("metadatas", [])
+        news_items = []
+        # The result from query is a list of lists
+        ids = results.get("ids", [[]])[0]
+        documents = results.get("documents", [[]])[0]
+        metadatas = results.get("metadatas", [[]])[0]
         
-        # 4개 뉴스 레벨 데이터 구성
-        news_levels = []
-        for i in range(min(4, len(documents))):  # 최대 4개 레벨
-            document = documents[i] if i < len(documents) else ""
-            metadata = metadatas[i] if i < len(metadatas) else {}
+        for i in range(len(ids)):
+            doc = documents[i]
+            meta = metadatas[i]
             
-            level_data = {
-                "level": i + 1,  # 레벨 1~4
-                "title": metadata.get("title", f"게임 뉴스 레벨 {i+1}"),
-                "content": document,  # 뉴스 내용
-                "sentiment": metadata.get("sentiment", "neutral"),  # 감정분석 결과
-                "summary": metadata.get("summary", document[:200] + "..." if len(document) > 200 else document)  # 뉴스 요약
+            item_data = {
+                "id": ids[i],
+                "title": meta.get("title", ""),
+                "document": doc,
+                "summary": meta.get("summary", ""),
+                "company": meta.get("company", ""),
+                "sector": meta.get("sector", ""),
             }
-            news_levels.append(level_data)
+            news_items.append(item_data)
         
-        # 4개 레벨이 없는 경우 경고 로그
-        if len(news_levels) < 4:
-            import logging
-            logging.warning(f"게임 뉴스 ID에 4개 레벨이 없습니다. 실제 레벨 수: {len(news_levels)}")
-        
-        return news_levels
+        return news_items
