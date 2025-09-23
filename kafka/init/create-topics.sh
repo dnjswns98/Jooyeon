@@ -79,4 +79,12 @@ create_topic new-orders \
   --config segment.ms=$((6*60*60*1000)) \
   --config cleanup.policy=delete \
   --config min.cleanable.dirty.ratio=0.5
+
+create_topic order-executed \
+  --partitions 3 --replication-factor 1 \
+  --config compression.type=lz4 \
+  --config retention.ms=$((7*24*60*60*1000)) \
+  --config segment.ms=$((6*60*60*1000)) \
+  --config cleanup.policy=delete \
+  --config min.cleanable.dirty.ratio=0.5
 log "[init] done"
