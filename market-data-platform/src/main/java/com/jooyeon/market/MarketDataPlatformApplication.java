@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import com.jooyeon.market.ingester.service.IngesterService;
 
 /**
@@ -16,6 +17,7 @@ import com.jooyeon.market.ingester.service.IngesterService;
  */
 @SpringBootApplication
 @ConfigurationPropertiesScan
+@EnableScheduling
 public class MarketDataPlatformApplication implements CommandLineRunner {
   
   @Autowired

@@ -68,7 +68,6 @@ public class DbSession implements WebSocket.Listener {
           .buildAsync(URI.create(resolveWsUrl(dbWsUrl)), this)
           .join();
     } catch (Exception e) {
-      e.printStackTrace();
       scheduleReconnect();
     }
   }
@@ -82,7 +81,7 @@ public class DbSession implements WebSocket.Listener {
   private void scheduleReconnect() {
     CompletableFuture.runAsync(() -> {
       try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
-      try { connect(); } catch (Exception e) { e.printStackTrace(); }
+      try { connect(); } catch (Exception e) { }
     });
   }
 
@@ -103,9 +102,7 @@ public class DbSession implements WebSocket.Listener {
 
       String trcd = header != null && header.hasNonNull("tr_cd") ? header.get("tr_cd").asText() : null;
 
-      if (trcd == null || (!"S00".equalsIgnoreCase(trcd) && !"S01".equalsIgnoreCase(trcd))) {
-        System.out.println("[DB-WS][RAW] " + s);
-      }
+      // 로그 삭제: RAW 출력 제거
 
       if ("S00".equalsIgnoreCase(trcd))      onTrade(body);
       else if ("S01".equalsIgnoreCase(trcd)) {
@@ -115,14 +112,15 @@ public class DbSession implements WebSocket.Listener {
           );
 
         if (isAck) {
-          System.out.println("[DB-WS][QUOTE][ACK] " + body.toString());
+          // no-op
         } else {
           onQuote(body);
         }
       }
-      else System.out.println("[DB-WS][CTRL] " + s);
+      else {
+        // no-op (CTRL 로그 삭제)
+      }
     } catch (Exception e) {
-      e.printStackTrace();
     } finally {
       webSocket.request(1);
     }
@@ -130,7 +128,6 @@ public class DbSession implements WebSocket.Listener {
   }
 
   @Override public void onError(WebSocket webSocket, Throwable error) {
-    error.printStackTrace();
     unsubscribeAllSafely();
     scheduleReconnect();
   }
@@ -152,12 +149,12 @@ public class DbSession implements WebSocket.Listener {
       // ??루프 �?1??
       tokenStr = tokenSupplier.get().token;
     } catch (DbAuth.RateLimitedException rl) {
-      System.err.println("[DB-WS] token rate-limited, retry later: " + rl.getMessage());
+      // 로그 삭제: rate-limited 메시지 제거
       // ??쿨다???�후 ?�시??(DbAuth가 ?�려주는 nextAllowedMillis ?�용 권장)
       CompletableFuture.delayedExecutor(5, TimeUnit.SECONDS).execute(this::sendAllRegs);
       return;
     } catch (Exception e) {
-      System.err.println("[DB-WS] token fetch failed, retry later: " + e.getMessage());
+      // 로그 삭제: token fetch 실패 메시지 제거
       CompletableFuture.delayedExecutor(3, TimeUnit.SECONDS).execute(this::sendAllRegs);
       return;
     }
@@ -172,8 +169,7 @@ public class DbSession implements WebSocket.Listener {
       sleepSilently(REG_SEND_INTERVAL_MS);
     }
 
-    System.out.printf("[DB-WS] REG sent: S00 x%d, S01 x%d (symbols=%d)%n",
-        lastTarget.size(), lastWithQuotes ? lastTarget.size() : 0, lastTarget.size());
+    // 로그 삭제: REG sent 요약 제거
   }
 
   private void sendRegWith(String token, String trcd, String trKey) {
@@ -187,10 +183,9 @@ public class DbSession implements WebSocket.Listener {
       b.put("tr_key", trKey);
 
       String payload = root.toString();
-      System.out.printf("[DB-WS][REG] tr_cd=%s tr_key=%s%n", trcd, trKey); // ??추�?
+      // 로그 삭제: REG 상세 제거
       ws.sendText(payload, true);
     } catch (Exception e) {
-      e.printStackTrace();
     }
   }
 
@@ -199,11 +194,11 @@ public class DbSession implements WebSocket.Listener {
     final List<String> snapshot = new ArrayList<>(lastTarget);
     for (String sym : snapshot) {
       String key = formatTrKey(sym);
-      // S00 체결 ?�제
+      // S00 체결 해제
       sendUnreg("S00", key);
       sleepSilently(80);
       if (lastWithQuotes) {
-        // S01 ?��? ?�제
+        // S01 호가 해제
         sendUnreg("S01", key);
         sleepSilently(80);
       }
@@ -217,13 +212,13 @@ public class DbSession implements WebSocket.Listener {
       var root = M.createObjectNode();
       var h = root.putObject("header");
       h.put("token", tokenSupplier.get().token);
-      h.put("tr_type", "2"); // ???�제
+      h.put("tr_type", "2");
       var b = root.putObject("body");
       b.put("tr_cd", trcd);
       b.put("tr_key", trKey);
-      System.out.printf("[DB-WS][UNREG] tr_cd=%s tr_key=%s%n", trcd, trKey);
+      // 로그 삭제: UNREG 출력 제거
       ws.sendText(root.toString(), true);
-    } catch (Exception e) { e.printStackTrace(); }
+    } catch (Exception e) { }
   }
 
   // ========= handlers =========
@@ -269,19 +264,18 @@ public class DbSession implements WebSocket.Listener {
 
       producer.send(new ProducerRecord<>(tradeTopic, symbol, env.toByteArray()));
     } catch (Exception e) {
-      e.printStackTrace();
     }
   }
 
   private void onQuote(JsonNode body) {
     if (body == null) return;
     try {
-      System.out.println("[DB-WS][QUOTE][BODY] " + body.toString());
+      // 로그 삭제: QUOTE BODY 전체 출력 제거
 
       String code = z(pick(body, "ShrnIscd"));
       String hms  = pick(body, "BsopHour");
 
-      System.out.printf("[DB-WS][QUOTE][PARSE] code=%s hms=%s%n", code, hms);
+      // 로그 삭제: QUOTE 파싱 로그 제거
 
       if (code.isEmpty()) return;
 
@@ -323,9 +317,7 @@ public class DbSession implements WebSocket.Listener {
 
       producer.send(new ProducerRecord<>(quoteTopic, symbol, env.toByteArray()),
         (md, ex) -> {
-          if (ex != null) System.err.println("[KAFKA][QUOTE][ERR] " + ex.getMessage());
-          else System.out.printf("[KAFKA][QUOTE][OK] %s p=%d o=%d%n",
-            quoteTopic, md.partition(), md.offset());
+          // 로그 삭제: KAFKA 전송 결과 로그 제거
         });
     } catch (Exception e) {
       e.printStackTrace();

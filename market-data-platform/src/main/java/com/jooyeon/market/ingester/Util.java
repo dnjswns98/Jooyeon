@@ -41,7 +41,7 @@ public class Util {
 
   public static List<String> loadSymbols(String filePath) {
     if (filePath == null || filePath.isBlank()) {
-      throw new IllegalArgumentException("SYMBOLS_FILE ?�경변?�에 txt ?�일 경로�?지?�하?�요.");
+      throw new IllegalArgumentException("SYMBOLS_FILE 환경변수에 txt 파일 경로를 지정하세요.");
     }
 
     boolean numericOnly = Boolean.parseBoolean(env("SYMBOLS_NUMERIC_ONLY", "false"));
@@ -55,7 +55,7 @@ public class Util {
         if (s.startsWith("#")) continue; // 주석
 
         if (numericOnly) {
-          if (s.matches("^\\d{6}$")) { // 6?�리 ?�자�?
+          if (s.matches("^\\d{6}$")) { // 6자리 숫자만
             symbols.add(s);
           }
         } else {
@@ -63,10 +63,10 @@ public class Util {
         }
       }
     } catch (IOException e) {
-      throw new RuntimeException("?�볼 ?�일 ?�기 ?�패: " + filePath, e);
+      throw new RuntimeException("심볼 파일 읽기 실패: " + filePath, e);
     }
 
-    // 중복 ?�거 + ?�서 ?��?
+    // 중복 제거 + 입력 순서 유지
     return new ArrayList<>(new LinkedHashSet<>(symbols));
   }
 

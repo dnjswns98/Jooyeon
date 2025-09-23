@@ -28,13 +28,12 @@ public final class KisFixedPlanner {
       }
     }
 
-    // Drop excess symbols - fixed plan is the goal
+    // Drop excess symbols - fixed plan is the goal (로그 출력 삭제)
     if (cursor < symbols.size()) {
-      System.out.printf("[FixedPlanner] %d symbols not assigned (capacity=%d).%n",
-        (symbols.size() - cursor), sessionCount * capPerSession);
+      // no-op
     }
 
-    // Sort for logs
+    // 정렬 유지 (로그 목적 주석 제거)
     out.forEach(Collections::sort);
     return out;
   }

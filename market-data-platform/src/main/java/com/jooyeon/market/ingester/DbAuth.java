@@ -30,7 +30,7 @@ public class DbAuth {
 
   public static final class AccessToken {
     public final String token;     // Bearer
-    public final long   expireIn;  // �?(문서: expire_in)
+    public final long   expireIn;  // 문서 표기: expire_in
     public final long   issuedAtMs;
     public AccessToken(String token, long expireIn, long issuedAtMs) {
       this.token = token; this.expireIn = expireIn; this.issuedAtMs = issuedAtMs;
@@ -44,19 +44,19 @@ public class DbAuth {
     State st = STATES.computeIfAbsent(key, k -> new State());
 
     long now = System.currentTimeMillis();
-    // 1) 캐시 ?�큰 ?�효?�면 반환(만료 10�??�까지)
+    // 1) 캐시 토큰 유효하면 반환(만료 10분 전까지)
     if (st.token != null && now < st.token.expiresEpochMs() - 10 * 60_000L) {
         return st.token;
     }
 
-    // 2) 쿨다?�이�??�이?�리�??�외�??�림
+    // 2) 쿨다운 중이면 예외 발생
     long na = st.nextAllowedAt.get();
     if (now < na) {
         throw new RateLimitedException("cooling down until " + na, na - now);
     }
 
     synchronized (st) {
-        // ?�블 체크
+        // 더블 체크
         now = System.currentTimeMillis();
         if (st.token != null && now < st.token.expiresEpochMs() - 10 * 60_000L) return st.token;
         if (now < st.nextAllowedAt.get()) {
@@ -86,7 +86,7 @@ public class DbAuth {
         int sc   = res.statusCode();
         String body = res.body();
 
-        // ??1�?1�??�한: 403/429 + IGW00201 ??Retry-After(�? ?�으�?존중, ?�으�?60s 기본
+        // 정책: 403/429 + IGW00201 등장 시 Retry-After 헤더를 존중, 없으면 60s 기본
         if ((sc == 403 || sc == 429) && body != null && body.contains("IGW00201")) {
         long raMs = parseRetryAfterMs(res.headers().firstValue("Retry-After").orElse(null));
         if (raMs <= 0) raMs = 60_000L;
@@ -94,27 +94,27 @@ public class DbAuth {
         }
 
         if (sc != 200) {
-        throw new RuntimeException("DB AccessToken 발급 ?�패: HTTP " + sc + " " + body);
+        throw new RuntimeException("DB AccessToken 발급 실패: HTTP " + sc + " " + body);
         }
 
         var json = M.readTree(body);
 
-        // ???�답 ?�큰: access_token ?�선. ?��? 문서/?�경?�서 token/approval_key가 ?�을 ???�으???�백 ?�용
+        // 응답 토큰: access_token 우선. 환경/문서에 따라 token/approval_key 필드 백업 사용
         String token = optText(json, "access_token",
                     optText(json, "token",
                     optText(json, "approval_key", null)));
         if (token == null || token.isEmpty()) {
-        throw new RuntimeException("DB AccessToken 발급 ?�패: ?�큰 ?�드 ?�음 " + body);
+        throw new RuntimeException("DB AccessToken 발급 실패: 토큰 필드 없음 " + body);
         }
 
-        // ???�효기간: expires_in(?��?) ???�으�?expire_in(문서 ?�기) ?�백
+        // 유효기간: expires_in 우선, 없으면 expire_in(문서)에 따른 값 사용
         long expires = optLong(json, "expires_in", optLong(json, "expire_in", 86400L));
 
         return new AccessToken(token, expires, System.currentTimeMillis());
     } catch (RateLimitedException rle) {
         throw rle;
     } catch (Exception e) {
-        throw new RuntimeException("DB증권 ?�큰 발급 ?�패", e);
+        throw new RuntimeException("DB증권 토큰 발급 실패", e);
     }
   }
 

@@ -238,9 +238,8 @@ public class KisSession implements WebSocket.Listener {
   @Override public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
     final String msg = data.toString();
 
-    // 1) JSON?�면 ?�어/ACK�?보고 로그�??��?
+    // 1) JSON 제어/ACK 로그 출력 제거
     if (!msg.isEmpty() && (msg.charAt(0) == '{' || msg.charAt(0) == '[')) {
-      System.out.println("[KIS-WS][CTRL] " + msg);
       webSocket.request(1);
       return null;
     }
@@ -295,7 +294,7 @@ public class KisSession implements WebSocket.Listener {
 
     producer.send(new ProducerRecord<>(tradeTopic, symbol, env.toByteArray()),
       (md, ex) -> {
-        if (ex != null) System.err.println("[KAFKA][TRADE][FAIL] " + ex);
+        // 실패 로그 삭제
       });
   }
 
@@ -303,15 +302,12 @@ public class KisSession implements WebSocket.Listener {
 
   void handleQuote(String body, String trId) {
     final String[] c = body.split(SEP_CARET, KEEP_TRAIL);
-    if (c.length < 3) { // 코드, ?�간, 최소 1?�드 가??
-      System.out.println("[ORDERBOOK][DROP] too short len=" + c.length + " body=" + body);
+    if (c.length < 3) { // 코드, 시간, 최소 1레벨 가드
       return;
     }
 
     long n = obCount.incrementAndGet();
-    if ((n & 0x3FF) == 0) { // 1024개마???�플 출력
-      System.out.println("[ORDERBOOK][IN] n=" + n + " first=" + c[0] + " len=" + c.length);
-    }
+    // 주기적 IN 로그 삭제
 
     final String symbol = c[0];
     final long   ts     = Util.parseTodayTs(c[1]);
@@ -347,7 +343,7 @@ public class KisSession implements WebSocket.Listener {
 
     producer.send(new ProducerRecord<>(quoteTopic, symbol, env.toByteArray()),
       (md, ex) -> {
-        if (ex != null) System.err.println("[KAFKA][QUOTE][FAIL] " + ex);
+        // 실패 로그 삭제
       });
   }
 
@@ -383,14 +379,11 @@ public class KisSession implements WebSocket.Listener {
   }
 
   @Override public CompletionStage<?> onClose(WebSocket ws, int status, String reason) {
-    // ?�연�?백오??
-    System.err.println("WS closed: " + status + " " + reason);
     CompletableFuture.runAsync(() -> reconnect());
     return null;
   }
 
   @Override public void onError(WebSocket ws, Throwable error) {
-    error.printStackTrace();
     CompletableFuture.runAsync(this::reconnect);
   }
 
@@ -421,7 +414,7 @@ public class KisSession implements WebSocket.Listener {
         return; // ?�공?�면 루프 ?�출
       } catch (Exception e) {
         attempt++;
-        e.printStackTrace();
+        // 재시도 루프에서 예외 로그 삭제
         // ?�음 루프�?백오??증�?)
       }
     }

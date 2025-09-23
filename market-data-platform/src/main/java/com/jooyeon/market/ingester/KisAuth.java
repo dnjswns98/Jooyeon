@@ -23,7 +23,7 @@ public class KisAuth {
       var json = M.readTree(res.body());
       return json.get("approval_key").asText();
     } catch (Exception e) {
-      throw new RuntimeException("?�국?�자증권 approval_key 발급 ?�패", e);
+      throw new RuntimeException("KIS approval_key 발급 실패", e);
     }
   }
 }

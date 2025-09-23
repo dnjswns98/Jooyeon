@@ -134,6 +134,8 @@ services:
     container_name: market-data-platform
     hostname: market-data-platform
     environment:
+      # Timezone Configuration
+      - TZ=Asia/Seoul
       # Kafka Configuration
       - KAFKA_BOOTSTRAP=kafka:9092
       - KAFKA_TOPIC_TRADES=ticks.trades.krw

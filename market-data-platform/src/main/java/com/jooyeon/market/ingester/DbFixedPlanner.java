@@ -4,7 +4,7 @@ import java.util.*;
 
 public final class DbFixedPlanner {
     private final int slotsPerSession;   // ex) 50 (env: DB_SLOTS_PER_SESSION)
-    private final int sessionCount;      // ex) ????* 2 (?�당 2 ?�션)
+    private final int sessionCount;      // ex) slotsPerSession * 2 (세션당 2 슬롯)
     private final List<List<String>> fixedPlan;
     
     public DbFixedPlanner(int slotsPerSession, int sessionCount, List<String> symbols) {
@@ -22,15 +22,15 @@ public final class DbFixedPlanner {
         for (int k = 0; k < slotsPerSession && cursor < symbols.size(); k++) {
             out.get(s).add(symbols.get(cursor++));
         }
-        // 보기 좋�? ?�렬(?�택)
+        // 보기 좋게 정렬(선택)
         Collections.sort(out.get(s));
         }
 
-        // 초과�??�내
+        // 초과 알림
         int capacity = sessionCount * slotsPerSession;
         if (symbols.size() > capacity) {
-        System.out.printf("[DbFixedPlanner] %d symbols not assigned (capacity=%d).%n",
-            (symbols.size() - capacity), capacity);
+            System.out.printf("[DbFixedPlanner] %d symbols not assigned (capacity=%d).%n",
+                (symbols.size() - capacity), capacity);
         }
 
         return Collections.unmodifiableList(out);
