@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia';
 import { getStockList, searchStocks } from '@/api/stock/stockInfoApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
-import { WsClient, bus } from '@/lib/ws/ws.js';
+import { client } from '@/lib/ws/wsClientManager'; // Import singleton
+import { bus } from '@/lib/ws/ws.js';
 
 export const useStockListStore = defineStore('stockList', {
   state: () => ({
@@ -9,7 +10,7 @@ export const useStockListStore = defineStore('stockList', {
     page: 0,
     loading: false,
     hasMore: true,
-    client: null, // socket 대신 client 사용
+    // client is no longer needed here
   }),
   actions: {
     async fetchStocks(keyword = '') { // keyword를 인자로 받음
@@ -65,62 +66,54 @@ export const useStockListStore = defineStore('stockList', {
       await this.fetchStocks(keyword);
     },
 
-    connectWebSocket() {
-      if (this.client && this.client.connected) return;
-
-      this.client = new WsClient();
-      this.client.connect().then(() => {
-        console.log('WsClient connected for stock list.');
-        this.client.subscribeRaw(['trades']);
-      });
-
-      bus.on('raw', (buf) => {
-        const envelope = tryDecodeEnvelope(buf);
-        if (!envelope) return;
-        
-        if (envelope.trade) {
-          const trade = envelope.trade;
-          if (!trade || !trade.symbol) return;
-
-          const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
-          if (stockIndex === -1) return;
-
-          const price = Number(trade.price);
-          if (!Number.isFinite(price)) return;
-
-          const change = Number(trade.change || 0);
-          const changePercent = trade.changePercent || '0.00';
-
-          this.stocks[stockIndex] = {
-            ...this.stocks[stockIndex],
-            price: price,
-            change: change,
-            changePercent: changePercent,
-            isPositive: change >= 0,
-            sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
-          };
-        }
-      });
-
-      bus.on('error', (error) => {
-        console.error('WsClient Error:', error);
-      });
-
-      bus.on('close', () => {
-        console.log('WsClient disconnected. Attempting to reconnect...');
-        setTimeout(() => this.connectWebSocket(), 5000);
-      });
+    // New methods to manage subscriptions and listeners
+    subscribeToUpdates() {
+      // Subscribe to the raw trades channel using the singleton client
+      client.subscribeRaw(['trades']);
     },
 
-    closeWebSocket() {
-      if (this.client) {
-        this.client.destroy();
-        this.client = null;
-      }
+    unsubscribeFromUpdates() {
+      // Unsubscribe from the raw trades channel
+      client.unsubscribeRaw(['trades']);
+    },
+    
+    setupListeners() {
+      // The listener is now managed by this store, but the connection is global
+      bus.on('raw', this.handleRawMessage);
+    },
+
+    teardownListeners() {
+      bus.off('raw', this.handleRawMessage);
+    },
+
+    handleRawMessage(buf) {
+      const envelope = tryDecodeEnvelope(buf);
+      if (!envelope || !envelope.trade) return;
+      
+      const trade = envelope.trade;
+      if (!trade.symbol) return;
+
+      const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
+      if (stockIndex === -1) return;
+
+      const price = Number(trade.price);
+      if (!Number.isFinite(price)) return;
+
+      const change = Number(trade.change || 0);
+      const changePercent = trade.changePercent || '0.00';
+
+      this.stocks[stockIndex] = {
+        ...this.stocks[stockIndex],
+        price: price,
+        change: change,
+        changePercent: changePercent,
+        isPositive: change >= 0,
+        sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
+      };
     },
 
     $reset() {
-      this.closeWebSocket();
+      // No need to close websocket connection here
       this.stocks = [];
       this.page = 0;
       this.loading = false;

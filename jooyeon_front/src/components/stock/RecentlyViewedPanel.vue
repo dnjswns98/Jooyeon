@@ -35,18 +35,26 @@ const sidebarStockListStore = useSidebarStockListStore();
 const { stocks, loading } = storeToRefs(sidebarStockListStore);
 
 onMounted(() => {
+  sidebarStockListStore.setupListeners();
   recentlyViewedStore.loadStocks();
   const stockCodes = recentlyViewedStore.stocks.map(s => s.stockCode);
   sidebarStockListStore.resetAndFetch(stockCodes);
+  sidebarStockListStore.subscribeToUpdates(stockCodes);
 });
 
-watch(() => recentlyViewedStore.stocks, (newStocks) => {
-  const stockCodes = newStocks.map(s => s.stockCode);
-  sidebarStockListStore.resetAndFetch(stockCodes);
+watch(() => recentlyViewedStore.stocks, (newStocks, oldStocks) => {
+  const oldStockCodes = oldStocks.map(s => s.stockCode);
+  sidebarStockListStore.unsubscribeFromUpdates(oldStockCodes);
+
+  const newStockCodes = newStocks.map(s => s.stockCode);
+  sidebarStockListStore.subscribeToUpdates(newStockCodes);
+  sidebarStockListStore.resetAndFetch(newStockCodes);
 }, { deep: true });
 
 onUnmounted(() => {
-  sidebarStockListStore.closeWebSocket();
+  const stockCodes = sidebarStockListStore.stocks.map(s => s.stockCode);
+  sidebarStockListStore.unsubscribeFromUpdates(stockCodes);
+  sidebarStockListStore.teardownListeners();
 });
 </script>
 

@@ -111,16 +111,15 @@ watch(pageSearchKeyword, (val) => {
 });
 
 onMounted(() => {
+  stockListStore.setupListeners(); // Set up the event listener
+  stockListStore.subscribeToUpdates(); // Subscribe to data
+
   const searchQuery = route.query.q;
   if (searchQuery) {
     pageSearchKeyword.value = searchQuery;
-    stockListStore.resetAndFetch(searchQuery).then(() => {
-      stockListStore.connectWebSocket();
-    });
+    stockListStore.resetAndFetch(searchQuery);
   } else {
-    stockListStore.resetAndFetch().then(() => {
-      stockListStore.connectWebSocket();
-    });
+    stockListStore.resetAndFetch();
   }
 
   observer = new IntersectionObserver(
@@ -140,13 +139,12 @@ onMounted(() => {
 watch(() => route.query.q, (newQuery) => {
   const searchQuery = newQuery;
   pageSearchKeyword.value = searchQuery || '';
-  stockListStore.resetAndFetch(searchQuery).then(() => {
-    stockListStore.connectWebSocket();
-  });
+  stockListStore.resetAndFetch(searchQuery);
 });
 
 onUnmounted(() => {
-  stockListStore.closeWebSocket();
+  stockListStore.unsubscribeFromUpdates(); // Unsubscribe from data
+  stockListStore.teardownListeners(); // Clean up the listener
   if (observer) {
     observer.disconnect();
   }

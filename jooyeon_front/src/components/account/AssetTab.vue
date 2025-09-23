@@ -34,15 +34,16 @@
         </div>
       </div>
 
-      <!-- 투자 중인 금액 (실시간 가격 연동 전, 0 고정) -->
+      <!-- 투자 중인 금액 -->
       <div class="mini-card">
         <div class="mini-card__top">
           <span class="mini-chip">🇰🇷 국내주식</span>
           <span class="mini-label">투자 중인 금액</span>
         </div>
         <div class="mini-value">
-          {{ fmtKRW(0) }}
-          <div class="mini-sub">+0 (0.0%)</div>
+          {{ fmtKRW(holdingStore.totalEvaluationValue) }}
+          <!-- Sub-value for profit/loss can be added later -->
+          <!-- <div class="mini-sub">+0 (0.0%)</div> -->
         </div>
       </div>
     </div>
@@ -61,21 +62,32 @@
 </template>
 
 <script setup>
-import { onMounted, computed } from 'vue';
+import { onMounted, onUnmounted, computed } from 'vue';
 import { useAccountStore } from '@/stores/account';
+import { useHoldingStore } from '@/stores/holdingStore'; // Import holding store
 
 const accountStore = useAccountStore();
+const holdingStore = useHoldingStore(); // Use holding store
 
-// 총 자산 = 가용 현금 + 예약 현금 + (투자 중인 금액은 지금은 0)
+// 총 자산 = 가용 현금 + 예약 현금 + 투자 중인 금액
 const totalAsset = computed(() => {
   const a = accountStore.account;
-  if (!a) return 0;
-  return (a.balance || 0) + (a.reservedBalance || 0);
+  if (!a) return holdingStore.totalEvaluationValue;
+  return (a.balance || 0) + (a.reservedBalance || 0) + holdingStore.totalEvaluationValue;
 });
 
 onMounted(async () => {
   await accountStore.fetchAccount();
-  await accountStore.fetchHoldings();
+  // Use holdingStore to manage holdings and real-time updates
+  holdingStore.reset();
+  holdingStore.setupListeners();
+  holdingStore.fetchHoldings();
+});
+
+onUnmounted(() => {
+  // Clean up listeners and subscriptions when the component is unmounted
+  holdingStore.teardownListeners();
+  holdingStore.unsubscribeFromTicks();
 });
 
 /* 월 수익(임시) */

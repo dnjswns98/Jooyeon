@@ -23,17 +23,19 @@ import Toast from "@/components/common/Toast.vue";
 import { useUiStore } from "@/stores/ui";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toast";
+import { useWebSocketStore } from '@/stores/websocket';
 
 import { onMounted, onBeforeUnmount, watch } from "vue";
-import { connect, disconnect, on as onSse, isConnected } from "@/lib/sse/sseClient";
+import { connect as sseConnect, disconnect as sseDisconnect, on as onSse, isConnected as isSseConnected } from "@/lib/sse/sseClient";
 
 const uiStore = useUiStore();
 const auth = useAuthStore();
 const toast = useToastStore();
+const webSocketStore = useWebSocketStore();
 //const BASE = import.meta.env.VITE_API_BASE || '';
 const BASE = "http://localhost:8080";
 
-// ORDER_STATUS(FILLED | PARTIAL) 수신 → 토스트
+// SSE: ORDER_STATUS(FILLED | PARTIAL) 수신 → 토스트
 const offOrder = onSse("ORDER_STATUS", (data) => {
   const status = (data?.status || "").toUpperCase(); // FILLED | PARTIAL
   const orderId = data?.orderId ?? "-";
@@ -41,36 +43,43 @@ const offOrder = onSse("ORDER_STATUS", (data) => {
   toast.showToast(`주문 ${orderId} 상태: ${status}`, type, 3000);
 });
 
+// SSE connection logic based on auth token
 watch(
   () => auth.accessToken,
   (t) => {
-    if (t) connect({ baseUrl: BASE, token: t });
-    else disconnect();
+    if (t) sseConnect({ baseUrl: BASE, token: t });
+    else sseDisconnect();
   },
   { immediate: true }
 );
 
 const handleVisibility = () => {
-  if (document.visibilityState === "visible" && !isConnected() && auth.accessToken) {
-    connect({ baseUrl: BASE, token: auth.accessToken });
+  if (document.visibilityState === "visible" && !isSseConnected() && auth.accessToken) {
+    sseConnect({ baseUrl: BASE, token: auth.accessToken });
   }
 };
 const handleOnline = () => {
-  if (!isConnected() && auth.accessToken) {
-    connect({ baseUrl: BASE, token: auth.accessToken });
+  if (!isSseConnected() && auth.accessToken) {
+    sseConnect({ baseUrl: BASE, token: auth.accessToken });
   }
 };
 
 onMounted(() => {
-  if (auth.accessToken) connect({ baseUrl: BASE, token: auth.accessToken });
+  // Central WebSocket connection
+  webSocketStore.connect();
+
+  // Existing SSE logic
+  if (auth.accessToken) sseConnect({ baseUrl: BASE, token: auth.accessToken });
   document.addEventListener("visibilitychange", handleVisibility);
   window.addEventListener("online", handleOnline);
 });
 
 onBeforeUnmount(() => {
-  offOrder && offOrder();
+  // Central WebSocket disconnection
+  webSocketStore.disconnect();
 
-  // App.vue는 보통 앱 생애 동안 유지되지만, 안전하게 정리
+  // Existing SSE cleanup
+  offOrder && offOrder();
   document.removeEventListener("visibilitychange", handleVisibility);
   window.removeEventListener("online", handleOnline);
 });

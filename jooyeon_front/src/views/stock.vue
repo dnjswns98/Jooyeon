@@ -25,6 +25,10 @@
           <div v-else-if="selected === 'news'">
             <StockNews :stockCode="stockData.stockCode" />
           </div>
+
+          <div v-else-if="selected === 'info'">
+            <StockInfoDetails :stockId="stockData.stockCode" :stockData="stockData" />
+          </div>
         </div>
       </div>
       <div class="order">
@@ -43,7 +47,8 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { WsClient, bus } from "@/lib/ws/ws.js";
+import { client } from "@/lib/ws/wsClientManager.js";
+import { bus } from "@/lib/ws/ws.js";
 import { tryDecodeEnvelope, tryDecodeCandle } from "@/lib/ws/proto.js";
 import { useStockStore } from "@/stores/stock/stockInfo";
 import { getStock } from "@/api/stock/stockInfoApi.js";
@@ -57,6 +62,7 @@ import OrderBook from "@/components/stock/OrderBook.vue";
 import SideBar from "@/components/stock/SideBar.vue";
 import FooterBar from "@/components/stock/FooterBar.vue";
 import StockNews from "@/components/stock/StockNews.vue";
+import StockInfoDetails from "@/components/stock/StockInfoDetails.vue";
 
 const chartRef = ref(null);
 const selected = ref("chart");
@@ -115,7 +121,6 @@ const symbolFromUrl = String(route.params.symbol ?? "").trim() || "005930";
 const symbolDraft = ref(symbolFromUrl);
 const symbol = ref(symbolFromUrl);
 
-const client = ref(null);
 const status = ref("disconnected");
 
 // === Orderbook state ===
@@ -266,22 +271,6 @@ function applySymbol() {
   loadStock(symbol.value);
 }
 
-function reconnect() {
-  status.value = client.value ? "reconnecting..." : "connecting...";
-  try {
-    client.value?.destroy?.();
-  } catch {}
-  client.value = new WsClient();
-  client.value.connect().then(() => {
-    // 연결되면 전부 구독 (캔들/틱/호가)
-    resubscribe();
-    // RAW(Protobuf) 채널도 함께 구독 (trades/quotes/candles)
-    try {
-      client.value.subscribeRaw(["trades", "quotes", "candles"]);
-    } catch {}
-  });
-}
-
 function canonTf(tf) {
   const m = String(tf ?? "")
     .trim()
@@ -381,11 +370,8 @@ function addRealtimeTrade(tradeData) {
 }
 
 function resubscribe() {
-  if (!client.value) return;
-  client.value.unsubscribeAllExcept([symbol.value]);
-  // 모든 것을 다 받아와야 하므로 ticks/orderbook = true
-  // 타임프레임은 현재 선택값만 서버에 요청(원하면 여기서 ['1s','1m','1D','1M','1Y']로 전체 구독도 가능)
-  client.value.subscribe(symbol.value, [canonTf(timeframe.value)], true, true);
+  client.unsubscribeAllExcept([symbol.value]);
+  client.subscribe(symbol.value, [canonTf(timeframe.value)], true, true);
 }
 
 // RAW Protobuf 디코딩 (심볼 필터링 적용)
@@ -492,8 +478,11 @@ watch(symbol, pushUrl);
 
 onMounted(() => {
   pushUrl();
-  reconnect();
+  resubscribe();
+  client.subscribeRaw(["trades", "quotes", "candles"]);
+
   loadStock(symbol.value);
+
   const onOpen = () => (status.value = "connected");
   const onClose = () => (status.value = "closed");
   const onError = () => (status.value = "error");
@@ -515,6 +504,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  client.unsubscribe(symbol.value);
+  client.unsubscribeRaw(["trades", "quotes", "candles"]);
+
   // 등록한 것만 정확히 해제 (다른 화면 영향 X)
   if (stockVueHandlers.open) bus.off("open", stockVueHandlers.open);
   if (stockVueHandlers.close) bus.off("close", stockVueHandlers.close);
@@ -523,9 +515,6 @@ onBeforeUnmount(() => {
   bus.off("tick", handleTick);
   bus.off("candle", handleCandle);
   bus.off("orderbook", handleOrderbook);
-  try {
-    client.value?.destroy?.();
-  } catch {}
 });
 
 // 내부에 저장해둘 핸들러 참조

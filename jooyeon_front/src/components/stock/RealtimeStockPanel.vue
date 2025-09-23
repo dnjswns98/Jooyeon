@@ -33,10 +33,13 @@ const { stocks, loading } = storeToRefs(stockListStore);
 
 onMounted(() => {
   stockListStore.resetAndFetch();
+  stockListStore.setupListeners();
+  stockListStore.subscribeToUpdates(stocks.value.map(s => s.stockCode));
 });
 
 onUnmounted(() => {
-  stockListStore.closeWebSocket();
+  stockListStore.teardownListeners();
+  stockListStore.unsubscribeFromUpdates(stocks.value.map(s => s.stockCode));
 });
 </script>
 
