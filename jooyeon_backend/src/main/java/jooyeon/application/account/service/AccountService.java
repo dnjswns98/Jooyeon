@@ -3,6 +3,7 @@ package jooyeon.application.account.service;
 import jooyeon.application.account.dto.AccountResponseDto;
 import jooyeon.application.account.entity.Account;
 import jooyeon.application.account.repository.AccountRepository;
+import jooyeon.application.stock.repository.HoldingRepository;
 import jooyeon.application.trading.entity.Offer.OfferStatus;
 import jooyeon.application.trading.repository.OfferRepository;
 import jooyeon.application.trading.repository.TradeRepository;
@@ -22,6 +23,7 @@ public class AccountService {
     private final AccountRepository accountRepository;
     private final OfferRepository offerRepository;
     private final TradeRepository tradeRepository;
+    private final HoldingRepository holdingRepository;
 
     private static final Long INITIAL_BALANCE = 50_000_000L;
 
@@ -40,35 +42,25 @@ public class AccountService {
 
     @Transactional
     public void deleteForUser(Long userId) {
-        // 1) 모든 주문 상태를 CANCELLED 로 변경
-        offerRepository.updateStatusByUserId(
-                userId,
-                OfferStatus.CANCELLED,
-                EnumSet.of(OfferStatus.OPEN, OfferStatus.PARTIAL)
-        );
-
-        // 2) 체결 내역 삭제
+        // 체결 내역 삭제
         tradeRepository.deleteByUserId(userId);
 
-        // 3) 주문 삭제
+        // 주문 삭제
         offerRepository.deleteByUserId(userId);
 
-        // 4) 계좌 삭제
+        // 보유종목 삭제
+        holdingRepository.deleteAllByUserId(userId);
+
+        // 계좌 삭제
         accountRepository.findById(userId).ifPresent(accountRepository::delete);
     }
 
     @Transactional
     public void resetForUser(Long userId) {
-        // 미체결 주문 상태 CANCELLED
-        offerRepository.updateStatusByUserId(
-                userId,
-                OfferStatus.CANCELLED,
-                EnumSet.of(OfferStatus.OPEN, OfferStatus.PARTIAL)
-        );
-
-        // 주문,체결 내역 삭제
+        // 주문, 체결내역, 보유종목 삭제
         tradeRepository.deleteByUserId(userId);
         offerRepository.deleteByUserId(userId);
+        holdingRepository.deleteAllByUserId(userId);
 
         Account account = accountRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("계좌 없음"));

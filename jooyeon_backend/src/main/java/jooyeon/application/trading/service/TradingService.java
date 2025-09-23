@@ -86,22 +86,29 @@ public class TradingService {
 
     @Transactional
     public void cancelOrder(Long userId, UUID offerId) {
-        Offer offer = offerRepository.findById(offerId)
+        Offer offer = offerRepository.findForUpdate(offerId)
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 주문입니다."));
 
         if (!offer.getUser().getUserId().equals(userId)) {
             throw new SecurityException("본인 주문만 취소할 수 있습니다.");
         }
 
-        long notTraded = offer.getNotTraded();
-        offer.cancel();
+        int notTraded = offer.getNotTraded();
 
-        if (offer.getType() == OfferType.BUY && notTraded > 0) {
-            var account = accountRepository.findById(userId)
-                    .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 계좌"));
-            long refund = offer.getPrice() * notTraded;
-            account.releaseCash(refund);
+        if (notTraded > 0) {
+            if (offer.isBuy()) {
+                var account = accountRepository.findByIdForUpdate(userId)
+                        .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 계좌"));
+                long refund = offer.getPrice() * notTraded;
+                account.releaseCash(refund); // 예약 현금 환불
+            } else { // SELL
+                var holding = holdingRepository.findByIdForUpdate(userId, offer.getStock().getStockCode())
+                        .orElseThrow(() -> new IllegalArgumentException("보유하지 않은 종목"));
+                holding.releaseReserved(notTraded); // 예약 주식 해제
+            }
         }
+
+        offer.cancel();
     }
 
     public List<OfferResponseDto> getOpenOffersByStock(Long userId, String stockCode) {

@@ -58,6 +58,10 @@ public class Holding {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
+
     // 현재 매도 가능 수량
     public long availableToSell() {
         return quantity - reservedQuantity;
@@ -68,5 +72,38 @@ public class Holding {
         if (qty <= 0) throw new IllegalArgumentException("수량 오류");
         if (availableToSell() < qty) throw new IllegalArgumentException("매도 가능 수량 부족");
         this.reservedQuantity += qty;
+    }
+
+    // 매수 체결 반영: 수량/총매입가/평단 갱신
+    public void addBuy(int qty, long price) {
+        if (qty <= 0) throw new IllegalArgumentException("qty <= 0");
+        long amount = Math.multiplyExact(qty, price);
+        long newTotal = this.totalPrice + amount;
+        int newQty = this.quantity + qty;
+
+        this.quantity = newQty;
+        this.totalPrice = newTotal;
+        this.avgPrice = (newQty == 0) ? 0L : newTotal / newQty;
+    }
+
+    // 매도 체결 반영: 예약수량 및 보유수량 감소(평단 유지)
+    public void applySellFill(int qty) {
+        if (qty <= 0) throw new IllegalArgumentException("qty <= 0");
+        if (this.reservedQuantity < qty) throw new IllegalStateException("예약수량 부족");
+        if (this.quantity < qty) throw new IllegalStateException("보유수량 부족");
+
+        this.reservedQuantity -= qty;
+        this.quantity -= qty;
+
+        this.totalPrice = (this.quantity == 0) ? 0L : this.avgPrice * this.quantity;
+    }
+
+    // 매도 주문 취소
+    public void releaseReserved(int qty) {
+        if (qty <= 0) return; // 0이면 무시
+        if (this.reservedQuantity < qty) {
+            throw new IllegalStateException("취소할 예약 수량이 부족합니다.");
+        }
+        this.reservedQuantity -= qty;
     }
 }

@@ -9,6 +9,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
 
 /** 스트림 열기 + 특정 유저에게 이벤트 전송 */
 @Service
@@ -33,8 +34,8 @@ public class SseNotificationService {
     }
 
     /** 주문 상태 알림 (이벤트명은 자유 — 예: ORDER_STATUS) */
-    public void sendOfferStatus(Long userId, Long orderId, String eventName, OfferStatus status) {
-        var payload = new OfferFillNotification(orderId, status);
+    public void sendOfferStatus(Long userId, UUID offerId, String eventName, OfferStatus status) {
+        var payload = new OfferFillNotification(offerId, status);
         sendToUser(userId, eventName, payload);
     }
 

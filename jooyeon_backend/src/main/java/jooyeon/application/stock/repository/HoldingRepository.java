@@ -1,11 +1,14 @@
 package jooyeon.application.stock.repository;
 
+import jakarta.persistence.LockModeType;
 import jooyeon.application.stock.dto.response.HoldingResponseDto;
 import jooyeon.application.stock.entity.Holding;
 import jooyeon.application.stock.entity.id.HoldingId;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -68,4 +71,12 @@ public interface HoldingRepository extends JpaRepository<Holding, HoldingId> {
             @Param("q") String q,
             Pageable pageable
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select h from Holding h where h.userId = :uid and h.stockCode = :code")
+    Optional<Holding> findByIdForUpdate(@Param("uid") Long userId, @Param("code") String stockCode);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from Holding h where h.userId = :uid")
+    int deleteAllByUserId(@Param("uid") Long userId);
 }
