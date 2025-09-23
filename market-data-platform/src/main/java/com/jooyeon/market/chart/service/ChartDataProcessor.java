@@ -53,8 +53,15 @@ public class ChartDataProcessor {
                 candle.setLow(parseDouble(data.getLprc()));
                 candle.setClose(parseDouble(data.getPrpr()));
                 
-                // 거래량 설정
-                candle.setVolume(parseLong(data.getAcmlVol()));
+                // 거래량 설정: 월/년(M/Y)은 누적체결거래량(AcmlVol), 그 외는 체결거래량(CntgVol) 우선
+                long vol;
+                if ("M".equals(chartType) || "Y".equals(chartType)) {
+                    vol = parseLong(data.getAcmlVol());
+                } else {
+                    vol = parseLong(data.getCntgVol());
+                    if (vol == 0L) vol = parseLong(data.getAcmlVol()); // 백업
+                }
+                candle.setVolume(vol);
                 candle.setValue(0L); // 거래대금 정보가 없으므로 0으로 설정
                 
                 candles.add(candle);

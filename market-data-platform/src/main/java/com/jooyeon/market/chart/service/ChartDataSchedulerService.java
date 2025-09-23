@@ -33,6 +33,7 @@ public class ChartDataSchedulerService {
     private final ChartDataProcessor chartDataProcessor;
     private final ChartDataHdfsStorage hdfsStorage;
     private final TickToSecondAggregator tickToSecondAggregator;
+    private final DbKeyManager dbKeyManager;
     private final AppProperties appProperties;
     private final ObjectMapper objectMapper;
     // 1975년 1월 1일부터 현재까지의 기간 계산 헬퍼 메소드들
@@ -96,11 +97,13 @@ public class ChartDataSchedulerService {
             ChartDataProcessor chartDataProcessor, 
             ChartDataHdfsStorage hdfsStorage,
             TickToSecondAggregator tickToSecondAggregator,
+            DbKeyManager dbKeyManager,
             AppProperties appProperties) {
         this.dbChartApiClient = dbChartApiClient;
         this.chartDataProcessor = chartDataProcessor;
         this.hdfsStorage = hdfsStorage;
         this.tickToSecondAggregator = tickToSecondAggregator;
+        this.dbKeyManager = dbKeyManager;
         this.appProperties = appProperties;
         this.objectMapper = new ObjectMapper();
     }
@@ -110,9 +113,36 @@ public class ChartDataSchedulerService {
         loadStockSymbols();
         log.info("차트 데이터 스케줄러 초기화 완료: 종목 수={}", stockSymbols.size());
         
-        // // 첫 실행: 애플리케이션 시작 시 차트 데이터 수집 실행
-        // log.info("첫 실행 - 차트 데이터 수집 시작");
-        // collectDailyChartData();
+        // 첫 실행: 애플리케이션 시작 시 차트 데이터 수집 실행
+        log.info("첫 실행 - 차트 데이터 수집 시작");
+        collectDailyChartData();
+    }
+
+    /**
+     * 매일 한국시간 00:50에 DB증권 토큰 사전 발급 (모든 키 순회)
+     */
+    @Scheduled(cron = "0 50 0 * * ?", zone = "Asia/Seoul")
+    public void preIssueDbTokens() {
+        try {
+            int keyCount = dbKeyManager.getKeyCount();
+            log.info("DB 토큰 사전 발급 시작: keyCount={}", keyCount);
+            for (int i = 0; i < keyCount; i++) {
+                String[] key = dbKeyManager.getKeyByIndex(i);
+                try {
+                    com.jooyeon.market.ingester.DbAuth.AccessToken t =
+                        com.jooyeon.market.ingester.DbAuth.getOrIssueToken(
+                            appProperties.db().baseUrl(), key[0], key[1]);
+                    log.info("DB 토큰 사전 발급 완료: index={}, expiresInSec={}", i, t.expireIn);
+                } catch (com.jooyeon.market.ingester.DbAuth.RateLimitedException rle) {
+                    log.warn("DB 토큰 레이트리밋: index={}, retryAfterMs={}", i, rle.retryAfterMillis);
+                } catch (Exception e) {
+                    log.error("DB 토큰 사전 발급 실패: index={}", i, e);
+                }
+            }
+            log.info("DB 토큰 사전 발급 완료");
+        } catch (Exception e) {
+            log.error("DB 토큰 사전 발급 작업 실패", e);
+        }
     }
     
     /**
@@ -157,6 +187,10 @@ public class ChartDataSchedulerService {
         int errorCount = 0;
         
         for (String symbol : stockSymbols) {
+            // 임시 제한: 삼성전자(005930)만 처리
+            if (!"005930".equals(symbol)) {
+                continue;
+            }
             try {
                 // 마지막 저장 시각 확인
                 LocalDateTime lastSavedTime = hdfsStorage.getLastSavedTime(symbol, config.type);
