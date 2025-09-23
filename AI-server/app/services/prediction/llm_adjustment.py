@@ -22,7 +22,7 @@ class LLMAdjustmentService:
             }
         )
 
-        self.model_name = self.settings.OPENAI_GPT_MODEL
+        self.model_name = self.settings.CLAUDE_MODEL
     
     async def adjust_predictions(
         self,
