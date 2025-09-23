@@ -18,6 +18,7 @@ public interface OfferRepository extends JpaRepository<Offer, UUID> {
         select new jooyeon.application.trading.dto.response.OfferResponseDto(
             o.offerId,
             s.stockCode,
+            s.name,
             o.type,
             o.status,
             o.quantity,
@@ -44,6 +45,7 @@ public interface OfferRepository extends JpaRepository<Offer, UUID> {
         select new jooyeon.application.trading.dto.response.OfferResponseDto(
             o.offerId,
             s.stockCode,
+            s.name,
             o.type,
             o.status,
             o.quantity,
