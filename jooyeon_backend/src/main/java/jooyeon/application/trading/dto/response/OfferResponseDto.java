@@ -8,6 +8,7 @@ import java.util.UUID;
 public record OfferResponseDto(
         UUID offerId,
         String stockCode,
+        String name,
         Offer.OfferType type,
         Offer.OfferStatus status,
         Integer quantity,

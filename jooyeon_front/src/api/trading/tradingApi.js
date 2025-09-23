@@ -27,3 +27,18 @@ export const getOpenOffers = (stockCode) => {
 export const cancelOrder = (offerId) => {
   return http.patch(`/api/v1/trading/${offerId}`);
 };
+
+// 특정 종목의 완료(FILLED, CANCELLED) 주문 내역 조회
+export const getCompletedOffers = (stockCode) => {
+  return http.get(`/api/v1/trading/offers/completed/${stockCode}`);
+};
+
+// 사용자 전체 주문 내역 조회 (상태 구분 없이 전부)
+export const getAllOffers = () => {
+  return http.get('/api/v1/trading/offers');
+};
+
+// 사용자 전체 체결 내역 조회
+export const getAllTrades = () => {
+  return http.get('/api/v1/trading/trades');
+};

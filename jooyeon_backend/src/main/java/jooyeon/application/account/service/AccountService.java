@@ -57,6 +57,7 @@ public class AccountService {
         accountRepository.findById(userId).ifPresent(accountRepository::delete);
     }
 
+    @Transactional
     public void resetForUser(Long userId) {
         // 미체결 주문 상태 CANCELLED
         offerRepository.updateStatusByUserId(

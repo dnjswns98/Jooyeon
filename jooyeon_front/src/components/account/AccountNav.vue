@@ -38,6 +38,15 @@
         :aria-selected="modelValue === 'returns'"
         @click="update('returns')"
       >수익분석</button>
+
+      <button 
+       type="button"
+       class="acc-nav__item"
+       :class="{ active: modelValue === 'settings' }"
+       role="tab"
+       :aria-selected="modelValue === 'settings'"
+       @click="update('settings')"
+      >설정</button>
     </nav>
   </aside>
 </template>
