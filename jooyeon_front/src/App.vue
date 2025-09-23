@@ -10,6 +10,7 @@
       </div>
     </main>
     <Toast />
+    <ChatbotPanel />
   </div>
 </template>
 
@@ -19,11 +20,13 @@ import Header from "@/components/header.vue";
 import SideBar from "@/components/stock/SideBar.vue";
 import RightPanel from "@/components/common/RightPanel.vue";
 import Toast from "@/components/common/Toast.vue";
+import ChatbotPanel from "@/components/common/ChatbotPanel.vue";
 
 import { useUiStore } from "@/stores/ui";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toast";
 import { useWebSocketStore } from '@/stores/websocket';
+import { useChatbotStore } from "@/stores/chatbot";
 
 import { onMounted, onBeforeUnmount, watch } from "vue";
 import { connect as sseConnect, disconnect as sseDisconnect, on as onSse, isConnected as isSseConnected } from "@/lib/sse/sseClient";
@@ -32,6 +35,7 @@ const uiStore = useUiStore();
 const auth = useAuthStore();
 const toast = useToastStore();
 const webSocketStore = useWebSocketStore();
+const chatbotStore = useChatbotStore();
 //const BASE = import.meta.env.VITE_API_BASE || '';
 const BASE = "http://localhost:8080";
 

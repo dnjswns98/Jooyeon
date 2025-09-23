@@ -26,35 +26,35 @@
 <script setup>
 import { onMounted, onUnmounted, watch } from 'vue';
 import { useRecentlyViewedStore } from '@/stores/recentlyViewedStore';
-import { useSidebarStockListStore } from '@/stores/sidebarStockList';
+import { useRealtimeStockStore } from '../../stores/stock/realtimeStockStore';
 import { storeToRefs } from 'pinia';
 
 const recentlyViewedStore = useRecentlyViewedStore();
-const sidebarStockListStore = useSidebarStockListStore();
+const realtimeStockStore = useRealtimeStockStore();
 
-const { stocks, loading } = storeToRefs(sidebarStockListStore);
+const { stocks, loading } = storeToRefs(realtimeStockStore);
 
 onMounted(() => {
-  sidebarStockListStore.setupListeners();
+  realtimeStockStore.setupListeners();
   recentlyViewedStore.loadStocks();
   const stockCodes = recentlyViewedStore.stocks.map(s => s.stockCode);
-  sidebarStockListStore.resetAndFetch(stockCodes);
-  sidebarStockListStore.subscribeToUpdates(stockCodes);
+  realtimeStockStore.fetchRealtimeStocks(stockCodes);
+  realtimeStockStore.subscribeToUpdates(stockCodes);
 });
 
 watch(() => recentlyViewedStore.stocks, (newStocks, oldStocks) => {
   const oldStockCodes = oldStocks.map(s => s.stockCode);
-  sidebarStockListStore.unsubscribeFromUpdates(oldStockCodes);
+  realtimeStockStore.unsubscribeFromUpdates(oldStockCodes);
 
   const newStockCodes = newStocks.map(s => s.stockCode);
-  sidebarStockListStore.subscribeToUpdates(newStockCodes);
-  sidebarStockListStore.resetAndFetch(newStockCodes);
+  realtimeStockStore.subscribeToUpdates(newStockCodes);
+  realtimeStockStore.fetchRealtimeStocks(newStockCodes);
 }, { deep: true });
 
 onUnmounted(() => {
-  const stockCodes = sidebarStockListStore.stocks.map(s => s.stockCode);
-  sidebarStockListStore.unsubscribeFromUpdates(stockCodes);
-  sidebarStockListStore.teardownListeners();
+  const stockCodes = realtimeStockStore.stocks.map(s => s.stockCode);
+  realtimeStockStore.unsubscribeFromUpdates(stockCodes);
+  realtimeStockStore.teardownListeners();
 });
 </script>
 
