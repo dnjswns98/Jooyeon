@@ -12,7 +12,7 @@
             <span class="stock-code">{{ stock.stockCode }}</span>
           </div>
           <div class="item-details">
-            <span class="price">{{ stock.price.toLocaleString() }}원</span>
+            <span class="price">{{ stock.price ? stock.price.toLocaleString() : '-' }}원</span>
             <span :class="['change', stock.isPositive ? 'positive' : 'negative']">
               {{ stock.changePercent }}%
             </span>
@@ -24,22 +24,22 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted } from 'vue';
-import { useSidebarStockListStore } from '@/stores/sidebarStockList';
+import { ref, onMounted, onUnmounted } from 'vue';
+import { useRealtimeStockStore } from '../../stores/stock/realtimeStockStore';
 import { storeToRefs } from 'pinia';
 
-const stockListStore = useSidebarStockListStore();
-const { stocks, loading } = storeToRefs(stockListStore);
+const realtimeStockStore = useRealtimeStockStore();
+const { stocks, loading } = storeToRefs(realtimeStockStore);
 
-onMounted(() => {
-  stockListStore.resetAndFetch();
-  stockListStore.setupListeners();
-  stockListStore.subscribeToUpdates(stocks.value.map(s => s.stockCode));
+onMounted(async () => {
+  await realtimeStockStore.fetchRealtimeStocks();
+  realtimeStockStore.subscribeToUpdates();
+  realtimeStockStore.setupListeners();
 });
 
 onUnmounted(() => {
-  stockListStore.teardownListeners();
-  stockListStore.unsubscribeFromUpdates(stocks.value.map(s => s.stockCode));
+  realtimeStockStore.unsubscribeFromUpdates();
+  realtimeStockStore.teardownListeners();
 });
 </script>
 

@@ -1,5 +1,6 @@
 package jooyeon.application.chat.controller;
 
+import jooyeon.application.chat.dto.response.ChatbotResponseDto;
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
@@ -39,8 +40,8 @@ public class ChatController {
     	    consumes = MediaType.APPLICATION_JSON_VALUE,
     	    produces = MediaType.APPLICATION_JSON_VALUE
     	)
-    public ResponseEntity<Map<String, Object>> chatbot(@RequestBody Map<String, Object> body) {
-        Map<String, Object> response = fastApiClient.chatbot(body);
+    public ResponseEntity<ChatbotResponseDto> chatbot(@RequestBody Map<String, Object> body) {
+        ChatbotResponseDto response = fastApiClient.chatbot(body);
         return ResponseEntity.ok(response);
     }
 }

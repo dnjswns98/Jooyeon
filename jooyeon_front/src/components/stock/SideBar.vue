@@ -26,17 +26,15 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useUiStore } from '@/stores/ui';
+import { useChatbotStore } from '@/stores/chatbot';
 
 const uiStore = useUiStore();
+const chatbotStore = useChatbotStore();
 
 const allNavItems = ref([
   {
     name: '내 투자',
     icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/></svg>`,
-  },
-  {
-    name: '관심',
-    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>`,
   },
   {
     name: '최근 본',
@@ -52,10 +50,18 @@ const allNavItems = ref([
   },
 ]);
 
-const navItems = computed(() => allNavItems.value.filter(item => item.name !== '챗봇'));
+const navItems = computed(() => allNavItems.value);
 
 const handleNavClick = (item) => {
-  uiStore.openRightPanel(item.name);
+  if (item.name === '챗봇') {
+    if (chatbotStore.isOpen) {
+      chatbotStore.closeChatbot();
+    } else {
+      chatbotStore.openChatbot();
+    }
+  } else {
+    uiStore.openRightPanel(item.name);
+  }
 };
 
 </script>

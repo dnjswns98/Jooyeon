@@ -1,5 +1,6 @@
 package jooyeon.common.external.fastapi;
 
+import jooyeon.application.chat.dto.response.ChatbotResponseDto;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jooyeon.application.stock.dto.request.FastApiNewsSearchRequestDto;
@@ -54,8 +55,8 @@ public class FastApiClient {
         return postJson(newsPath, body, new TypeReference<>() {});
     }
     
-    public Map<String, Object> chatbot(Map<String, Object> body) {
-        return postJson("/api/chatbot", body, new TypeReference<>() {});
+    public ChatbotResponseDto chatbot(Map<String, Object> body) {
+        return postJson("/api/chatbot", body, new TypeReference<ChatbotResponseDto>() {});
     }
 
     public <T> T postJson(String path, Object body, TypeReference<T> returnType) {
