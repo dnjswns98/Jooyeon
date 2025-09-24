@@ -141,78 +141,120 @@ onMounted(() => {
 
 <style scoped>
 .financial-statement-panel {
-  padding: 20px;
-  border-radius: 8px;
-  background-color: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-  margin-top: 20px; /* Add some space from previous section */
+  padding: 24px; /* Increased padding */
+  border-radius: 12px; /* Softer corners */
+  background-color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); /* More subtle shadow */
+  margin-top: 20px;
+  font-family: 'Noto Sans KR', sans-serif; /* Assuming Noto Sans KR is available or a system font */
+  color: #333; /* Darker, but not black, for better readability */
 }
 
 .panel-title {
-  font-size: 18px;
-  font-weight: bold;
-  margin-bottom: 15px;
-  color: #2b3240;
+  font-size: 22px; /* Slightly larger title */
+  font-weight: 700; /* Bolder */
+  margin-bottom: 20px; /* More space below title */
+  color: #2c3e50; /* Darker color for emphasis */
+  text-align: center; /* Center align title */
 }
 
 .unit-selector {
-  margin-bottom: 15px;
+  margin-bottom: 20px; /* More space below selector */
+  display: flex;
+  align-items: center;
+  justify-content: flex-end; /* Align to right */
+  gap: 10px; /* Space between label and select */
 }
 
 .unit-selector label {
-  margin-right: 10px;
+  font-size: 15px;
   font-weight: 500;
+  color: #555;
 }
 
 .unit-selector select {
-  padding: 5px 10px;
-  border-radius: 4px;
-  border: 1px solid #d9e2ef;
+  padding: 8px 12px; /* Increased padding */
+  border-radius: 6px; /* Softer corners */
+  border: 1px solid #dcdcdc; /* Lighter border */
+  background-color: #f9f9f9; /* Slightly off-white background */
+  font-size: 15px;
+  color: #333;
+  cursor: pointer;
+  transition: border-color 0.2s ease-in-out;
+}
+
+.unit-selector select:hover {
+  border-color: #a0a0a0;
 }
 
 .loading-indicator,
 .error-message,
 .no-results {
   text-align: center;
-  padding: 15px;
-  font-size: 14px;
-  color: #555;
+  padding: 20px;
+  font-size: 16px;
+  color: #666;
+  background-color: #f0f0f0;
+  border-radius: 8px;
+  margin-top: 15px;
 }
 
 .error-message {
-  color: #d32f2f;
+  color: #e74c3c; /* More prominent error color */
+  background-color: #ffebee;
 }
 
 .statement-table-container {
   overflow-x: auto;
+  border: 1px solid #e0e0e0; /* Subtle border around the container */
+  border-radius: 8px; /* Match panel border-radius */
 }
 
 .statement-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
+  min-width: 600px; /* Ensure table doesn't get too small on narrow screens */
 }
 
 .statement-table th,
 .statement-table td {
-  border: 1px solid #e9ecef;
-  padding: 10px;
-  text-align: right;
+  border: 1px solid #eeeeee; /* Very light borders */
+  padding: 12px 15px; /* Increased padding */
 }
 
 .statement-table th {
-  background-color: #f7f8fa;
-  font-weight: bold;
+  background-color: #f8f8f8; /* Lighter header background */
+  font-weight: 600; /* Slightly bolder */
   text-align: center;
+  color: #555;
+  white-space: nowrap; /* Prevent header text from wrapping */
 }
 
 .statement-table tbody tr:nth-child(even) {
-  background-color: #fcfcfc;
+  background-color: #fdfdfd; /* Even lighter alternating row */
+}
+
+.statement-table tbody tr:hover {
+  background-color: #f0f8ff; /* Subtle hover effect */
+  cursor: default;
 }
 
 .statement-table td:first-child {
   text-align: left;
   font-weight: 500;
-  background-color: #f7f8fa;
+  background-color: #fcfcfc; /* Slightly different background for labels */
+  color: #444;
+  position: sticky; /* Keep first column visible on horizontal scroll */
+  left: 0;
+  z-index: 1;
+}
+
+/* Ensure sticky header background is consistent */
+.statement-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background-color: #f8f8f8;
 }
 </style>
