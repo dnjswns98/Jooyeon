@@ -1,7 +1,5 @@
 <template>
   <div class="financial-statement-panel card">
-    <h3 class="panel-title">대차대조표</h3>
-
     <div class="unit-selector">
       <label for="balance-unit">단위:</label>
       <select id="balance-unit" v-model="selectedUnit" @change="fetchData">
@@ -95,10 +93,7 @@ const fetchData = async () => {
       });
 
       statementData.value = processedData;
-      years.value = Array.from(extractedYears).sort().reverse(); // Sort to show most recent first
-    } else {
-      statementData.value = null;
-      years.value = [];
+      years.value = Array.from(extractedYears).sort().reverse().slice(0, 3); // Sort to show most recent first, then take top 3
     }  } catch (err) {
     console.error('Error fetching balance sheet:', err);
     error.value = err;
@@ -111,7 +106,6 @@ const fetchData = async () => {
 
 const formatValue = (value) => {
   if (value === null || value === undefined) return '-';
-  // Assuming values are in KRW and need formatting
   return new Intl.NumberFormat('ko-KR', {
     style: 'currency',
     currency: 'KRW',
