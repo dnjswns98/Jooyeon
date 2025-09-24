@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
 }
 .main-content_header{
 
-  padding : 110px 0px 10px 0px;
+  padding : calc(68px + 0.5em) 0px 10px 0px;
 }
 .panel{
   padding-right: 85px;
@@ -128,8 +128,8 @@ onBeforeUnmount(() => {
 .sidebar{
   position: fixed;
   right: 0px;
-  top: 105px;
-  height: calc(100vh - 140px);;
+  top: calc(68px + 0.5em);
+  height: calc(100vh - calc(68px + 0.5em));
 }
 .right-panel-container {
   position: fixed;
