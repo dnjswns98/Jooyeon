@@ -9,7 +9,6 @@ RUN chmod +x gradlew
 RUN ./gradlew --no-daemon help
 
 COPY src ./src
-RUN rm -f ./src/main/resources/application.properties
 
 RUN ./gradlew --no-daemon clean bootJar -x test
 
