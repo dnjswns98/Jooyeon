@@ -1,5 +1,7 @@
 package com.jooyeon.market.chart.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -90,21 +92,43 @@ public class ChartDataDto {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class StandardCandle {
         private String symbol;
+        @JsonAlias("timeframe")
         private String chartType;        // "1m"/"60m"/"D"/"W"/"M"/"Y"/"1s"
         private LocalDateTime timestamp; // KST 기준으로 저장
 
-        private double open;
-        private double high;
-        private double low;
-        private double close;
+        // 정수형 가격(필요 시 스케일 적용 전제)
+        private long open;
+        private long high;
+        private long low;
+        private long close;
 
         private long volume;            // 거래량
         private long value;             // 거래대금(미제공 시 0)
 
+        // Flink/저장 스키마 호환을 위한 메타 필드
+        private Long windowStart;       // nullable
+        private Long windowEnd;         // nullable
+        private Boolean isFinal;        // nullable
+        private Long wm;                // nullable
+
         private LocalDateTime createdAt;
+
+        // Jackson이 과거 double 값을 역직렬화할 때를 위한 보조 setter들
+        public void setOpen(Double v) { this.open = v == null ? 0L : Math.round(v); }
+        public void setHigh(Double v) { this.high = v == null ? 0L : Math.round(v); }
+        public void setLow(Double v) { this.low = v == null ? 0L : Math.round(v); }
+        public void setClose(Double v) { this.close = v == null ? 0L : Math.round(v); }
+
+        // 명시적 long 세터 (Lombok가 동일 시그니처를 생성하지 않도록 보장)
+        public void setOpen(long v) { this.open = v; }
+        public void setHigh(long v) { this.high = v; }
+        public void setLow(long v) { this.low = v; }
+        public void setClose(long v) { this.close = v; }
     }
 }
+
 
 

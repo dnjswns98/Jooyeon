@@ -210,13 +210,13 @@ public class TickToSecondAggregator {
         secondCandle.setOpen(firstTick.getClose());    // 해당 초 첫 틱의 가격
         secondCandle.setClose(lastTick.getClose());    // 해당 초 마지막 틱의 가격
         
-        // 해당 초 내 최고가/최저가 계산
-        double secondHigh = ticksInSecond.stream()
-            .mapToDouble(ChartDataDto.StandardCandle::getClose)
-            .max().orElse(0.0);
-        double secondLow = ticksInSecond.stream()
-            .mapToDouble(ChartDataDto.StandardCandle::getClose)
-            .min().orElse(0.0);
+        // 해당 초 내 최고가/최저가 계산 (정수형)
+        long secondHigh = ticksInSecond.stream()
+            .mapToLong(ChartDataDto.StandardCandle::getClose)
+            .max().orElse(0L);
+        long secondLow = ticksInSecond.stream()
+            .mapToLong(ChartDataDto.StandardCandle::getClose)
+            .min().orElse(0L);
         
         secondCandle.setHigh(secondHigh);
         secondCandle.setLow(secondLow);

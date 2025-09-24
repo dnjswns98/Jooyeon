@@ -248,11 +248,11 @@ public class ChartDataSchedulerService {
             case "M" -> response = dbChartApiClient.getMonthChart(symbol, fromDate, toDate, 500);
             case "W" -> response = dbChartApiClient.getWeekChart(symbol, fromDate, toDate, 1000);
             case "D" -> response = dbChartApiClient.getDayChart(symbol, fromDate, toDate, 2000);
-            case "60m" -> response = dbChartApiClient.getMinuteChart(symbol, 60, fromDate, toDate, 2000);
-            case "30m" -> response = dbChartApiClient.getMinuteChart(symbol, 30, fromDate, toDate, 2000);
-            case "15m" -> response = dbChartApiClient.getMinuteChart(symbol, 15, fromDate, toDate, 2000);
-            case "5m" -> response = dbChartApiClient.getMinuteChart(symbol, 5, fromDate, toDate, 2000);
-            case "1m" -> response = dbChartApiClient.getMinuteChart(symbol, 1, fromDate, toDate, 2000);
+            case "60m" -> response = dbChartApiClient.getMinuteChartPaged(symbol, 60, fromDate, toDate, 2000);
+            case "30m" -> response = dbChartApiClient.getMinuteChartPaged(symbol, 30, fromDate, toDate, 2000);
+            case "15m" -> response = dbChartApiClient.getMinuteChartPaged(symbol, 15, fromDate, toDate, 2000);
+            case "5m" -> response = dbChartApiClient.getMinuteChartPaged(symbol, 5, fromDate, toDate, 2000);
+            case "1m" -> response = dbChartApiClient.getMinuteChartPaged(symbol, 1, fromDate, toDate, 2000);
             case "1s" -> {
                 // 1초 캔들은 실시간 틱에서 직접 집계하므로 API 호출 생략
                 log.debug("1초 캔들은 실시간 틱 집계로 생성: symbol={}", symbol);

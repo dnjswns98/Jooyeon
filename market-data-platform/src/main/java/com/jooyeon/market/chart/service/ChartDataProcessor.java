@@ -47,11 +47,11 @@ public class ChartDataProcessor {
                 LocalDateTime timestamp = parseTimestamp(data, chartType);
                 candle.setTimestamp(timestamp);
                 
-                // 가격 데이터 설정
-                candle.setOpen(parseDouble(data.getOprc()));
-                candle.setHigh(parseDouble(data.getHprc()));
-                candle.setLow(parseDouble(data.getLprc()));
-                candle.setClose(parseDouble(data.getPrpr()));
+                // 가격 데이터 설정 (정수형 가격)
+                candle.setOpen(parseLong(data.getOprc()));
+                candle.setHigh(parseLong(data.getHprc()));
+                candle.setLow(parseLong(data.getLprc()));
+                candle.setClose(parseLong(data.getPrpr()));
                 
                 // 거래량 설정: 월/년(M/Y)은 누적체결거래량(AcmlVol), 그 외는 체결거래량(CntgVol) 우선
                 long vol;
@@ -103,8 +103,8 @@ public class ChartDataProcessor {
                 LocalDateTime timestamp = parseTickTimestamp(tick.getStckCntgHour());
                 candle.setTimestamp(timestamp);
                 
-                // 틱의 경우 현재가를 모든 가격으로 설정
-                double price = parseDouble(tick.getStckPrpr());
+                // 틱의 경우 현재가를 모든 가격으로 설정 (정수형)
+                long price = parseLong(tick.getStckPrpr());
                 candle.setOpen(price);
                 candle.setHigh(price);
                 candle.setLow(price);
@@ -168,18 +168,6 @@ public class ChartDataProcessor {
         } catch (Exception e) {
             log.error("틱 타임스탬프 파싱 실패: timeStr={}", timeStr, e);
             return LocalDateTime.now();
-        }
-    }
-    
-    private double parseDouble(String str) {
-        try {
-            if (str == null || str.trim().isEmpty()) {
-                return 0.0;
-            }
-            return Double.parseDouble(str.trim());
-        } catch (NumberFormatException e) {
-            log.warn("숫자 파싱 실패: {}", str);
-            return 0.0;
         }
     }
     
