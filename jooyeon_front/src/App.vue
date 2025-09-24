@@ -10,7 +10,7 @@
       </div>
     </main>
     <Toast />
-    <ChatbotPanel />
+    <ChatbotPanel v-if="chatbotStore.isOpen"/>
   </div>
 </template>
 
