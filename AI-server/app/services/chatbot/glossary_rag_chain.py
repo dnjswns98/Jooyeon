@@ -17,8 +17,11 @@ class GlossaryRAGChain:
         # OpenAI 클라이언트 초기화 (GMS 설정 사용)
         self.llm = ChatOpenAI(
             api_key=settings.GMS_API_KEY,
-            base_url=settings.GMS_BASE_URL,
-            model_name="gpt-4.1-nano"
+            base_url=settings.GMS_CLAUDE_URL,
+            model_name=settings.CLAUDE_MODEL,
+            default_headers={
+                "x-api-key": settings.GMS_API_KEY
+            }
         )
 
         self.retriever = GlossaryRetriever()

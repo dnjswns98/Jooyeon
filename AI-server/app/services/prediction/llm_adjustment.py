@@ -3,23 +3,20 @@ from typing import List, Dict, Any
 
 import asyncio
 import logging
-from openai import OpenAI
+from anthropic import Anthropic
 
 from app.core.config import settings
 
 class LLMAdjustmentService:
     """LLM을 사용한 뉴스 기반 예측값 조정 서비스"""
-    
+
     def __init__(self):
         self.settings = settings
 
-        # GMS API 클라이언트 설정
-        self.client = OpenAI(
+        # Anthropic API 클라이언트 설정
+        self.client = Anthropic(
             api_key=self.settings.GMS_API_KEY,
-            base_url=self.settings.GMS_CLAUDE_URL,
-            default_headers={
-                "x-api-key": self.settings.GMS_API_KEY
-            }
+            base_url=self.settings.GMS_CLAUDE_URL
         )
 
         self.model_name = self.settings.CLAUDE_MODEL
@@ -138,11 +135,11 @@ class LLMAdjustmentService:
     
     async def _call_llm_async(self, prompt: str) -> str:
         """
-        OpenAI LLM 비동기 호출 (JSON 모드 사용)
-        
+        Claude LLM 비동기 호출 (Anthropic SDK 사용)
+
         Args:
             prompt: 분석 프롬프트
-            
+
         Returns:
             str: LLM JSON 응답
         """
@@ -150,31 +147,37 @@ class LLMAdjustmentService:
 
         def _sync_call():
             try:
-                response = self.client.chat.completions.create(
-                    model=self.model_name,  
+                response = self.client.messages.create(
+                    model=self.model_name,
+                    max_tokens=1024,
                     messages=[
-                        # {
-                        #     "role": "developer", 
-                        #     "content": "Answer in Korean and provide JSON response only."
-                        # },
                         {
                             "role": "user",
                             "content": prompt
                         }
-                    ],
-                    response_format={"type": "json_object"},
+                    ]
                 )
 
-                if response.choices and len(response.choices) > 0:
-                    message_content = response.choices[0].message.content
+                if response.content and len(response.content) > 0:
+                    message_content = response.content[0].text
                     if message_content:
-                        return message_content
+                        logging.debug(f"Claude 원본 응답: {message_content}")
 
-                logging.warning("OpenAI 응답이 비어있음")
+                        # JSON 코드블록 제거 처리
+                        content = message_content.strip()
+                        if content.startswith("```"):
+                            lines = content.split("\n")
+                            if len(lines) > 2:
+                                content = "\n".join(lines[1:-1])
+                            content = content.replace("```json", "").replace("```", "").strip()
+
+                        return content
+
+                logging.warning("Claude 응답이 비어있음")
                 return '{"adjustments": []}'
 
             except Exception as e:
-                logging.error(f"OpenAI 모델 호출 실패 - 모델: {self.model_name}, 오류: {e}")
+                logging.error(f"Claude 모델 호출 실패 - 모델: {self.model_name}, 오류: {e}")
                 return '{"adjustments": []}'
 
         response = await loop.run_in_executor(None, _sync_call)

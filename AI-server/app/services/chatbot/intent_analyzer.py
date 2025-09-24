@@ -1,17 +1,17 @@
 import asyncio
 from typing import Dict, Any, Optional
-from openai import OpenAI
+from anthropic import Anthropic
 from loguru import logger
 from app.core.config import settings
 
 class IntentAnalyzer:
 
     def __init__(self):
-        self.client = OpenAI(
+        self.client = Anthropic(
             api_key=settings.GMS_API_KEY,
-            base_url=settings.GMS_BASE_URL
+            base_url=settings.GMS_CLAUDE_URL
         )
-        self.nano_model = "gpt-4.1-nano"
+        self.nano_model = settings.CLAUDE_MODEL
 
     async def analyze_intent(self, message: str) -> Dict[str, Any]:
         """
@@ -51,25 +51,34 @@ class IntentAnalyzer:
             loop = asyncio.get_event_loop()
             response = await loop.run_in_executor(
                 None,
-                lambda: self.client.chat.completions.create(
+                lambda: self.client.messages.create(
                     model=self.nano_model,
+                    max_tokens=1024,
                     messages=[{"role": "user", "content": prompt}]
                 )
             )
 
-            result = response.choices[0].message.content.strip()
+            result = response.content[0].text.strip()
+            logger.debug(f"Claude 원본 응답: {result}")
 
-            # JSON 파싱 시도
             import json
             if not result:
-                logger.warning("OpenAI에서 빈 응답을 받았습니다")
+                logger.warning("Claude에서 빈 응답을 받았습니다")
                 raise ValueError("빈 응답")
+
+            # JSON 코드블록 제거 (```json ... ``` 형식 처리)
+            if result.startswith("```"):
+                lines = result.split("\n")
+                if len(lines) > 2:
+                    result = "\n".join(lines[1:-1])
+                result = result.replace("```json", "").replace("```", "").strip()
 
             intent_data = json.loads(result)
             return intent_data
 
         except Exception as e:
             logger.error(f"의도 분석 실패: {e}")
+            logger.debug(f"파싱 실패한 응답: {result if 'result' in locals() else 'N/A'}")
             return {
                 "intent": "unknown",
                 "stock_name": None,

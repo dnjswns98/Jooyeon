@@ -20,46 +20,88 @@ class NaverNewsSearchService:
         self.sentiment_service = get_sentiment_service()
         self.image_search_service = get_image_search_service()
 
-    async def search_news(self, company_name: str, max_results: int = 20) -> List[Dict[str, Any]]:
+    async def search_news(self, company_name: str, max_results: int = 30) -> List[Dict[str, Any]]:
         """
-        네이버 뉴스 검색
+        네이버 뉴스 검색 (다중 키워드 전략)
 
         Args:
             company_name: 검색할 기업명
-            max_results: 최대 결과 수 (1 또는 20 요청을 가정)
+            max_results: 최대 결과 수
 
         Returns:
-            List[Dict]: 정규화된 기사 목록
+            List[Dict]: 정규화된 기사 목록 (중복 제거 후 날짜순 정렬)
         """
+        keyword_groups = ["주가", "리포트"]
+        all_items = []
+
         headers = {
             'X-Naver-Client-Id': self.client_id,
             'X-Naver-Client-Secret': self.client_secret,
             'User-Agent': 'Mozilla/5.0'
         }
 
-        params = {
-            'query': company_name,
-            'display': min(max_results, 100),
-            'start': 1,
-            'sort': 'date'
-        }
+        for keyword in keyword_groups:
+            params = {
+                'query': f"{company_name} {keyword}",
+                'display': min(max_results, 100),
+                'start': 1,
+                'sort': 'date'
+            }
 
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(
-                    self.search_url,
-                    headers=headers,
-                    params=params
-                ) as response:
-                    if response.status == 200:
-                        data = await response.json()
-                        return await self._parse_news_results(data.get('items', []))
-                    error_text = await response.text()
-                    logging.error(f"네이버 뉴스 검색 실패: {response.status}, {error_text}")
-                    return []
-        except Exception as e:
-            logging.error(f"네이버 뉴스 검색 중 예외 발생: {e}")
-            return []
+            try:
+                items = await self._fetch_news(headers, params)
+                all_items.extend(items)
+            except Exception as e:
+                logging.error(f"키워드 '{keyword}' 검색 실패: {e}")
+
+        unique_items = self._deduplicate_by_url(all_items)
+        sorted_items = sorted(unique_items, key=lambda x: x.get('pubDate', ''), reverse=True)
+        return await self._parse_news_results(sorted_items[:max_results])
+
+    async def _fetch_news(self, headers: Dict[str, str], params: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """
+        네이버 뉴스 API 요청
+
+        Args:
+            headers: 요청 헤더
+            params: 쿼리 파라미터
+
+        Returns:
+            List[Dict]: 원본 뉴스 아이템
+        """
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                self.search_url,
+                headers=headers,
+                params=params
+            ) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    return data.get('items', [])
+                error_text = await response.text()
+                logging.error(f"네이버 뉴스 검색 실패: {response.status}, {error_text}")
+                return []
+
+    def _deduplicate_by_url(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        URL 기준 중복 제거
+
+        Args:
+            items: 뉴스 아이템 리스트
+
+        Returns:
+            List[Dict]: 중복 제거된 뉴스 아이템
+        """
+        seen_urls = set()
+        unique_items = []
+
+        for item in items:
+            url = item.get('originallink', item.get('link', ''))
+            if url and url not in seen_urls:
+                seen_urls.add(url)
+                unique_items.append(item)
+
+        return unique_items
 
     async def _parse_news_results(self, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """네이버 뉴스 검색 결과 파싱 (이미지 검색 포함)"""
