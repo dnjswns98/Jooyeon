@@ -1,21 +1,34 @@
 <template>
   <div class="recently-viewed-panel">
     <div class="panel-content">
-      <div v-if="loading && stocks.length === 0">Loading...</div>
-      <div v-else-if="stocks.length === 0" class="no-stocks">
+
+      <!-- ✅ 최근 본 목록 기준으로 비어있음 판단 -->
+      <div v-if="loading && viewedStocks.length === 0">Loading...</div>
+      <div v-else-if="viewedStocks.length === 0" class="no-stocks">
         <p>최근 본 주식이 없습니다.</p>
       </div>
+
+      <!-- ✅ 머지된 데이터로 렌더 -->
       <ul v-else class="stock-list">
-        <li v-for="stock in stocks" :key="stock.stockCode" class="stock-item">
+        <li v-for="stock in mergedStocks" :key="stock.stockCode" class="stock-item">
           <div class="item-info">
             <span class="stock-name">{{ stock.name }}</span>
             <span class="stock-code">{{ stock.stockCode }}</span>
           </div>
           <div class="item-details">
-            <span class="price">{{ stock.price.toLocaleString() }}원</span>
-            <span :class="['change', stock.isPositive ? 'positive' : 'negative']">
+            <span class="price">
+              <template v-if="stock.price != null">
+                {{ Number(stock.price).toLocaleString() }}원
+              </template>
+              <template v-else>-</template>
+            </span>
+            <span
+              v-if="stock.changePercent != null"
+              :class="['change', stock.isPositive ? 'positive' : 'negative']"
+            >
               {{ stock.changePercent }}%
             </span>
+            <span v-else class="change">-</span>
           </div>
         </li>
       </ul>
@@ -24,36 +37,55 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, watch } from 'vue';
+import { onMounted, onUnmounted, watch, computed } from 'vue';
 import { useRecentlyViewedStore } from '@/stores/recentlyViewedStore';
-import { useRealtimeStockStore } from '../../stores/stock/realtimeStockStore';
+import { useRealtimeStockStore } from '@/stores/stock/realtimeStockStore';
 import { storeToRefs } from 'pinia';
 
 const recentlyViewedStore = useRecentlyViewedStore();
 const realtimeStockStore = useRealtimeStockStore();
 
-const { stocks, loading } = storeToRefs(realtimeStockStore);
+// ✅ 각각에서 refs 뽑기
+const { stocks: viewedStocks } = storeToRefs(recentlyViewedStore);
+const { stocks: rtStocks, loading } = storeToRefs(realtimeStockStore);
 
-onMounted(() => {
-  realtimeStockStore.setupListeners();
-  recentlyViewedStore.loadStocks();
-  const stockCodes = recentlyViewedStore.stocks.map(s => s.stockCode);
-  realtimeStockStore.fetchRealtimeStocks(stockCodes);
-  realtimeStockStore.subscribeToUpdates(stockCodes);
+// ✅ 최근 본 목록을 기준으로, 실시간 데이터를 머지해 렌더용 배열 생성
+const mergedStocks = computed(() => {
+  const map = new Map(rtStocks.value.map(s => [s.stockCode, s]));
+  return viewedStocks.value.map(v => ({
+    ...v,
+    ...map.get(v.stockCode), // rt 있으면 덮어씀
+  }));
 });
 
-watch(() => recentlyViewedStore.stocks, (newStocks, oldStocks) => {
-  const oldStockCodes = oldStocks.map(s => s.stockCode);
-  realtimeStockStore.unsubscribeFromUpdates(oldStockCodes);
+onMounted(async () => {
+  realtimeStockStore.setupListeners();
 
-  const newStockCodes = newStocks.map(s => s.stockCode);
-  realtimeStockStore.subscribeToUpdates(newStockCodes);
-  realtimeStockStore.fetchRealtimeStocks(newStockCodes);
+  // ✅ localStorage 로드 완료 후 코드 추출
+  const initial = await recentlyViewedStore.loadStocks();
+  const codes = initial.map(s => s.stockCode);
+
+  if (codes.length > 0) {
+    await realtimeStockStore.fetchRealtimeStocks(codes);
+    realtimeStockStore.subscribeToUpdates(codes);
+  }
+});
+
+// ✅ 최근 본 목록이 바뀌면 구독 재설정
+watch(viewedStocks, (newStocks, oldStocks) => {
+  const oldCodes = (oldStocks || []).map(s => s.stockCode);
+  const newCodes = (newStocks || []).map(s => s.stockCode);
+
+  if (oldCodes.length) realtimeStockStore.unsubscribeFromUpdates(oldCodes);
+  if (newCodes.length) {
+    realtimeStockStore.subscribeToUpdates(newCodes);
+    realtimeStockStore.fetchRealtimeStocks(newCodes);
+  }
 }, { deep: true });
 
 onUnmounted(() => {
-  const stockCodes = realtimeStockStore.stocks.map(s => s.stockCode);
-  realtimeStockStore.unsubscribeFromUpdates(stockCodes);
+  const codes = rtStocks.value.map(s => s.stockCode);
+  if (codes.length) realtimeStockStore.unsubscribeFromUpdates(codes);
   realtimeStockStore.teardownListeners();
 });
 </script>
