@@ -69,7 +69,7 @@ CREATE TABLE new_orders_kafka (
 INSERT INTO new_orders_kafka
 SELECT offer_id, user_id, stock_code, type, status, price, quantity, created_at
 FROM offers_cdc
-WHERE status in ('OPEN', 'CANCELLED');
+WHERE status = 'OPEN';
 EOF
 
 # 로그 파일 대기
