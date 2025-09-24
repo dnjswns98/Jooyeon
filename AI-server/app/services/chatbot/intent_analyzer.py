@@ -30,10 +30,13 @@ class IntentAnalyzer:
 
             응답 형식:
             {{
-                "intent": "stock_inquiry|glossary_inquiry|general_chat|unknown",
+                "intent": "stock_inquiry|glossary_inquiry|order|general_chat|unknown",
                 "stock_name": "종목명 또는 null",
                 "stock_code": "종목코드 또는 null",
                 "query_term": "검색할 용어 또는 null",
+                "order_type": "buy|sell 또는 null",
+                "price": "주문 가격 또는 null",
+                "quantity": "주문 수량 또는 null",
                 "confidence": 0.0-1.0,
                 "keywords": ["추출된", "키워드", "목록"]
             }}
@@ -41,10 +44,30 @@ class IntentAnalyzer:
             의도 분류 기준:
             - stock_inquiry: 특정 주식, 종목, 기업에 대한 정보나 분석 요청
             - glossary_inquiry: 금융/주식 용어 설명 요청 (예: "ROE가 뭐야?", "PER 설명해줘", "부채비율이란?")
-            - general_chat: 일반적인 대화나 인사
+            - order: 특정 종목 매매 요청 (예: "삼성전자 10주 매수해줘", "카카오 20주 시장가로 팔아줘")
+            - general_chat: 일반 대화
             - unknown: 분류하기 어려운 경우
 
+            order 의도 분류 세부 기준:
+            1. order_type 추출:
+               - 매수 관련 키워드: "사다", "매수", "구매", "buy", "사자", "살게"
+               - 매도 관련 키워드: "팔다", "매도", "판매", "sell", "팔자", "팔게"
+
+            2. price 추출:
+               - 시장가: "시장가", "시가", "market price" → null 반환
+               - 지정가: "50000원", "5만원", "50,000원에" → 숫자만 추출 ("50000")
+               - 가격 미지정 시 → null 반환
+
+            3. quantity 추출:
+               - "10주", "20개", "100주" → 숫자만 추출 (10, 20, 100)
+               - 수량 미지정 시 → null 반환
+
+            4. stock_name과 stock_code:
+               - 종목명은 반드시 추출
+               - 종목코드는 알고 있다면 6자리 숫자로 추출, 모르면 null
+
             glossary_inquiry의 경우 query_term에 설명이 필요한 용어를 추출하세요.
+            order의 경우 order_type, price, quantity를 정확히 추출하세요.
             """
 
         try:
@@ -74,6 +97,16 @@ class IntentAnalyzer:
                 result = result.replace("```json", "").replace("```", "").strip()
 
             intent_data = json.loads(result)
+
+            # order 의도일 경우 필수 필드 검증
+            if intent_data.get("intent") == "order":
+                if not intent_data.get("stock_name"):
+                    logger.warning("Order intent but missing stock_name")
+                    intent_data["intent"] = "unknown"
+                if not intent_data.get("order_type"):
+                    logger.warning("Order intent but missing order_type")
+                    intent_data["intent"] = "unknown"
+
             return intent_data
 
         except Exception as e:
@@ -83,6 +116,10 @@ class IntentAnalyzer:
                 "intent": "unknown",
                 "stock_name": None,
                 "stock_code": None,
+                "query_term": None,
+                "order_type": None,
+                "price": None,
+                "quantity": None,
                 "confidence": 0.0,
                 "keywords": []
             }

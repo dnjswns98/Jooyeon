@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     STATIC_FILES_PATH: str = "app/data/static"
     STATIC_URL_PATH: str = "/static"
     PUBLIC_BASE_URL: str = "http://localhost:9000"
-    TEST_IMAGE_URL: str = "http://localhost:9000/static/newtitle.png"
+    TEST_IMAGE_URL: str = "https://i.ibb.co/PGyg8NqR/newtitle.png"
 
     # 이미지 검색 설정
     IMAGE_SEARCH_STRATEGY: str = "cached"  # realtime, cached, background, fallback
