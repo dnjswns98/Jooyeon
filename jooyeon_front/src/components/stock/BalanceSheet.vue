@@ -55,10 +55,14 @@ const years = ref([]); // To store available years/quarters
 
 // Define labels for the rows based on typical balance sheet items
 const labels = {
-  assets: '자산총계',
-  liabilities: '부채총계',
-  equity: '자본총계',
-  // Add more fields as per the actual API response structure
+  cras: '유동자산',
+  fxas: '비유동자산',
+  total_aset: '자산총계',
+  flow_lblt: '유동부채',
+  fix_lblt: '비유동부채',
+  total_lblt: '부채총계',
+  total_cptl: '자본총계',
+  // Add more fields if needed, handling '99.99' values as null
 };
 
 const fetchData = async () => {
@@ -67,19 +71,35 @@ const fetchData = async () => {
   error.value = null;
   try {
     const response = await fetchBalanceSheet(props.stockId, selectedUnit.value);
-    const data = response.data; // Assuming data is directly the financial statement object
+    const apiData = response.data.output; // Access the 'output' array
 
-    if (data) {
-      statementData.value = data;
-      // Extract years/quarters from the first item (e.g., assets) if available
-      if (data.assets) {
-        years.value = Object.keys(data.assets).sort().reverse(); // Sort to show most recent first
+    if (apiData && apiData.length > 0) {
+      const processedData = {};
+      const extractedYears = new Set();
+
+      // Initialize processedData with empty objects for each label key
+      for (const key in labels) {
+        processedData[key] = {};
       }
+
+      apiData.forEach(item => {
+        const yearMonth = item.stac_yymm;
+        extractedYears.add(yearMonth);
+
+        for (const key in labels) {
+          const apiValue = item[key];
+          // Convert '99.99' to null, otherwise parse as float
+          const value = apiValue === '99.99' ? null : parseFloat(apiValue);
+          processedData[key][yearMonth] = value;
+        }
+      });
+
+      statementData.value = processedData;
+      years.value = Array.from(extractedYears).sort().reverse(); // Sort to show most recent first
     } else {
       statementData.value = null;
       years.value = [];
-    }
-  } catch (err) {
+    }  } catch (err) {
     console.error('Error fetching balance sheet:', err);
     error.value = err;
     statementData.value = null;
@@ -115,113 +135,137 @@ onMounted(() => {
 
 <style scoped>
 .financial-statement-panel {
-  padding: 24px; /* Increased padding */
-  border-radius: 12px; /* Softer corners */
+  padding: 24px;
+  border-radius: 16px; /* More pronounced rounded corners */
   background-color: #ffffff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06); /* More subtle shadow */
-  margin-top: 20px;
-  font-family: 'Noto Sans KR', sans-serif; /* Assuming Noto Sans KR is available or a system font */
-  color: #333; /* Darker, but not black, for better readability */
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); /* Slightly stronger, but still soft shadow */
+  margin-top: 24px;
+  font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color: #333333;
+  line-height: 1.6;
 }
 
 .panel-title {
-  font-size: 22px; /* Slightly larger title */
-  font-weight: 700; /* Bolder */
-  margin-bottom: 20px; /* More space below title */
-  color: #2c3e50; /* Darker color for emphasis */
-  text-align: center; /* Center align title */
+  font-size: 26px; /* Larger, more impactful title */
+  font-weight: 700;
+  margin-bottom: 28px; /* More vertical space */
+  color: #1a1a1a;
+  text-align: center;
 }
 
 .unit-selector {
-  margin-bottom: 20px; /* More space below selector */
+  margin-bottom: 24px;
   display: flex;
   align-items: center;
-  justify-content: flex-end; /* Align to right */
-  gap: 10px; /* Space between label and select */
+  justify-content: flex-end;
+  gap: 12px;
 }
 
 .unit-selector label {
   font-size: 15px;
   font-weight: 500;
-  color: #555;
+  color: #555555;
 }
 
 .unit-selector select {
-  padding: 8px 12px; /* Increased padding */
-  border-radius: 6px; /* Softer corners */
-  border: 1px solid #dcdcdc; /* Lighter border */
-  background-color: #f9f9f9; /* Slightly off-white background */
+  padding: 9px 14px; /* Increased padding */
+  border-radius: 8px; /* Softer corners */
+  border: 1px solid #e0e0e0; /* Clean, light border */
+  background-color: #f8f8f8; /* Subtle background */
   font-size: 15px;
-  color: #333;
+  color: #333333;
   cursor: pointer;
-  transition: border-color 0.2s ease-in-out;
+  appearance: none; /* Remove default select arrow */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 16px;
+  transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
 }
 
 .unit-selector select:hover {
-  border-color: #a0a0a0;
+  border-color: #b0b0b0;
+}
+
+.unit-selector select:focus {
+  outline: none;
+  border-color: #007bff; /* Accent color on focus */
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
 }
 
 .loading-indicator,
 .error-message,
 .no-results {
   text-align: center;
-  padding: 20px;
+  padding: 24px;
   font-size: 16px;
-  color: #666;
-  background-color: #f0f0f0;
-  border-radius: 8px;
-  margin-top: 15px;
+  color: #666666;
+  background-color: #f5f5f5;
+  border-radius: 12px;
+  margin-top: 20px;
 }
 
 .error-message {
-  color: #e74c3c; /* More prominent error color */
+  color: #e74c3c;
   background-color: #ffebee;
 }
 
 .statement-table-container {
   overflow-x: auto;
-  border: 1px solid #e0e0e0; /* Subtle border around the container */
-  border-radius: 8px; /* Match panel border-radius */
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.02); /* Inner shadow for depth */
 }
 
 .statement-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
-  min-width: 600px; /* Ensure table doesn't get too small on narrow screens */
+  font-size: 14.5px;
+  min-width: 700px; /* Ensure table doesn't get too small on narrow screens */
 }
 
 .statement-table th,
 .statement-table td {
-  border: 1px solid #eeeeee; /* Very light borders */
-  padding: 12px 15px; /* Increased padding */
+  border: none; /* Remove internal borders for cleaner look */
+  padding: 14px 16px; /* Increased padding */
+  text-align: right;
 }
 
 .statement-table th {
-  background-color: #f8f8f8; /* Lighter header background */
-  font-weight: 600; /* Slightly bolder */
+  background-color: #f0f2f5; /* Slightly darker header background */
+  font-weight: 600;
   text-align: center;
-  color: #555;
-  white-space: nowrap; /* Prevent header text from wrapping */
+  color: #555555;
+  white-space: nowrap;
+  border-bottom: 1px solid #d0d0d0; /* Separator for header */
+}
+
+.statement-table tbody tr {
+  border-bottom: 1px solid #f0f0f0; /* Light separator between rows */
+}
+
+.statement-table tbody tr:last-child {
+  border-bottom: none; /* No border for the last row */
 }
 
 .statement-table tbody tr:nth-child(even) {
-  background-color: #fdfdfd; /* Even lighter alternating row */
+  background-color: #fcfcfc;
 }
 
 .statement-table tbody tr:hover {
-  background-color: #f0f8ff; /* Subtle hover effect */
+  background-color: #f5faff; /* More noticeable, but still subtle hover */
   cursor: default;
 }
 
 .statement-table td:first-child {
   text-align: left;
   font-weight: 500;
-  background-color: #fcfcfc; /* Slightly different background for labels */
-  color: #444;
-  position: sticky; /* Keep first column visible on horizontal scroll */
+  background-color: #fcfcfc; /* Consistent with even rows, or slightly different */
+  color: #444444;
+  position: sticky;
   left: 0;
   z-index: 1;
+  border-right: 1px solid #e0e0e0; /* Separator for sticky column */
 }
 
 /* Ensure sticky header background is consistent */
@@ -229,6 +273,21 @@ onMounted(() => {
   position: sticky;
   left: 0;
   z-index: 2;
-  background-color: #f8f8f8;
+  background-color: #f0f2f5;
+  border-right: 1px solid #d0d0d0; /* Separator for sticky header */
+}
+
+/* Highlight key metrics (example, adjust keys as needed) */
+.statement-table tbody tr:has(td:first-child:contains('자산총계')) td,
+.statement-table tbody tr:has(td:first-child:contains('부채총계')) td,
+.statement-table tbody tr:has(td:first-child:contains('자본총계')) td {
+  font-weight: 600;
+  background-color: #f9f9f9; /* Subtle highlight for key rows */
+}
+
+.statement-table tbody tr:has(td:first-child:contains('자산총계')) td:first-child,
+.statement-table tbody tr:has(td:first-child:contains('부채총계')) td:first-child,
+.statement-table tbody tr:has(td:first-child:contains('자본총계')) td:first-child {
+  background-color: #eef2f7; /* Stronger highlight for key row labels */
 }
 </style>
