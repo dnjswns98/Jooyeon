@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.6
+
 FROM eclipse-temurin:17-jdk-alpine AS build
 WORKDIR /workspace
 
@@ -6,11 +8,14 @@ COPY gradle/wrapper/ ./gradle/wrapper/
 COPY settings.gradle* build.gradle* ./
 
 RUN chmod +x gradlew
-RUN ./gradlew --no-daemon help
+
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon help
 
 COPY src ./src
 
-RUN ./gradlew --no-daemon clean bootJar -x test
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew --no-daemon bootJar -x test \
 
 FROM eclipse-temurin:17-jre-alpine AS runtime
 RUN addgroup -S app && adduser -S app -G app
