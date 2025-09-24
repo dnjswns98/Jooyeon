@@ -55,11 +55,19 @@ const years = ref([]); // To store available years/quarters
 
 // Define labels for the rows based on typical income statement items
 const labels = {
-  sales: '매출액',
-  operating_profit: '영업이익',
-  net_income: '당기순이익',
-  // Add more fields as per the actual API response structure
-  // Example: eps: 'EPS', per: 'PER', pbr: 'PBR', roe: 'ROE'
+  sale_account: '매출액',
+  sale_cost: '매출원가',
+  sale_totl_prfi: '매출총이익',
+  bsop_prti: '영업이익',
+  thtr_ntin: '당기순이익',
+  // Add more fields if needed, handling '99.99' values as null
+  // depr_cost: '감가상각비',
+  // sell_mang: '판매비와관리비',
+  // bsop_non_ernn: '영업외수익',
+  // bsop_non_expn: '영업외비용',
+  // op_prfi: '법인세비용차감전순이익',
+  // spec_prfi: '특별이익',
+  // spec_loss: '특별손실',
 };
 
 const fetchData = async () => {
@@ -68,14 +76,31 @@ const fetchData = async () => {
   error.value = null;
   try {
     const response = await fetchIncomeStatement(props.stockId, selectedUnit.value);
-    const data = response.data; // Assuming data is directly the financial statement object
+    const apiData = response.data.output; // Access the 'output' array
 
-    if (data) {
-      statementData.value = data;
-      // Extract years/quarters from the first item (e.g., sales) if available
-      if (data.sales) {
-        years.value = Object.keys(data.sales).sort().reverse(); // Sort to show most recent first
+    if (apiData && apiData.length > 0) {
+      const processedData = {};
+      const extractedYears = new Set();
+
+      // Initialize processedData with empty objects for each label key
+      for (const key in labels) {
+        processedData[key] = {};
       }
+
+      apiData.forEach(item => {
+        const yearMonth = item.stac_yymm;
+        extractedYears.add(yearMonth);
+
+        for (const key in labels) {
+          const apiValue = item[key];
+          // Convert '99.99' to null, otherwise parse as float
+          const value = apiValue === '99.99' ? null : parseFloat(apiValue);
+          processedData[key][yearMonth] = value;
+        }
+      });
+
+      statementData.value = processedData;
+      years.value = Array.from(extractedYears).sort().reverse(); // Sort to show most recent first
     } else {
       statementData.value = null;
       years.value = [];

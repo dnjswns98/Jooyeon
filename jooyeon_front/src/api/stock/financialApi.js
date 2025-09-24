@@ -1,13 +1,13 @@
 import http from '@/api/axios';
 
-export function fetchIncomeStatement(stockCode, unit = '0') {
-  return http.get('/api/v1/kis/finance/income-statement', {
+export const fetchIncomeStatement = (stockCode, unit) => {
+  return http.get('/kis/income-statement', {
     params: { stockCode, unit },
   });
 }
 
 export function fetchBalanceSheet(stockCode, unit = '0') {
-  return http.get('/api/v1/kis/finance/balance-sheet', {
+  return http.get('/kis/balance-sheet', {
     params: { stockCode, unit },
   });
 }
