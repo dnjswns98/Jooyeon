@@ -116,7 +116,7 @@ async function fetchOpen() {
   openError.value = '';
   try {
     const { data } = await getOpenOffers(props.stockCode);
-    const OPEN_SET = new Set(['OPEN','PENDING','PARTIAL_FILLED']);
+    const OPEN_SET = new Set(['OPEN','PARTIAL']);
     openRows.value = (data || [])
       .filter(d => OPEN_SET.has(String(d.status).toUpperCase()) && (d.notTraded ?? 1) > 0)
       .map(d => toRow(d, false));
@@ -247,6 +247,5 @@ th, td { padding: 10px 8px; border-bottom: 1px solid #f1f3f5; font-size: 14px; }
 .status.FILLED { background: #fff5f5; color: #c92a2a; }
 .status.CANCELLED { background: #f1f3f5; color: #495057; }
 .status.OPEN,
-.status.PENDING { background: #f8fafc; color: #334155; }
-.status.PARTIAL_FILLED { background: #eef2ff; color: #3b5bdb; }
+.status.PARTIAL { background: #eef2ff; color: #3b5bdb; }
 </style>
