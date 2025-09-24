@@ -18,6 +18,19 @@
             <span>{{ item.name }}</span>
           </a>
         </li>
+        <li>
+          <a
+              href="#"
+              class="nav-item"
+              :class="{ active: chatbotStore.isOpen}"
+              @click.prevent="chatbotClick"
+          >
+            <div class="icon-wrapper">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`
+            </div>
+            <span>챗봇</span>
+          </a>
+        </li>
       </ul>
     </nav>
   </aside>
@@ -44,26 +57,19 @@ const allNavItems = ref([
     name: '실시간',
     icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>`,
   },
-  {
-    name: '챗봇',
-    icon: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>`,
-  },
+
 ]);
 
 const navItems = computed(() => allNavItems.value);
 
 const handleNavClick = (item) => {
-  if (item.name === '챗봇') {
-    if (chatbotStore.isOpen) {
-      chatbotStore.closeChatbot();
-    } else {
-      chatbotStore.openChatbot();
-    }
-  } else {
     uiStore.openRightPanel(item.name);
-  }
+
 };
 
+function chatbotClick() {
+  chatbotStore.isOpen ? chatbotStore.closeChatbot() : chatbotStore.openChatbot();
+}
 </script>
 
 <style scoped>
