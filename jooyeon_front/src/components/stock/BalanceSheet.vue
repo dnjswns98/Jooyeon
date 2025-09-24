@@ -130,13 +130,10 @@ onMounted(() => {
 <style scoped>
 .financial-statement-panel {
   padding: 24px;
-  border-radius: 16px; /* More pronounced rounded corners */
-  background-color: #ffffff;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08); /* Slightly stronger, but still soft shadow */
   margin-top: 24px;
   font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   color: #333333;
-  line-height: 1.6;
+  line-height: 1.1;
 }
 
 .panel-title {
