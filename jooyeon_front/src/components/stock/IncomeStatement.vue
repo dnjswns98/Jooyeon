@@ -1,7 +1,5 @@
 <template>
   <div class="financial-statement-panel card">
-    <h3 class="panel-title">손익계산서</h3>
-
     <div class="unit-selector">
       <label for="income-unit">단위:</label>
       <select id="income-unit" v-model="selectedUnit" @change="fetchData">
@@ -100,7 +98,7 @@ const fetchData = async () => {
       });
 
       statementData.value = processedData;
-      years.value = Array.from(extractedYears).sort().reverse(); // Sort to show most recent first
+      years.value = Array.from(extractedYears).sort().reverse().slice(0, 3); // Sort to show most recent first, then take top 3
     } else {
       statementData.value = null;
       years.value = [];
@@ -117,7 +115,6 @@ const fetchData = async () => {
 
 const formatValue = (value) => {
   if (value === null || value === undefined) return '-';
-  // Assuming values are in KRW and need formatting
   return new Intl.NumberFormat('ko-KR', {
     style: 'currency',
     currency: 'KRW',
