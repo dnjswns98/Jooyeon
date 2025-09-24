@@ -2,8 +2,9 @@
 package com.example.pushgw;
 
 import market.EnvelopeOuterClass.CandleUpdate;
+import market.EnvelopeOuterClass.Envelope;
+import market.EnvelopeOuterClass.OrderBookL5;
 import java.util.*;
-import java.util.Base64;
 
 public class Distributor {
   private final WsServer ws;
@@ -15,17 +16,45 @@ public class Distributor {
   // channel: "candles" | "trades" | "quotes"
   public void forwardRaw(String channel, byte[] payload) {
     try {
-      // WS: binary frame로 그대로 브로드캐스트 (심볼 구독 없이 채널 단위)
+      // 1) 가능한 경우 Protobuf Envelope로 디코드하여 기존 핸들러(onCandle/onOrderBook 등) 재사용
+      Envelope env = Envelope.parseFrom(payload);
+
+      // Candle → onCandle 통해 Redis(HSET/ZSET) 처리
+      if (env.hasCandleUpdate()) {
+        onCandle(env.getCandleUpdate());
+      }
+
+      // OrderBook(L5) → onOrderBook 통해 Redis(HSET) 처리
+      if (env.hasOrderBookL5()) {
+        OrderBookL5 ob = env.getOrderBookL5();
+        List<Long> asks = new ArrayList<>();
+        List<Long> bids = new ArrayList<>();
+        List<Long> askSzs = new ArrayList<>();
+        List<Long> bidSzs = new ArrayList<>();
+        asks.add(ob.getAsk());
+        bids.add(ob.getBid());
+        askSzs.add(ob.getAskSz());
+        bidSzs.add(ob.getBidSz());
+        onOrderBook(ob.getSymbol(), ob.getTs(), asks, askSzs, bids, bidSzs, ob.getIsSnapshot());
+      }
+
+      if (env.hasTrade()) {
+        Trade trade = env.getTrade();
+        onTick(trade.getSymbol(), trade.getTs(), trade.getPrice(), trade.getVolume(), trade.getSide(), trade.getChangePercent(), trade.getChange(), trade.getAcmlVol(), trade.getAcmlTrPbmn(), trade.getCttr());
+      }
+
       ws.enqueueBinaryToChannel(channel, payload);
 
-      // Redis: 그대로 base64로 pub (필요시 비활성화 가능)
-      Map<String, String> m = new HashMap<>();
-      m.put("channel", channel);
-      m.put("b64", Base64.getEncoder().encodeToString(payload));
-      // 선택: 키 없이 pub만. 기존 Redis 구조에 영향 최소화
-      // 주석 해제 시 구현 필요: redis.publishRaw(channel, m)
-    } catch (Exception e) {
-      System.err.println("[Distributor] forwardRaw failed: " + e.getMessage());
+      // Redis로 RAW 퍼블리시가 필요하면 RedisBus에 별도 publishRaw 추가하여 여기서 호출
+      // 예) redis.publishRaw(channel, java.util.Map.of("channel", channel, "b64", java.util.Base64.getEncoder().encodeToString(payload)));
+
+    } catch (Exception ignore) {
+      // 2) 디코드 실패 시 기존 WS 브로드캐스트 유지
+      try {
+        ws.enqueueBinaryToChannel(channel, payload);
+      } catch (Exception e) {
+        System.err.println("[Distributor] forwardRaw failed: " + e.getMessage());
+      }
     }
   }
 
@@ -46,56 +75,15 @@ public class Distributor {
     fields.put("wm",          String.valueOf(c.getWm()));
     redis.upsertCandle(c.getTimeframe(), c.getSymbol(), fields);
     redis.appendCandleHist(c.getTimeframe(), c.getSymbol(), fields);
-
-    // --- WS: 진짜 타입으로 보내기 ---
-    Map<String,Object> evt = new HashMap<>();
-    evt.put("type","candle");
-    evt.put("tf", c.getTimeframe());
-    evt.put("symbol", c.getSymbol());
-    evt.put("open",   c.getOpen());
-    evt.put("high",   c.getHigh());
-    evt.put("low",    c.getLow());
-    evt.put("close",  c.getClose());
-    evt.put("volume", c.getVolume());
-    evt.put("windowStart", c.getWindowStart());
-    evt.put("wm", c.getWm());
-    evt.put("windowEnd", c.getWindowEnd());
-    evt.put("isFinal", c.getIsFinal());
-    ws.enqueueToSubscribers(c.getSymbol(), c.getTimeframe(), Jsons.stringify(evt));
   }
 
-  public void onTick(String symbol, long ts, long price, long vol, String side, long change, String changePercent) {
+  public void onTick(String symbol, long ts, long price, long vol, String side, long change, String changePercent, long acmlVol, long acmlTrPbmn, String cttr) {
     // Redis
-    redis.upsertTick(symbol, ts, price, vol, side, change, changePercent);
-
-    // WS
-    Map<String,Object> m = new HashMap<>();
-    m.put("type","tick");
-    m.put("symbol", symbol);
-    m.put("ts", ts);
-    m.put("price", price);
-    m.put("volume", vol);
-    m.put("side", side);
-    // 퍼센트는 문자열 유지 (예: "+2.81")
-    m.put("changePercent", changePercent);
-    m.put("change", change);
-    ws.enqueueToTickSubscribers(symbol, Jsons.stringify(m));
+    redis.upsertTick(symbol, ts, price, vol, side, change, changePercent, acmlVol, acmlTrPbmn, cttr);
   }
 
   public void onQuote(String symbol, long ts, long bid, long ask, long bidSz, long askSz) {
-    // 1) WS: 진짜 타입으로
-    Map<String,Object> m = new HashMap<>();
-    m.put("type","orderbook");
-    m.put("symbol", symbol);
-    m.put("ts", ts);
-    m.put("asks", List.of(ask));
-    m.put("askSzs", List.of(askSz));
-    m.put("bids", List.of(bid));
-    m.put("bidSzs", List.of(bidSz));
-    m.put("isSnapshot", true);
-    ws.enqueueToOrderBookSubscribers(symbol, Jsons.stringify(m));
-
-    // 2) Redis: 문자열 맵(HSET+PUB)로도 유지
+    // Redis: 문자열 맵(HSET+PUB)로 유지
     Map<String,String> r = new HashMap<>();
     r.put("type", "orderbook");
     r.put("symbol", symbol);
@@ -110,18 +98,6 @@ public class Distributor {
 
   public void onOrderBook(String symbol, long ts, List<Long> asks, List<Long> aSzs,
                           List<Long> bids, List<Long> bSzs, boolean isSnapshot) {
-    // Redis(HSET) 용 기존 Map<String,String>은 필요 시 유지하되,
-    // WS로는 실제 배열/불린 타입으로 보내기
-    Map<String,Object> m = new HashMap<>();
-    m.put("type","orderbook");
-    m.put("symbol", symbol);
-    m.put("ts", ts);
-    m.put("asks",  asks);
-    m.put("askSzs", aSzs);
-    m.put("bids",  bids);
-    m.put("bidSzs", bSzs);
-    m.put("isSnapshot", isSnapshot);
-
     // Redis는 기존대로
     Map<String,String> r = new HashMap<>();
     r.put("type","orderbook");
@@ -133,7 +109,5 @@ public class Distributor {
     r.put("bidSzs", bSzs.toString());
     r.put("isSnapshot", String.valueOf(isSnapshot));
     redis.upsertOrderBook(symbol, r);
-
-    ws.enqueueToOrderBookSubscribers(symbol, Jsons.stringify(m));
   }
 }
