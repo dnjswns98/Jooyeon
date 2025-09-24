@@ -280,14 +280,15 @@ public class KisSession implements WebSocket.Listener {
     String changePercent = addChangePrefix(c[3], c[5]);
     long change = parseLongStrict(c[4]);
 
-    // if ("U".equals(side)) {
-    //   TradeSide inferred = decideSide(symbol, price); // ?�전???�안???�수
-    //   if (inferred == TradeSide.BUY)  side = "B";
-    //   if (inferred == TradeSide.SELL) side = "S";
-    // }
+    long acmlVol = parseLongStrict(c[13]);
+    long acmlTrPbmn = parseLongStrict(c[14]);
+
+    String cttr = c[18];
 
     Trade trade = Trade.newBuilder()
-        .setSymbol(symbol).setTs(ts).setPrice(price).setVolume(vol).setSide(side).setChangePercent(changePercent).setChange(change).build();
+        .setSymbol(symbol).setTs(ts).setPrice(price).setVolume(vol).setSide(side).
+        setChangePercent(changePercent).setChange(change).setAcmlVol(acmlVol)
+        .setAcmlTrPbmn(acmlTrPbmn).setCttr(cttr).build();
 
     Envelope env = Envelope.newBuilder()
         .setSchemaVersion("1").setVendor("KIS").setTrId(trId).setType(EventType.TRADE).setTrade(trade).build();

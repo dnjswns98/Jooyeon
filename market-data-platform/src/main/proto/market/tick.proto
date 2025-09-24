@@ -14,6 +14,9 @@ message Trade {
   string side   = 5; // "B"/"S"/"U" (옵션)
   string changePercent  = 6;  // 전일 대비율
   int64 change  = 7;  // 전일 대비
+  int64 acmlVol = 8; // 누적 거래량
+  int64 acmlTrPbmn = 9; // 누적 거래 대금
+  string cttr = 10; // 체결 강도
 }
 
 message QuoteL1 {

@@ -242,6 +242,11 @@ public class DbSession implements WebSocket.Listener {
       long change = parseLong(get(body, "PrdyVrss"));
       String changePercent = addChangePrefix(get(body, "PrdyVrsssign"), get(body, "PrdyCtrt"));
 
+      long acmlVol = parseLong(get(body, "AcmlVol"));
+      long acmlTrPbmn = parseLong(get(body, "AcmlTrpbmn"));
+
+      String cttr = get(body, "rltv");
+
       if (symbol == null || symbol.isEmpty()) {
         System.err.println("[DB-WS][TRADE][SKIP] empty symbol, body=" + body.toString());
         return;
@@ -255,6 +260,9 @@ public class DbSession implements WebSocket.Listener {
           .setSide(side)
           .setChange(change)
           .setChangePercent(changePercent)
+          .setAcmlVol(acmlVol)
+          .setAcmlTrPbmn(acmlTrPbmn)
+          .setCttr(cttr)
           .build();
 
       Envelope env = Envelope.newBuilder()
