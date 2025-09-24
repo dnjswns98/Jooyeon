@@ -60,8 +60,8 @@ public class RedisSink extends RichSinkFunction<Order> {
         try {
             if ("OPEN".equals(order.status)) {
                 handleNewOrder(order);
-            } else if ("DELETED".equals(order.status)) {
-                handleDeletedOrder(order);
+            } else if ("CANCELLED".equals(order.status)) {
+                handleCancelledOrder(order);
             } else {
                 LOG.warn("RedisSink - Unknown status : {}", order.status);
             }
@@ -107,7 +107,7 @@ public class RedisSink extends RichSinkFunction<Order> {
      * 2. user:{userId}:active_orders에서 해당 주문 ID 제거
      * 3. orderbook:{stockCode}:{type}에서 해당 주문 제거
      */
-    private void handleDeletedOrder(Order order) throws Exception {
+    private void handleCancelledOrder(Order order) throws Exception {
         String orderKey = String.format("order:%s", order.offerId);
         String userActiveOrdersKey = String.format("user:%s:active_orders", order.userId);
         String orderbookKey = String.format("orderbook:%s:%s", order.stockCode, order.type.toLowerCase());
