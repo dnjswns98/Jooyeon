@@ -100,8 +100,7 @@ public class StockService {
     }
 
     @Transactional(readOnly = true)
-    public HoldingResponseDto getHoldingDetail(Long userId, String stockCode) {
-        return holdingRepository.findHoldingDetailByUserAndStock(userId, stockCode)
-                .orElseThrow(() -> new IllegalArgumentException("보유 내역이 없습니다."));
+    public Optional<HoldingResponseDto> getHoldingDetail(Long userId, String stockCode) {
+        return holdingRepository.findHoldingDetailByUserAndStock(userId, stockCode);
     }
 }

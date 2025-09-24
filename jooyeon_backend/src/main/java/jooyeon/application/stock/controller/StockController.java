@@ -18,7 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequiredArgsConstructor
@@ -96,6 +96,8 @@ public class StockController {
             @AuthenticationPrincipal CustomUserDetails user,
             @PathVariable String stockCode
     ) {
-        return ResponseEntity.ok(stockService.getHoldingDetail(user.getUserId(), stockCode));
+        return stockService.getHoldingDetail(user.getUserId(), stockCode)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 }
