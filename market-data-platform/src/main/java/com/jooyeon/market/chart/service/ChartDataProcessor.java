@@ -64,6 +64,10 @@ public class ChartDataProcessor {
                 candle.setVolume(vol);
                 candle.setValue(0L); // 거래대금 정보가 없으므로 0으로 설정
                 
+                // @chart/ 과거 캔들은 모두 완성된 캔들
+                candle.setIsFinal(true);
+                candle.setWm(0L);
+                
                 candles.add(candle);
                 
             } catch (Exception e) {
@@ -109,6 +113,10 @@ public class ChartDataProcessor {
                 // 체결거래량
                 candle.setVolume(parseLong(tick.getCntgVol()));
                 candle.setValue(parseLong(tick.getCntgVal()));
+                
+                // 틱 데이터는 실시간 부분 캔들
+                candle.setIsFinal(false);
+                candle.setWm(0L);
                 
                 candles.add(candle);
                 

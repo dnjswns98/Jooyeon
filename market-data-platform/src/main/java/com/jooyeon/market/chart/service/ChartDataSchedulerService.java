@@ -18,8 +18,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.Map;
 
 /**
  * 차트 데이터 스케줄러 서비스
@@ -57,21 +57,21 @@ public class ChartDataSchedulerService {
 
     // 차트 타입별 설정
     private static final List<ChartConfig> CHART_CONFIGS = Arrays.asList(
-        // 장기 차트 (1975년 1월 1일부터)
-        new ChartConfig("Y", "연차트", getYearsSince1975(), ChronoUnit.YEARS),   // 1975년부터 연차트
-        new ChartConfig("M", "월차트", getMonthsSince1975(), ChronoUnit.MONTHS), // 1975년부터 월차트
-        new ChartConfig("W", "주차트", getWeeksSince1975(), ChronoUnit.WEEKS),   // 1975년부터 주차트
-        new ChartConfig("D", "일차트", getDaysSince1975(), ChronoUnit.DAYS),     // 1975년부터 일차트
+        // 장기 차트
+        new ChartConfig("Y", "연차트", getYearsSince1975(), ChronoUnit.YEARS),   // 년: 그대로 (1975년부터)
+        new ChartConfig("M", "월차트", 24, ChronoUnit.YEARS),                    // 월: 2000년부터 (24년)
+        new ChartConfig("W", "주차트", 9, ChronoUnit.YEARS),                    // 주: 2015년부터 (9년)
+        new ChartConfig("D", "일차트", 3, ChronoUnit.YEARS),                    // 일: 3년치
         
-        // 중기 차트 (3년간)
-        new ChartConfig("60m", "60분차트", 1095, ChronoUnit.DAYS),   // 3년간 60분차트
-        new ChartConfig("30m", "30분차트", 1095, ChronoUnit.DAYS),   // 3년간 30분차트
-        new ChartConfig("15m", "15분차트", 1095, ChronoUnit.DAYS),   // 3년간 15분차트
-        new ChartConfig("5m", "5분차트", 1095, ChronoUnit.DAYS),     // 3년간 5분차트
-        new ChartConfig("1m", "1분차트", 1095, ChronoUnit.DAYS),     // 3년간 1분차트
+        // 중기 차트 (1년간)
+        new ChartConfig("60m", "60분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치
+        new ChartConfig("30m", "30분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치
+        new ChartConfig("15m", "15분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치
+        new ChartConfig("5m", "5분차트", 1, ChronoUnit.YEARS),                 // 분단위: 1년치
+        new ChartConfig("1m", "1분차트", 6, ChronoUnit.MONTHS),                 // 1분: 6개월
         
-        // 단기 차트 (6개월간) - 틱에서 바로 1초 캔들로 집계
-        new ChartConfig("1s", "1초차트", 7, ChronoUnit.DAYS)       // 7일일 1초차트 (실시간 틱 집계)
+        // 단기 차트
+        new ChartConfig("1s", "1초차트", 3, ChronoUnit.DAYS)                    // 1초: 3일치
     );
     
     private static class ChartConfig {
@@ -113,9 +113,15 @@ public class ChartDataSchedulerService {
         loadStockSymbols();
         log.info("차트 데이터 스케줄러 초기화 완료: 종목 수={}", stockSymbols.size());
         
-        // 첫 실행: 애플리케이션 시작 시 차트 데이터 수집 실행
-        log.info("첫 실행 - 차트 데이터 수집 시작");
-        collectDailyChartData();
+        // 첫 실행: 애플리케이션 시작 시 차트 데이터 수집 실행 (비동기)
+        log.info("첫 실행 - 차트 데이터 수집 시작 (비동기)");
+        CompletableFuture.runAsync(() -> {
+            try {
+                collectDailyChartData();
+            } catch (Exception e) {
+                log.error("첫 실행 차트 데이터 수집 실패", e);
+            }
+        });
     }
 
     /**

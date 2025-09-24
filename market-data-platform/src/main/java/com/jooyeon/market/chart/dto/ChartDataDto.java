@@ -62,6 +62,28 @@ public class ChartDataDto {
     }
 
     /**
+     * 틱 원본 데이터(실시간/과거 틱 변환용) - 필요 최소 필드만 정의
+     */
+    @Data
+    public static class TickChartData {
+        // 체결시각 HHMMSS
+        @JsonProperty("stck_cntg_hour")
+        private String stckCntgHour;
+
+        // 체결가
+        @JsonProperty("stck_prpr")
+        private String stckPrpr;
+
+        // 체결수량
+        @JsonProperty("cntg_vol")
+        private String cntgVol;
+
+        // 체결거래대금
+        @JsonProperty("cntg_val")
+        private String cntgVal;
+    }
+
+    /**
      * 애플리케이션 공통 표준 캔들 모델
      */
     @Data

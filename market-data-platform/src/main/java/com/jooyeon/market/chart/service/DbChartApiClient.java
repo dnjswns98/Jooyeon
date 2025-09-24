@@ -181,8 +181,6 @@ public class DbChartApiClient {
         in.put("InputOrgAdjPrc", "1"); // 수정주가 사용
         in.put("InputCondMrktDivCode", "UJ"); // 통합 시세
 
-        in.put("dataCnt", "2000"); // 호출건수 (최대 2000건)
-
         // 종목코드: U- 접두어 붙이기
         String unifiedSymbol = symbol.startsWith("U-") ? symbol : ("U-" + symbol);
         in.put("InputIscd1", unifiedSymbol);
@@ -193,11 +191,13 @@ public class DbChartApiClient {
         switch (period) {
             case "T" -> {
                 // 틱차트 전용 필드
+                in.put("dataCnt", "2000"); // 호출건수 (최대 2000건)
                 in.put("InputDivXtick", "1");
             }
             case "m" -> {
                 // 분차트 전용 필드
-                in.put("InputDivXtick", String.valueOf(interval)); // 1, 5, 15, 30, 60
+                in.put("dataCnt", "2000"); // 호출건수 (최대 2000건)
+                in.put("InputDivXtick", String.valueOf(interval * 60)); // 1, 5, 15, 30, 60
             }
             case "D" -> {
                 // 일차트 전용 필드
