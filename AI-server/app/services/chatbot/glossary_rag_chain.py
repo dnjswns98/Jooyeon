@@ -1,6 +1,6 @@
 from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_core.runnables import RunnablePassthrough, RunnableLambda, RunnableParallel
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnableLambda, RunnableParallel
 from langchain_core.output_parsers import StrOutputParser
 from langchain.schema import Document
 from typing import Dict, Any, List
@@ -14,14 +14,13 @@ class GlossaryRAGChain:
     """Glossary collection 기반 RAG 체인"""
 
     def __init__(self):
-        # OpenAI 클라이언트 초기화 (GMS 설정 사용)
+        # GMS OpenAI 호환 API 사용
         self.llm = ChatOpenAI(
             api_key=settings.GMS_API_KEY,
-            base_url=settings.GMS_CLAUDE_URL,
-            model_name=settings.CLAUDE_MODEL,
-            default_headers={
-                "x-api-key": settings.GMS_API_KEY
-            }
+            base_url=settings.GMS_BASE_URL,
+            model="gpt-4.1-mini",
+            temperature=0.3,
+            max_tokens=512
         )
 
         self.retriever = GlossaryRetriever()
@@ -29,20 +28,18 @@ class GlossaryRAGChain:
         # RAG 프롬프트 템플릿
         self.prompt = ChatPromptTemplate.from_messages([
             ("system", """당신은 금융/주식 용어 전문가입니다.
-            사용자의 질문에 대해 검색된 용어 정보를 바탕으로 정확하고 이해하기 쉬운 설명을 제공하세요.
+사용자의 질문에 대해 검색된 용어 정보를 바탕으로 정확하고 이해하기 쉬운 설명을 제공하세요.
 
-            검색된 용어 정보:
-            {context}
+검색된 용어 정보:
+{context}
 
-            사용자 질문: {question}
-
-            답변 규칙:
-            1. 검색된 용어 정보를 바탕으로 정확한 설명 제공
-            2. 한국어로 친근하고 이해하기 쉽게 설명
-            3. 실제 사례나 예시가 있다면 포함
-            4. 검색된 정보가 부족하다면 일반적인 설명 추가
-            5. 200자 내외로 간결하게 작성"""),
-            ("human", "{question}")
+답변 규칙:
+1. 검색된 용어 정보를 바탕으로 정확한 설명 제공
+2. 한국어로 친근하고 이해하기 쉽게 설명
+3. 실제 사례나 예시가 있다면 포함
+4. 검색된 정보가 부족하다면 일반적인 설명 추가 / 검색된 정보가 없다는 내용은 추가 안해도 됨.
+5. 200자 내외로 간결하게 작성"""),
+            ("user", "{question}")
         ])
 
         # RAG 체인 구성

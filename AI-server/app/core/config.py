@@ -68,6 +68,7 @@ class Settings(BaseSettings):
 
     # OpenAI/GMS 설정
     GMS_API_KEY: str
+    GMS_BASE_URL: str
     GMS_CLAUDE_URL: str
     CLAUDE_MODEL: str
 
