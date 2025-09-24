@@ -58,7 +58,7 @@ export const useAuthStore = defineStore('auth', () => {
         accessToken.value = null;
         refreshToken.value = null;
         nickname.value = null;
-        router.push('/login');
+        router.push('/');
     }
 
     function setAccessToken(newAccessToken) {
