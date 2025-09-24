@@ -63,6 +63,57 @@ public class DbChartApiClient {
     public ChartDataDto.ChartResponse getMinuteChart(String symbol, int interval, LocalDate fromDate, LocalDate toDate, int count) {
         return getChart(TR_MINUTE_CHART, symbol, "m", interval, fromDate, toDate, count);
     }
+
+    /**
+     * 분차트 조회(페이지네이션 처리): API의 단건 제한(예: 2000건)을 넘어 전체 범위를 수집
+     */
+    public ChartDataDto.ChartResponse getMinuteChartPaged(String symbol, int interval, LocalDate fromDate, LocalDate toDate, int countPerRequest) {
+        try {
+            java.util.ArrayList<ChartDataDto.ChartData> all = new java.util.ArrayList<>();
+            LocalDate currentTo = toDate;
+            int guard = 0;
+            while (!currentTo.isBefore(fromDate) && guard < 200) { // 안전 가드
+                ChartDataDto.ChartResponse resp = getChart(TR_MINUTE_CHART, symbol, "m", interval, fromDate, currentTo, countPerRequest);
+                if (resp == null || resp.getOutput() == null || resp.getOutput().isEmpty()) {
+                    break;
+                }
+
+                all.addAll(resp.getOutput());
+
+                // 응답 내 가장 오래된 날짜로 window 이동
+                LocalDate oldest = resp.getOutput().stream()
+                    .map(d -> safeParseDate(d.getDate()))
+                    .filter(java.util.Objects::nonNull)
+                    .min(java.util.Comparator.naturalOrder())
+                    .orElse(null);
+
+                if (oldest == null || !oldest.isAfter(fromDate)) {
+                    break;
+                }
+                currentTo = oldest.minusDays(1);
+                guard++;
+            }
+
+            ChartDataDto.ChartResponse merged = new ChartDataDto.ChartResponse();
+            merged.setOutput(all);
+            merged.setRspCd("0000");
+            merged.setRspMsg("OK");
+            return merged;
+        } catch (Exception e) {
+            log.error("분차트 페이지네이션 조회 실패: symbol={}, interval={}, from={}, to={}", symbol, interval, fromDate, toDate, e);
+            throw new RuntimeException("분차트 페이지네이션 조회 실패", e);
+        }
+    }
+
+    // yyyyMMdd 문자열을 안전하게 LocalDate로 변환
+    private LocalDate safeParseDate(String yyyymmdd) {
+        try {
+            if (yyyymmdd == null || yyyymmdd.isEmpty()) return null;
+            return LocalDate.parse(yyyymmdd, DATE_FORMAT);
+        } catch (Exception ex) {
+            return null;
+        }
+    }
     
     /**
      * 일차트 조회
@@ -196,8 +247,9 @@ public class DbChartApiClient {
             }
             case "m" -> {
                 // 분차트 전용 필드
-                in.put("dataCnt", "2000"); // 호출건수 (최대 2000건)
+                in.put("dataCnt", String.valueOf(count)); // 호출건수 (최대 2000건)
                 in.put("InputDivXtick", String.valueOf(interval * 60)); // 1, 5, 15, 30, 60
+                in.put("InputDate2", toDate.format(DATE_FORMAT)); // 분차트도 조회 상한일 설정
             }
             case "D" -> {
                 // 일차트 전용 필드
