@@ -77,7 +77,7 @@ const fetchData = async () => {
   try {
     const response = await fetchIncomeStatement(props.stockId, selectedUnit.value);
     const apiData = response.data.output; // Access the 'output' array
-
+    console.log()
     if (apiData && apiData.length > 0) {
       const processedData = {};
       const extractedYears = new Set();
