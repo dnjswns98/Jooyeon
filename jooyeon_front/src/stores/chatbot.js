@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia';
 import http from '../api/axios';
-import { useUiStore } from './ui';
 
 export const useChatbotStore = defineStore('chatbot', {
   state: () => ({
@@ -9,7 +8,7 @@ export const useChatbotStore = defineStore('chatbot', {
     messages: [],
     currentMessage: '',
     isLoading: false,
-    x: window.innerWidth - 370, // Default right position (350px width + 20px right margin)
+    x: window.innerWidth - 670, // Default right position (350px width + 20px right margin)
     y: window.innerHeight - 520, // Default bottom position (500px height + 20px bottom margin)
   }),
   actions: {
@@ -18,10 +17,6 @@ export const useChatbotStore = defineStore('chatbot', {
       this.y = newY;
     },
     openChatbot() {
-      const uiStore = useUiStore();
-      if (uiStore.isRightPanelOpen) {
-        uiStore.closeRightPanel();
-      }
       this.isOpen = true;
       this.isMinimized = false; // Always open full panel initially
     },

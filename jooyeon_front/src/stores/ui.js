@@ -7,10 +7,7 @@ export const useUiStore = defineStore('ui', () => {
     const activePanel = ref(''); // e.g., '내 투자', '관심'
 
     function openRightPanel(panelName) {
-        const chatbotStore = useChatbotStore();
-        if (chatbotStore.isOpen) {
-            chatbotStore.closeChatbot();
-        }
+
 
         if (isRightPanelOpen.value && activePanel.value === panelName) {
             isRightPanelOpen.value = false;
