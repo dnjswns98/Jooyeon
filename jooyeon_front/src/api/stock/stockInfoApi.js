@@ -35,3 +35,8 @@ export const getMyHoldings = async (page = 0, size = 20) => {
     },
   });
 };
+
+export async function getHoldingByStockCode(stockCode) {
+  const { data } = await http.get(`/api/v1/stock/holdings/${stockCode}`)
+  return data
+}

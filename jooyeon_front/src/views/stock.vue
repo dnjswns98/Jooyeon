@@ -36,7 +36,13 @@
           :data="orderbookData"
           :current-trade-price="stockData.price"
         />
-        <OrderPanel :stockCode="stockData.stockCode" />
+       
+      </div>
+
+      <div>
+         <OrderPanel :stockCode="stockData.stockCode" />
+        <MyStockCard :stockCode="stockData.stockCode" />
+                <TradeHistoryTabs :stockCode="stockData.stockCode" />
       </div>
     </div>
   </div>
@@ -63,6 +69,8 @@ import SideBar from "@/components/stock/SideBar.vue";
 import FooterBar from "@/components/stock/FooterBar.vue";
 import StockNews from "@/components/stock/StockNews.vue";
 import StockInfoDetails from "@/components/stock/StockInfoDetails.vue";
+import MyStockCard from "@/components/stock/MyStockCard.vue";
+import TradeHistoryTabs from "@/components/stock/TradeHistoryTabs.vue";
 
 const chartRef = ref(null);
 const selected = ref("chart");
