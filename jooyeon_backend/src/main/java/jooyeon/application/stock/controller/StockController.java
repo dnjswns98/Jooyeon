@@ -89,4 +89,13 @@ public class StockController {
     ) {
         return ResponseEntity.ok(stockService.searchMyHoldings(user.getUserId(), q, pageable));
     }
+
+    @Operation(summary = "해당 보유 주식 상세")
+    @GetMapping("/holdings/{stockCode}")
+    public ResponseEntity<HoldingResponseDto> getHoldingDetail(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable String stockCode
+    ) {
+        return ResponseEntity.ok(stockService.getHoldingDetail(user.getUserId(), stockCode));
+    }
 }

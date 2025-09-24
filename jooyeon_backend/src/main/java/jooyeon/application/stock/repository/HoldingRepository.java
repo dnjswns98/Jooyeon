@@ -79,4 +79,23 @@ public interface HoldingRepository extends JpaRepository<Holding, HoldingId> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from Holding h where h.userId = :uid")
     int deleteAllByUserId(@Param("uid") Long userId);
+
+    @Query("""
+    select new jooyeon.application.stock.dto.response.HoldingResponseDto(
+        s.stockCode,
+        s.name,
+        h.quantity,
+        h.avgPrice,
+        h.totalPrice,
+        s.listDate
+    )
+    from Holding h
+    join h.stock s
+    where h.user.userId = :userId
+      and s.stockCode   = :stockCode
+""")
+    Optional<HoldingResponseDto> findHoldingDetailByUserAndStock(
+            @Param("userId") Long userId,
+            @Param("stockCode") String stockCode
+    );
 }

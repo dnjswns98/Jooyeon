@@ -3,6 +3,7 @@ package jooyeon.application.stock.service;
 import jooyeon.application.stock.dto.request.FastApiNewsSearchRequestDto;
 import jooyeon.application.stock.dto.request.NewsSearchRequestDto;
 import jooyeon.application.stock.dto.response.NewsSearchResponseDto;
+import jooyeon.application.trading.dto.response.TradeResponseDto;
 import jooyeon.common.external.fastapi.FastApiClient;
 import jooyeon.application.stock.dto.response.HoldingResponseDto;
 import jooyeon.application.stock.dto.response.StockInfoResponseDto;
@@ -18,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -95,5 +97,11 @@ public class StockService {
         FastApiNewsSearchRequestDto fastApiRequest = new FastApiNewsSearchRequestDto(companyName, request.getMaxResults());
 
         return fastApiClient.searchNews(fastApiRequest);
+    }
+
+    @Transactional(readOnly = true)
+    public HoldingResponseDto getHoldingDetail(Long userId, String stockCode) {
+        return holdingRepository.findHoldingDetailByUserAndStock(userId, stockCode)
+                .orElseThrow(() -> new IllegalArgumentException("보유 내역이 없습니다."));
     }
 }
