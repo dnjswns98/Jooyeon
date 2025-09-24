@@ -5,9 +5,9 @@ from typing import Dict, Any
 from functools import lru_cache
 
 from app.models.chatbot.request_models import ChatbotRequest
-from app.models.chatbot.response_models import ChatbotResponse, StockInsightResponse, GlossaryExplanationResponse
+from app.models.chatbot.response_models import ChatbotResponse, StockInsightResponse, GlossaryExplanationResponse, OrderResponse
 from app.services.chatbot.intent_analyzer import IntentAnalyzer
-from app.services.chatbot.langchain_tools import ToolSelector
+from app.services.chatbot.langchain_tools import ToolSelector, process_order_tool
 
 router = APIRouter(tags=["chatbot"])
 
@@ -39,7 +39,46 @@ async def chat_with_bot(
 
         intent_data = await intent_analyzer.analyze_intent(user_message)
 
+        # 의도별 분기 처리
+        intent = intent_data.get("intent")
 
+        # Order intent 우선 처리
+        if intent == "order":
+            stock_name = intent_data.get("stock_name")
+            stock_code = intent_data.get("stock_code")
+            order_type = intent_data.get("order_type")
+            price = intent_data.get("price")
+            quantity = intent_data.get("quantity")
+
+            if not stock_name or not order_type:
+                return ChatbotResponse(
+                    response_type="error",
+                    message="주문 정보가 불완전합니다. 종목명과 매수/매도 구분을 명확히 해주세요."
+                )
+
+            try:
+                order_result = await process_order_tool(
+                    stock_name=stock_name,
+                    stock_code=stock_code,
+                    order_type=order_type,
+                    price=price,
+                    quantity=quantity
+                )
+
+                order_response = OrderResponse(**order_result)
+
+                return ChatbotResponse(
+                    response_type="order",
+                    order=order_response
+                )
+
+            except ValueError as e:
+                return ChatbotResponse(
+                    response_type="error",
+                    message=str(e)
+                )
+
+        # Tool 기반 intent 처리 (stock_inquiry, glossary_inquiry)
         selected_tool = ToolSelector.select_tool(intent_data)
 
         if not selected_tool:
@@ -54,15 +93,7 @@ async def chat_with_bot(
         analysis_result = await selected_tool.ainvoke(tool_input)
 
         # 4. 의도별 응답 생성
-        if intent_data.get("intent") == "stock_inquiry":
-            # 주식 인사이트 응답
-            stock_insight = StockInsightResponse(
-                stock_name=intent_data.get("stock_name", ""),
-                stock_code=intent_data.get("stock_code"),
-                sentiment=analysis_result["sentiment"],
-                reason=analysis_result["reason"]
-            )
-
+        if intent == "stock_inquiry":
             # 사용자 친화적 메시지 생성
             sentiment_text = {
                 "positive": "긍정적",
@@ -70,7 +101,17 @@ async def chat_with_bot(
                 "neutral": "중립적"
             }.get(analysis_result["sentiment"], "중립적")
 
-            user_message = f"{stock_insight.stock_name}에 대한 최근 뉴스 분석 결과, {sentiment_text}인 전망을 보입니다. {stock_insight.reason}"
+            stock_name = intent_data.get("stock_name", "")
+            user_message = f"{stock_name}에 대한 최근 뉴스 분석 결과, {sentiment_text}인 전망을 보입니다. {analysis_result['reason']}"
+
+            # 주식 인사이트 응답
+            stock_insight = StockInsightResponse(
+                stock_name=stock_name,
+                stock_code=intent_data.get("stock_code"),
+                sentiment=analysis_result["sentiment"],
+                reason=analysis_result["reason"],
+                message=user_message
+            )
 
             response = ChatbotResponse(
                 response_type="stock_insight",
@@ -78,13 +119,14 @@ async def chat_with_bot(
                 stock_insight=stock_insight
             )
 
-        elif intent_data.get("intent") == "glossary_inquiry":
+        elif intent == "glossary_inquiry":
             # 용어 설명 응답
             glossary_response = GlossaryExplanationResponse(
                 query=tool_input.get("query", ""),
                 explanation=analysis_result["explanation"],
                 source_terms=analysis_result["source_terms"],
-                confidence=analysis_result["confidence"]
+                confidence=analysis_result["confidence"],
+                message=analysis_result["explanation"]
             )
 
             response = ChatbotResponse(
