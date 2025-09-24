@@ -23,13 +23,14 @@
 
 <script setup>
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRouter, useRoute } from 'vue-router';
 import { login as apiLogin } from '@/api/auth/authApi';
 import { useAuthStore } from '@/stores/auth';
 
 const email = ref('');
 const password = ref('');
 const errorMessage = ref('');
+const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 
@@ -40,7 +41,8 @@ const handleLogin = async () => {
 
     authStore.login(accessToken, refreshToken);
 
-    router.push('/game');
+    // 리디렉션할 경로가 쿼리에 있으면 해당 경로로, 없으면 홈으로 이동
+    router.push(route.query.redirect || '/');
   } catch (error) {
     console.error('Login failed:', error);
     errorMessage.value = '이메일 또는 비밀번호가 올바르지 않습니다.';
