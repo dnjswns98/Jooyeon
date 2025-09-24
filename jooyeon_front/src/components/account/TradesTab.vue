@@ -14,6 +14,7 @@
         <thead>
           <tr>
             <th>종목명</th>
+            <th>구분</th>
             <th>수량</th>
             <th>체결가</th>
             <th>체결금액</th>
@@ -23,6 +24,7 @@
         <tbody>
           <tr v-for="t in trades" :key="t.tradeId">
             <td>{{ t.name }}</td>
+            <td>{{ t.type }}</td>
             <td>{{ t.quantity }}</td>
             <td>{{ fmtKRW(t.price) }}</td>
             <td>{{ fmtKRW(t.price * t.quantity) }}</td>
