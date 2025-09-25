@@ -21,12 +21,12 @@ public class OrderExecutedListener {
 
     private final SettlementService settlementService;
 
-    @RetryableTopic(
-            attempts = "3",
-            backoff = @Backoff(delay = 800, multiplier = 2.0),
-            autoCreateTopics = "true",
-            dltTopicSuffix = ".DLT"
-    )
+//    @RetryableTopic(
+//            attempts = "3",
+//            backoff = @Backoff(delay = 800, multiplier = 2.0),
+//            autoCreateTopics = "true",
+//            dltTopicSuffix = ".DLT"
+//    )
     @KafkaListener(
             topics = "#{'${trading.kafka.topic.order-executed}'}",
             containerFactory = "orderExecutedKafkaListenerContainerFactory"

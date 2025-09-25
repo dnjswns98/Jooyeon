@@ -19,7 +19,6 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -68,7 +67,7 @@ public class SettlementService {
         // 1) Offer 비관락
         Offer offer = em.find(Offer.class, msg.offerId(), LockModeType.PESSIMISTIC_WRITE);
         if (offer == null) throw new IllegalArgumentException("Offer not found: " + msg.offerId());
-        if (offer.getStatus() == Offer.OfferStatus.CANCELLED || offer.getStatus() == Offer.OfferStatus.FILLED) return;
+        if (offer.getStatus() == Offer.OfferStatus.CANCELED || offer.getStatus() == Offer.OfferStatus.FILLED) return;
 
         int  execQty   = msg.quantity();
         long execPrice = msg.price();
@@ -147,6 +146,9 @@ public class SettlementService {
         sse.sendOfferStatus(
                 offer.getUser().getUserId(),
                 offer.getOfferId(),
+                offer.getType(),
+                offer.getStock().getName(),
+                offer.getQuantity(),
                 "ORDER_STATUS",
                 offer.getStatus()
         );

@@ -123,7 +123,7 @@ public class TradingService {
     public List<OfferResponseDto> getCompletedOffersByStock(Long userId, String stockCode) {
         List<OfferStatus> statuses = List.of(
                 OfferStatus.FILLED,
-                OfferStatus.CANCELLED
+                OfferStatus.CANCELED
         );
 
         return getOffersByStockStatus(userId, stockCode, statuses);

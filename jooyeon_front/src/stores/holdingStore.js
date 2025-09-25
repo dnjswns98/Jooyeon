@@ -27,6 +27,10 @@ export const useHoldingStore = defineStore('holding', {
     },
   },
   actions: {
+    getHoldingByStockCode(stockCode) {
+      return holdings.value.find(h => h.stockCode === stockCode);
+    },
+    
     async fetchHoldings() {
       if (this.loading || !this.hasMore) return;
       this.loading = true;

@@ -41,11 +41,28 @@ const BASE = "http://localhost:8080";
 
 // SSE: ORDER_STATUS(FILLED | PARTIAL) 수신 → 토스트
 const offOrder = onSse("ORDER_STATUS", (data) => {
-  const status = (data?.status || "").toUpperCase(); // FILLED | PARTIAL
-  const orderId = data?.orderId ?? "-";
-  const type = status === "FILLED" ? "success" : "warn"; // warn 컬러 추가 권장
-  toast.showToast(`주문 ${orderId} 상태: ${status}`, type, 3000);
+  const statusRaw = String(data?.status ?? "").toUpperCase(); // FILLED | CANCELED | PARTIAL | OPEN
+  const typeRaw   = String(data?.type ?? "").toUpperCase();   // BUY | SELL
+
+  // 상태별 라벨/토스트 타입 매핑
+  const STATUS = {
+    FILLED:   { label: "완료",     tone: "success"   }, // 초록색
+    CANCELED: { label: "취소",     tone: "canceled"  }, // 별도 tone
+    PARTIAL:  { label: "부분체결", tone: "partial"   }, // 별도 tone
+    OPEN:     { label: "주문 중",  tone: "open"      }, // 별도 tone
+  };
+
+  const { label: statusLabel, tone } =
+    STATUS[statusRaw] ?? { label: "알 수 없음", tone: "info" };
+
+  const orderTypeLabel = typeRaw === "BUY" ? "매수" : typeRaw === "SELL" ? "매도" : "주문";
+
+  const name = data?.name ?? "-";
+  const qty  = Number(data?.quantity ?? 0);
+
+  toast.showToast(`${name} ${qty}주 ${orderTypeLabel} : ${statusLabel}`, tone, 3000);
 });
+
 
 // SSE connection logic based on auth token
 watch(
@@ -55,6 +72,13 @@ watch(
     else sseDisconnect();
   },
   { immediate: true }
+);
+
+watch(
+  () => [toast.message, toast.type],
+  ([msg, type]) => {
+    if (toast.isVisible) console.log('[TOAST:UPDATE]', { type, message: msg });
+  }
 );
 
 const handleVisibility = () => {

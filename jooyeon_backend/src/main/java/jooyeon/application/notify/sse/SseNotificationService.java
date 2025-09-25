@@ -2,6 +2,7 @@ package jooyeon.application.notify.sse;
 
 import jooyeon.application.notify.dto.OfferFillNotification;
 import jooyeon.application.trading.entity.Offer.OfferStatus;
+import jooyeon.application.trading.entity.Offer.OfferType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -34,8 +35,8 @@ public class SseNotificationService {
     }
 
     /** 주문 상태 알림 (이벤트명은 자유 — 예: ORDER_STATUS) */
-    public void sendOfferStatus(Long userId, UUID offerId, String eventName, OfferStatus status) {
-        var payload = new OfferFillNotification(offerId, status);
+    public void sendOfferStatus(Long userId, UUID offerId, OfferType type, String name, Integer quantity, String eventName, OfferStatus status) {
+        var payload = new OfferFillNotification(offerId, type, name, quantity ,status);
         sendToUser(userId, eventName, payload);
     }
 

@@ -33,16 +33,16 @@
 </template>
 
 <script setup>
-import { computed, onMounted, watch, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { onMounted, onBeforeUnmount, watch, ref } from 'vue';
+import { useToastStore } from '@/stores/toast';
 import { useAuthStore } from '@/stores/auth';
 import { getHoldingByStockCode } from '@/api/stock/stockInfoApi';
 const props = defineProps({
   stockCode: { type: String, required: true }
 });
 
-const route = useRoute();
 const authStore = useAuthStore();
+const toast = useToastStore();
 
 const loading = ref(false);
 const error = ref('');
@@ -72,6 +72,29 @@ const fetchHolding = async () => {
 
 onMounted(fetchHolding);
 watch(() => props.stockCode, fetchHolding);
+
+// 토스트가 표시될 때마다 새로고침 (연속 토스트 대비 디바운스)
+let refreshTimer = null;
+const triggerRefresh = () => {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    fetchHolding();
+  }, 150);
+};
+
+watch(
+  [() => toast.isVisible, () => toast.type],
+  ([visible, type]) => {
+    const t = String(type).toLowerCase();
+    if (visible && (t === 'success' || t === 'partial')) {
+      triggerRefresh();
+    }
+  }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(refreshTimer);
+});
 
 // utils
 const formatKRW = (v) => `₩${Number(v ?? 0).toLocaleString('ko-KR')}`;

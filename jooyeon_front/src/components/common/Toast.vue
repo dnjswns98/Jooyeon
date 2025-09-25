@@ -1,6 +1,6 @@
 <template>
   <transition name="toast-fade">
-    <div v-if="toast.isVisible" :class="['toast-container', toast.type]">
+    <div v-if="toast.isVisible && toast.type !== 'partial'" :class="['toast-container', toast.type]">
       <p>{{ toast.message }}</p>
     </div>
   </transition>
@@ -25,15 +25,10 @@ const toast = useToastStore();
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.toast-container.success {
-  background-color: #4CAF50; /* Green */
-}
-
-.toast-container.error {
-  background-color: #F44336; /* Red */
-}
-
-.toast-container.warn    { background-color: #FF9800; } /* PARTIAL */
+.toast-container.success { background-color: #4CAF50; }  /* 완료 */
+.toast-container.canceled { background-color: #9e9e9e; } /* 취소 */
+.toast-container.partial  { background-color: #FF9800; } /* 부분체결 */
+.toast-container.open     { background-color: #3b82f6; } /* 주문 중 */
 
 .toast-fade-enter-active,
 .toast-fade-leave-active {

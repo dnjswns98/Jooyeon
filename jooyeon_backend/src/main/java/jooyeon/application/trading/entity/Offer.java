@@ -66,14 +66,14 @@ public class Offer {
     }
 
     public enum OfferStatus {
-        OPEN, PARTIAL, FILLED, CANCELLED
+        OPEN, PARTIAL, FILLED, CANCELED
     }
 
     public void cancel() {
-        if (this.status == OfferStatus.FILLED || this.status == OfferStatus.CANCELLED) {
+        if (this.status == OfferStatus.FILLED || this.status == OfferStatus.CANCELED) {
             throw new IllegalStateException("이미 종료된 주문은 취소할 수 없습니다.");
         }
-        this.status = OfferStatus.CANCELLED;
+        this.status = OfferStatus.CANCELED;
     }
 
     // 체결 누적 반영: traded/notTraded 갱신 + 상태 전이
