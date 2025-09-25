@@ -4,6 +4,7 @@ package com.example.pushgw;
 import market.EnvelopeOuterClass.CandleUpdate;
 import market.EnvelopeOuterClass.Envelope;
 import market.EnvelopeOuterClass.OrderBookL5;
+import market.EnvelopeOuterClass.Trade;
 import java.util.*;
 
 public class Distributor {
@@ -20,27 +21,23 @@ public class Distributor {
       Envelope env = Envelope.parseFrom(payload);
 
       // Candle → onCandle 통해 Redis(HSET/ZSET) 처리
-      if (env.hasCandleUpdate()) {
+      if (env.getPayloadCase() == Envelope.PayloadCase.CANDLE_UPDATE) {
         onCandle(env.getCandleUpdate());
       }
 
       // OrderBook(L5) → onOrderBook 통해 Redis(HSET) 처리
-      if (env.hasOrderBookL5()) {
+      if (env.getPayloadCase() == Envelope.PayloadCase.ORDER_BOOK_L5) {
         OrderBookL5 ob = env.getOrderBookL5();
-        List<Long> asks = new ArrayList<>();
-        List<Long> bids = new ArrayList<>();
-        List<Long> askSzs = new ArrayList<>();
-        List<Long> bidSzs = new ArrayList<>();
-        asks.add(ob.getAsk());
-        bids.add(ob.getBid());
-        askSzs.add(ob.getAskSz());
-        bidSzs.add(ob.getBidSz());
+        List<Long> asks = ob.getAsksList();
+        List<Long> bids = ob.getBidsList();
+        List<Long> askSzs = ob.getAskSzsList();
+        List<Long> bidSzs = ob.getBidSzsList();
         onOrderBook(ob.getSymbol(), ob.getTs(), asks, askSzs, bids, bidSzs, ob.getIsSnapshot());
       }
 
-      if (env.hasTrade()) {
+      if (env.getPayloadCase() == Envelope.PayloadCase.TRADE) {
         Trade trade = env.getTrade();
-        onTick(trade.getSymbol(), trade.getTs(), trade.getPrice(), trade.getVolume(), trade.getSide(), trade.getChangePercent(), trade.getChange(), trade.getAcmlVol(), trade.getAcmlTrPbmn(), trade.getCttr());
+        onTick(trade.getSymbol(), trade.getTs(), trade.getPrice(), trade.getVolume(), trade.getSide(), trade.getChange(), trade.getChangePercent(), trade.getAcmlVol(), trade.getAcmlTrPbmn(), trade.getCttr());
       }
 
       ws.enqueueBinaryToChannel(channel, payload);
