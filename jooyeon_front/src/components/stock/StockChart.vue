@@ -307,7 +307,7 @@ function resize() {
   if (!wrap.value || !chart) return
   const w = wrap.value.clientWidth
   const h = wrap.value.clientHeight
-  chart.applyOptions({ width: w - 48, height: h - 48 - 56 })
+  chart.applyOptions({ width: w - 48<0 ? 0 : w - 48, height: h - 48 - 56 < 0 ? 0 : h -48-56 })
 }
 
 onMounted(() => {

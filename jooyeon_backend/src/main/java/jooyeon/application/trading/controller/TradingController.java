@@ -102,17 +102,6 @@ public class TradingController {
     @Operation(summary = "테스트용 체결완료", description = "카프카 없이 Settlement 직통 호출 (가짜 메시지 주입)")
     @PostMapping("/order-executed")
     public Map<String, Object> simulateOrderExecuted(@RequestBody OrderExecutedMessage msg) {
-        // tradeId가 null이면 새 UUID 생성
-        UUID tradeId = (msg.tradeId() != null) ? msg.tradeId() : UUID.randomUUID();
-
-        // 새 메시지 객체 만들어서 settlement 호출
-        OrderExecutedMessage enriched = new OrderExecutedMessage(
-                tradeId,
-                msg.offerId(),
-                msg.quantity(),
-                msg.price()
-        );
-
         settlementService.applyExecution(msg);
         return Map.of("ok", true, "tradeId", msg.tradeId(), "offerId", msg.offerId());
     }

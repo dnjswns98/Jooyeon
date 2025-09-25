@@ -79,12 +79,15 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, onMounted } from 'vue';
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue';
+import { useToastStore } from '@/stores/toast';
 import { getOpenOffers, getCompletedOffers } from '@/api/trading/tradingApi';
 
 const props = defineProps({
   stockCode: { type: String, required: true },
 });
+
+const toast = useToastStore();
 
 const activeTab = ref('open');
 
@@ -135,7 +138,7 @@ async function fetchCompleted() {
   completedError.value = '';
   try {
     const { data } = await getCompletedOffers(props.stockCode);
-    const DONE_SET = new Set(['FILLED','CANCELLED']);
+    const DONE_SET = new Set(['FILLED','CANCELED']);
     completedRows.value = (data || [])
       .filter(d => DONE_SET.has(String(d.status).toUpperCase()))
       .map(d => toRow(d, true));
@@ -171,7 +174,7 @@ function statusTextFrom(st) {
     case 'PENDING': return '대기';
     case 'PARTIAL': return '부분체결';
     case 'FILLED': return '체결완료';
-    case 'CANCELLED': return '취소';
+    case 'CANCELED': return '취소';
     default: return '기타';
   }
 }
@@ -213,6 +216,30 @@ watch(
     else fetchCompleted();
   }
 );
+
+let refreshTimer = null;
+const refreshBoth = () => {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    // 현재 탭과 무관하게 둘 다 최신화
+    fetchOpen();
+    fetchCompleted();
+  }, 150);
+};
+
+watch(
+  [() => toast.isVisible, () => toast.type],
+  ([visible, type]) => {
+    const t = String(type).toLowerCase();
+    if (visible) {
+      refreshBoth();
+    }
+  }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(refreshTimer);
+});
 </script>
 
 <style scoped>

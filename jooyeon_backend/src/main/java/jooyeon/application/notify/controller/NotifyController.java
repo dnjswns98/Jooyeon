@@ -1,8 +1,8 @@
 package jooyeon.application.notify.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import jooyeon.application.notify.dto.TestRequestDto;
 import jooyeon.application.notify.sse.SseNotificationService;
-import jooyeon.application.trading.entity.Offer;
 import jooyeon.common.jwt.JwtProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -39,10 +39,15 @@ public class NotifyController {
     }
 
     @Operation(summary = "테스트용 알림 보내기")
-    @PostMapping("/{userId}/{offerId}/{status}")
-    public void send(@PathVariable Long userId,
-                     @PathVariable UUID offerId,
-                     @PathVariable Offer.OfferStatus status) {
-        sse.sendOfferStatus(userId, offerId, "ORDER_STATUS", status);
+    @PostMapping("/test")
+    public void send(TestRequestDto dto) {
+        sse.sendOfferStatus(
+                dto.userId(),
+                dto.offerId(),
+                dto.type(),
+                dto.name(),
+                dto.quantity(),
+                "ORDER_STATUS",
+                dto.status());
     }
 }
