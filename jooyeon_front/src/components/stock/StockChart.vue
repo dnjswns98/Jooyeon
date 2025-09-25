@@ -457,11 +457,11 @@ defineExpose({
   width: 100%;
   height: 560px;
   background: #FFFFFF;
-  border: 1px solid #E4E5E7;
-  border-radius: 12px;
+  border: none;
+  border-radius: 0;
   padding: 24px;
   font-family: "Noto Sans KR", sans-serif;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  box-shadow: none;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;

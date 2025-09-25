@@ -8,26 +8,30 @@
           <div v-if="loading" class="hint">불러오는 중…</div>
           <div v-else-if="error" class="hint error">에러: {{ error }}</div>
 
-          <InfoTabs v-model="selected" />
-          <div v-if="selected == 'chart'">
-            <StockChart
-              ref="chartRef"
-              :key="`c:${symbol}:${timeframe}`"
-              :symbol="symbol"
-              v-model:timeframe="timeframe"
-            />
-            <DailyPriceTable
-              :symbol="stockData.stockCode"
-              :realtime-trades="realtimeTrades"
-            />
-          </div>
+          <div class="tab-content-wrapper">
+            <InfoTabs v-model="selected" />
+            <div class="tab-content">
+              <div v-if="selected == 'chart'" class="chart-tab-content">
+                <StockChart
+                  ref="chartRef"
+                  :key="`c:${symbol}:${timeframe}`"
+                  :symbol="symbol"
+                  v-model:timeframe="timeframe"
+                />
+                <DailyPriceTable
+                  :symbol="stockData.stockCode"
+                  :realtime-trades="realtimeTrades"
+                />
+              </div>
 
-          <div v-else-if="selected === 'news'">
-            <StockNews :stockCode="stockData.stockCode" />
-          </div>
+              <div v-else-if="selected === 'news'" class="news-tab-content">
+                <StockNews :stockCode="stockData.stockCode" />
+              </div>
 
-          <div v-else-if="selected === 'info'">
-            <StockInfoDetails :stockId="stockData.stockCode" :stockData="stockData" />
+              <div v-else-if="selected === 'info'" class="info-tab-content">
+                <StockInfoDetails :stockId="stockData.stockCode" :stockData="stockData" />
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -596,6 +600,33 @@ watch(
   display: flex;
   flex-direction: column;
 }
+
+.tab-content-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.tab-content {
+  background-color: #ffffff;
+  border: 1px solid #E4E5E7;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  overflow: hidden;
+}
+
+.chart-tab-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.news-tab-content,
+.info-tab-content {
+  min-height: 400px;
+}
+
 .order {
   display: flex;
   flex-direction: row;
