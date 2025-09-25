@@ -93,6 +93,7 @@ public class ChartDataDto {
     public static class StandardCandle {
         private String symbol;
         private String chartType;        // "1m"/"60m"/"D"/"W"/"M"/"Y"/"1s"
+        private String timeframe;        // 추가: HDFS 저장된 JSON과 호환을 위한 필드
         private LocalDateTime timestamp; // KST 기준으로 저장
 
         // 정수형 가격(필요 시 스케일 적용 전제)
