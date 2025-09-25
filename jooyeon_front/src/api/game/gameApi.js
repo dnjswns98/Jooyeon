@@ -38,3 +38,6 @@ export const checkGameExists = () => http.get('/api/v1/game/exists');
 
 // 뉴스 상세 조회
 export const getNewsDetails = (newsId) => http.get(`/api/v1/game/news/${newsId}`);
+
+// 게임 초기화
+export const gameReset = () => http.post('/api/v1/game/reset');
