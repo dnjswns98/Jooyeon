@@ -120,10 +120,7 @@ const error = computed(() => store.error);
 
 const ready = ref(false);
 
-const LS_WS = "krw.ws";
-const LS_TF = "krw.tf";
-
-const timeframe = ref(localStorage.getItem(LS_TF) || "1m");
+const timeframe = ref("1m");
 
 const symbolFromUrl = String(route.params.symbol ?? "").trim() || "005930";
 const symbolDraft = ref(symbolFromUrl);
