@@ -23,7 +23,7 @@ message OrderBookL5 {
 
 message Envelope {
   string schema_version=1; string vendor=2; string tr_id=3; EventType type=4;
-  oneof payload { Trade trade=10; QuoteL1 quote=11; Auction auc=12; Halt halt=13; OrderBookL5 order_book_l5  = 14; }
+  oneof payload { Trade trade=10; QuoteL1 quote=11; Auction auc=12; Halt halt=13; OrderBookL5 order_book_l5  = 14; CandleUpdate candle_update=15; }
   map<string,string> attrs=20;
 }
 

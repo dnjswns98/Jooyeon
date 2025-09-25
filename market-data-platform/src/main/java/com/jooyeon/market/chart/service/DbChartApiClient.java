@@ -69,28 +69,46 @@ public class DbChartApiClient {
      */
     public ChartDataDto.ChartResponse getMinuteChartPaged(String symbol, int interval, LocalDate fromDate, LocalDate toDate, int countPerRequest) {
         try {
+            // 정방향 페이징: from → to로 전진하면서 누적 수집
             java.util.ArrayList<ChartDataDto.ChartData> all = new java.util.ArrayList<>();
+
+            LocalDate currentFrom = fromDate;
             LocalDate currentTo = toDate;
             int guard = 0;
-            while (!currentTo.isBefore(fromDate) && guard < 200) { // 안전 가드
-                ChartDataDto.ChartResponse resp = getChart(TR_MINUTE_CHART, symbol, "m", interval, fromDate, currentTo, countPerRequest);
+
+            while (!currentFrom.isAfter(currentTo) && guard < 400) { // 안전 가드 상향
+                ChartDataDto.ChartResponse resp = getChart(
+                    TR_MINUTE_CHART, symbol, "m", interval, currentFrom, currentTo, countPerRequest
+                );
+
                 if (resp == null || resp.getOutput() == null || resp.getOutput().isEmpty()) {
+                    // 더 이상 데이터가 없으면 종료
                     break;
                 }
 
+                // 응답 누적 (중복 제거는 저장 단계에서 시간 파티션 기준으로 자연스럽게 흡수되지만,
+                // 여기서도 간단히 날짜 기준으로 전진할 latest 계산만 사용)
                 all.addAll(resp.getOutput());
 
-                // 응답 내 가장 오래된 날짜로 window 이동
-                LocalDate oldest = resp.getOutput().stream()
+                // 응답 내 가장 최신 날짜 기준으로 from 전진
+                LocalDate latest = resp.getOutput().stream()
                     .map(d -> safeParseDate(d.getDate()))
                     .filter(java.util.Objects::nonNull)
-                    .min(java.util.Comparator.naturalOrder())
+                    .max(java.util.Comparator.naturalOrder())
                     .orElse(null);
 
-                if (oldest == null || !oldest.isAfter(fromDate)) {
+                if (latest == null) {
                     break;
                 }
-                currentTo = oldest.minusDays(1);
+
+                LocalDate nextFrom = latest.plusDays(1);
+                if (nextFrom.isAfter(currentFrom)) {
+                    currentFrom = nextFrom; // 윈도우 전진
+                } else {
+                    // 안전장치: 진행이 없으면 하루 전진
+                    currentFrom = currentFrom.plusDays(1);
+                }
+
                 guard++;
             }
 

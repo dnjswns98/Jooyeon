@@ -60,8 +60,8 @@ public class ChartDataSchedulerService {
         // 장기 차트
         new ChartConfig("Y", "연차트", getYearsSince1975(), ChronoUnit.YEARS),   // 년: 그대로 (1975년부터)
         new ChartConfig("M", "월차트", 24, ChronoUnit.YEARS),                    // 월: 2000년부터 (24년)
-        new ChartConfig("W", "주차트", 9, ChronoUnit.YEARS),                    // 주: 2015년부터 (9년)
-        new ChartConfig("D", "일차트", 3, ChronoUnit.YEARS),                    // 일: 3년치
+        new ChartConfig("W", "주차트", 14, ChronoUnit.YEARS),                    // 주: 2015년부터 (9년)
+        new ChartConfig("D", "일차트", 9, ChronoUnit.YEARS),                    // 일: 3년치
         
         // 중기 차트 (1년간)
         new ChartConfig("60m", "60분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치

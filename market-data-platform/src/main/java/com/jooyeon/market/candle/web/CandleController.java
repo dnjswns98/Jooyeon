@@ -116,10 +116,11 @@ public class CandleController {
         return (OutputStream os) -> {
             try (JsonGenerator gen = jsonFactory.createGenerator(os)) {
                 LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+                String chartType = mapTf(tf);
                 LocalDate start = (from == null || from <= 0)
-                    ? today.minusDays(30)
+                    ? defaultFromDateFor(chartType, today)
                     : LocalDate.ofEpochDay(from / 86_400_000L);
-                List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, mapTf(tf), start, today);
+                List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, chartType, start, today);
                 for (ChartDataDto.StandardCandle c : rows) {
                     long ts = c.getTimestamp().atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli();
                     long windowMs = timeframeMillis(tf);
@@ -153,8 +154,9 @@ public class CandleController {
             @RequestParam(required = false, defaultValue = "false") boolean includePartial
     ) {
         LocalDate toDate = LocalDate.parse(to);
-        LocalDate fromDate = toDate.minusDays(90);
-        List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, mapTf(tf), fromDate, toDate);
+        String chartType = mapTf(tf);
+        LocalDate fromDate = defaultFromDateFor(chartType, toDate);
+        List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, chartType, fromDate, toDate);
         // 최신 기준 count개만 반환
         int fromIdx = Math.max(0, rows.size() - count);
         List<Map<String, Object>> out = new ArrayList<>(rows.size());
@@ -189,12 +191,13 @@ public class CandleController {
             @RequestParam(required = false, defaultValue = "false") boolean includePartial
     ) {
         LocalDate toDate = LocalDate.parse(to);
-        LocalDate fromDate = toDate.minusDays(90);
+        String chartType = mapTf(tf);
+        LocalDate fromDate = defaultFromDateFor(chartType, toDate);
         ZoneId zone = ZoneId.of("Asia/Seoul");
         long windowMs = timeframeMillis(tf);
         return (OutputStream os) -> {
             try (JsonGenerator gen = jsonFactory.createGenerator(os)) {
-                List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, mapTf(tf), fromDate, toDate);
+                List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, chartType, fromDate, toDate);
                 int fromIdx = Math.max(0, rows.size() - count);
                 for (int i = fromIdx; i < rows.size(); i++) {
                     ChartDataDto.StandardCandle c = rows.get(i);
@@ -217,6 +220,20 @@ public class CandleController {
                 }
                 gen.flush();
             }
+        };
+    }
+
+    /**
+     * TF별 기본 조회 시작일 계산
+     * - 분/시/일/주: 최근 90일
+     * - 월(M): 최근 20년
+     * - 년(Y): 최근 100년
+     */
+    private static LocalDate defaultFromDateFor(String chartType, LocalDate toDate) {
+        return switch (chartType) {
+            case "M" -> toDate.minusYears(1);
+            case "Y" -> toDate.minusYears(10);
+            default -> toDate.minusDays(90);
         };
     }
 
