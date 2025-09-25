@@ -1,13 +1,12 @@
 package jooyeon.application.chat.dto.response;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @Builder
@@ -24,7 +23,9 @@ public class ChatbotResponseDto {
     private StockInsightDto stockInsight;
 
     @JsonProperty("glossary_explanation")
-    private String glossaryExplanation;
+    private GlossaryExplanationDto glossaryExplanation;
+
+    private OrderDto order;
 
     @Data
     @Builder
@@ -42,7 +43,38 @@ public class ChatbotResponseDto {
         private String reason;
 
         @JsonProperty("analysis_time")
-        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSSSS")
-        private LocalDateTime analysisTime;
+        private String analysisTime;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class GlossaryExplanationDto {
+        private String query;
+        private String explanation;
+
+        @JsonProperty("source_terms")
+        private List<String> sourceTerms;
+
+        private Double confidence;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class OrderDto {
+        @JsonProperty("order_type")
+        private String orderType;
+
+        @JsonProperty("stock_name")
+        private String stockName;
+
+        @JsonProperty("stock_code")
+        private String stockCode;
+
+        private Integer price;
+        private Integer quantity;
     }
 }

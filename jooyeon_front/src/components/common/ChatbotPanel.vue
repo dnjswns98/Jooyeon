@@ -19,29 +19,67 @@
       </div>
     </div>
 
-    <div v-if="!chatbotStore.isMinimized" class="chat-messages">
-      <div class="message welcome-message">
+    <div v-if="!chatbotStore.isMinimized" class="chat-messages" ref="messagesContainer">
+      <div class="message bot">
         안녕하세요! 주식 투자 도우미입니다. 궁금한 것이 있으시면 언제든 물어보세요!
       </div>
       <div v-for="(message, index) in chatbotStore.messages" :key="index" :class="['message', message.sender]">
-        {{ message.text }}
+        <!-- User Message -->
+        <div v-if="message.sender === 'user'">
+          {{ message.data.text }}
+        </div>
+
+        <!-- Bot Message -->
+        <div v-else>
+          <!-- Order Type -->
+          <div v-if="message.type === 'order' && message.data.order" class="bot-message-content">
+            <strong class="content-title">📈 주문 요청이 처리되었습니다.</strong>
+            <p v-if="message.data.message">{{ message.data.message }}</p>
+            <p v-else>
+              <b>종목:</b> {{ message.data.order.stock_name }} ({{ message.data.order.stock_code }})
+              <br><b>수량:</b> {{ message.data.order.quantity }}주
+              <br><b>주문:</b> <span :class="message.data.order.order_type">{{ message.data.order.order_type === 'buy' ? '매수' : '매도' }}</span>
+            </p>
+          </div>
+
+          <!-- Stock Insight Type -->
+          <div v-else-if="message.type === 'stock_insight' && message.data.stock_insight" class="bot-message-content">
+            <strong class="content-title">🔍 {{ message.data.stock_insight.stock_name }} 분석</strong>
+            <p>{{ message.data.message }}</p>
+          </div>
+
+          <!-- Glossary Explanation Type -->
+          <div v-else-if="message.type === 'glossary_explanation' && message.data.glossary_explanation" class="bot-message-content">
+            <strong class="content-title">📖 용어 설명: {{ message.data.glossary_explanation.query }}</strong>
+            <p>{{ message.data.message }}</p>
+          </div>
+          
+          <!-- Error Type -->
+          <div v-else-if="message.type === 'error'" class="bot-message-content error-message">
+             <p>{{ message.data.message || message.data.text }}</p>
+          </div>
+
+          <!-- Default Text Type -->
+          <div v-else>
+            {{ message.data.message || '응답이 없습니다.' }}
+          </div>
+        </div>
       </div>
+        <div v-if="chatbotStore.isLoading" class="message bot typing-indicator">
+            <span>.</span><span>.</span><span>.</span>
+        </div>
     </div>
 
     <div v-if="!chatbotStore.isMinimized" class="chat-input-area">
-      <div class="suggestions">
-<!--        <button class="suggestion-btn" @click="chatbotStore.sendMessage('추천 종목')">추천 종목</button>-->
-<!--        <button class="suggestion-btn" @click="chatbotStore.sendMessage('시장 전망')">시장 전망</button>-->
-<!--        <button class="suggestion-btn" @click="chatbotStore.sendMessage('투자 전략')">투자 전략</button>-->
-      </div>
       <div class="input-wrapper">
         <input
           type="text"
           v-model="chatbotStore.currentMessage"
-          @keyup.enter="chatbotStore.sendMessage()"
+          @keyup.enter="sendMessageAndScroll"
           placeholder="궁금한 것을 물어보세요..."
+          :disabled="chatbotStore.isLoading"
         />
-        <button class="send-btn" @click="chatbotStore.sendMessage()">
+        <button class="send-btn" @click="sendMessageAndScroll" :disabled="chatbotStore.isLoading">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
         </button>
       </div>
@@ -50,10 +88,27 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { ref, onUnmounted, watch, nextTick } from 'vue';
 import { useChatbotStore } from '../../stores/chatbot';
 
 const chatbotStore = useChatbotStore();
+const messagesContainer = ref(null);
+
+const scrollToBottom = () => {
+  nextTick(() => {
+    if (messagesContainer.value) {
+      messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
+    }
+  });
+};
+
+const sendMessageAndScroll = () => {
+  chatbotStore.sendMessage();
+};
+
+watch(() => chatbotStore.messages, () => {
+  scrollToBottom();
+}, { deep: true });
 
 const isDragging = ref(false);
 const startX = ref(0);
@@ -62,7 +117,8 @@ const initialX = ref(0);
 const initialY = ref(0);
 
 const startDrag = (e) => {
-  e.preventDefault(); // Prevent default browser behavior (e.g., text selection)
+  if (e.target.closest('.header-right')) return;
+  e.preventDefault();
   isDragging.value = true;
   startX.value = e.clientX;
   startY.value = e.clientY;
@@ -94,8 +150,8 @@ onUnmounted(() => {
 <style scoped>
 .chatbot-panel {
   position: fixed;
-  width: 350px;
-  height: 500px; /* Default height */
+  width: 380px;
+  height: 550px;
   background-color: #fff;
   border-radius: 12px;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
@@ -104,7 +160,7 @@ onUnmounted(() => {
   overflow: hidden;
   z-index: 1000;
   opacity: 0;
-  transition: opacity 0.3s ease-out, height 0.3s ease-out;
+  transition: opacity 0.3s ease-out, height 0.3s ease-out, width 0.3s ease-out;
 }
 
 .chatbot-panel.is-open {
@@ -112,7 +168,8 @@ onUnmounted(() => {
 }
 
 .chatbot-panel.is-minimized {
-  height: 50px; /* Height of the header */
+  height: 50px;
+  width: 250px;
   overflow: hidden;
 }
 
@@ -121,11 +178,11 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background-color: #28a745;
+  background-color: #2c3e50; /* Darker Header */
   color: #fff;
   border-top-left-radius: 12px;
   border-top-right-radius: 12px;
-  cursor: grab; /* Indicate draggable */
+  cursor: grab;
 }
 
 .header-left {
@@ -133,20 +190,6 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   font-weight: 600;
-}
-
-.header-left svg {
-  width: 20px;
-  height: 20px;
-  stroke: #fff;
-}
-
-.status-dot {
-  width: 8px;
-  height: 8px;
-  background-color: #28a745;
-  border-radius: 50%;
-  border: 1px solid #fff;
 }
 
 .header-right button {
@@ -157,69 +200,84 @@ onUnmounted(() => {
   padding: 4px;
 }
 
-.header-right svg {
-  width: 18px;
-  height: 18px;
-  stroke: #fff;
-}
-
 .chat-messages {
   flex-grow: 1;
   padding: 16px;
   overflow-y: auto;
-  background-color: #f8f9fa;
+  background-color: #f4f6f8; /* Lighter background */
 }
 
 .message {
-  background-color: #e9ecef;
-  padding: 8px 12px;
-  border-radius: 8px;
-  margin-bottom: 8px;
-  max-width: 80%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  margin-bottom: 10px;
+  max-width: 90%;
   word-wrap: break-word;
-}
-
-.message.welcome-message {
-  background-color: #d4edda;
-  color: #155724;
+  line-height: 1.5;
 }
 
 .message.user {
   margin-left: auto;
-  background-color: #007bff;
+  background-color: #3498db; /* Blue for user */
   color: #fff;
+  border-bottom-right-radius: 4px;
 }
 
 .message.bot {
   margin-right: auto;
-  background-color: #e9ecef;
-  color: #212529;
+  background-color: #ecf0f1; /* Light gray for bot */
+  color: #2c3e50;
+  border-bottom-left-radius: 4px;
+}
+
+.bot-message-content .content-title {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 8px;
+  color: #2c3e50;
+}
+
+.bot-message-content p {
+  margin: 4px 0;
+}
+
+.bot-message-content span.buy {
+  color: #e74c3c; /* Red for buy */
+  font-weight: bold;
+}
+
+.bot-message-content span.sell {
+  color: #3498db; /* Blue for sell */
+  font-weight: bold;
+}
+
+.error-message {
+    color: #e74c3c;
+}
+
+.typing-indicator {
+    padding: 10px 14px;
+}
+.typing-indicator span {
+    height: 8px;
+    width: 8px;
+    background-color: #bdc3c7;
+    border-radius: 50%;
+    display: inline-block;
+    animation: bounce 1.3s infinite;
+}
+.typing-indicator span:nth-of-type(2) { animation-delay: 0.15s; }
+.typing-indicator span:nth-of-type(3) { animation-delay: 0.3s; }
+
+@keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
 }
 
 .chat-input-area {
   padding: 12px 16px;
   border-top: 1px solid #e9ecef;
   background-color: #fff;
-}
-
-.suggestions {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.suggestion-btn {
-  background-color: #e9ecef;
-  border: 1px solid #dee2e6;
-  border-radius: 20px;
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.suggestion-btn:hover {
-  background-color: #dee2e6;
 }
 
 .input-wrapper {
@@ -231,7 +289,7 @@ onUnmounted(() => {
   flex-grow: 1;
   border: 1px solid #ced4da;
   border-radius: 20px;
-  padding: 8px 16px;
+  padding: 10px 16px;
   font-size: 14px;
 }
 
@@ -242,11 +300,11 @@ onUnmounted(() => {
 }
 
 .send-btn {
-  background-color: #28a745;
+  background-color: #2c3e50;
   border: none;
   border-radius: 50%;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -255,13 +313,17 @@ onUnmounted(() => {
 }
 
 .send-btn:hover {
-  background-color: #218838;
+  background-color: #34495e;
+}
+
+.send-btn:disabled {
+  background-color: #95a5a6;
+  cursor: not-allowed;
 }
 
 .send-btn svg {
   width: 20px;
   height: 20px;
   stroke: #fff;
-  fill: #fff;
 }
 </style>
