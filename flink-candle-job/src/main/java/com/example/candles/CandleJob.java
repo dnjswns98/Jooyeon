@@ -108,7 +108,7 @@ public class CandleJob {
 
     DataStream<CandleUpdate> day = trades
         .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
-            t, MonthYearProcess.dayStart(t.getTs(), zone), "1D"))
+            t, MonthYearProcess.dayStart(t.getTs(), zone), "D"))
         .returns(Types.TUPLE(
             Types.GENERIC(Trade.class), Types.LONG, Types.STRING))
         .keyBy(t3 -> new MonthYearProcess.Key(
@@ -118,7 +118,7 @@ public class CandleJob {
 
     DataStream<CandleUpdate> mon = trades
         .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
-            t, MonthYearProcess.monthStart(t.getTs(), zone), "1M"))
+            t, MonthYearProcess.monthStart(t.getTs(), zone), "M"))
         .returns(                                         // ★ 추가
             Types.TUPLE(Types.GENERIC(Trade.class), Types.LONG, Types.STRING))
         .keyBy(t3 -> new MonthYearProcess.Key(t3.f0.getSymbol(), (long) t3.f1, (String) t3.f2))
@@ -127,7 +127,7 @@ public class CandleJob {
 
     DataStream<CandleUpdate> yr = trades
         .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
-            t, MonthYearProcess.yearStart(t.getTs(), zone), "1Y"))
+            t, MonthYearProcess.yearStart(t.getTs(), zone), "Y"))
         .returns(                                         // ★ 추가
             Types.TUPLE(Types.GENERIC(Trade.class), Types.LONG, Types.STRING))
         .keyBy(t3 -> new MonthYearProcess.Key(t3.f0.getSymbol(), (long) t3.f1, (String) t3.f2))
@@ -142,7 +142,7 @@ public class CandleJob {
     };
 
     FileSink<CandleUpdate> candlesHdfsSink = FileSink
-        .forRowFormat(new Path(hdfsUri + "/lake/candles.krw"), candleJsonEncoder)
+        .forRowFormat(new Path(hdfsUri + "/lake/candles.krw/charts"), candleJsonEncoder)
         .withRollingPolicy(
             DefaultRollingPolicy.builder()
                 .withRolloverInterval(Duration.ofMinutes(15))
@@ -150,8 +150,8 @@ public class CandleJob {
                 .withMaxPartSize(128L * 1024L * 1024L)
                 .build()
         )
-        // 이벤트타임(windowStart) 기준 파티셔닝
-        .withBucketAssigner(new CandleBucketAssigner(Util.KST))  // <- 타입 일치(CandleUpdate)
+        // @chart/와 동일한 구조: /charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/{HH}/
+        .withBucketAssigner(new CandleBucketAssigner(Util.KST))
         .withBucketCheckInterval(60_000L)
         .build();
 
@@ -219,7 +219,8 @@ public class CandleJob {
             fmt = DateTimeFormatter.ofPattern("yyyy/MM/dd/HH");
         }
         String tsPath = fmt.format(Instant.ofEpochMilli(c.getWindowStart()).atZone(this.zone));
-        return "timeframe=" + c.getTimeframe() + "/symbol=" + c.getSymbol() + "/" + tsPath;
+        // @chart/와 동일한 구조: /charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/{HH}/
+        return c.getTimeframe() + "/" + c.getSymbol() + "/" + tsPath;
     }
 
     @Override

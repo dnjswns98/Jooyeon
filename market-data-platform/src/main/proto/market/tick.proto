@@ -1,0 +1,68 @@
+syntax = "proto3";
+package market;
+
+option java_package = "market";
+option java_outer_classname = "EnvelopeOuterClass";
+
+enum EventType { TRADE=0; QUOTE=1; AUCTION=2; HALT=3; ORDERBOOK=4; }
+
+message Trade {
+  string symbol = 1;
+  int64  ts     = 2; // epoch ms (KST 기준 파싱)
+  int64 price  = 3;
+  int64 volume = 4;
+  string side   = 5; // "B"/"S"/"U" (옵션)
+  string changePercent  = 6;  // 전일 대비율
+  int64 change  = 7;  // 전일 대비
+  int64 acmlVol = 8; // 누적 거래량
+  int64 acmlTrPbmn = 9; // 누적 거래 대금
+  string cttr = 10; // 체결 강도
+}
+
+message QuoteL1 {
+  string symbol = 1;
+  int64  ts     = 2;
+  int64 ask    = 3;
+  int64 bid    = 4;
+  int64 askSz  = 5;
+  int64 bidSz  = 6;
+}
+
+message Auction {
+  string symbol = 1;
+  int64  ts     = 2;
+  int64 estPx  = 3;
+  int64 estVol = 4;
+}
+
+message Halt {
+  string symbol = 1;
+  int64  ts     = 2;
+  string status = 3; // "HALTED"/"RESUMED"
+  string reason = 4;
+}
+
+message OrderBookL5 {
+  string symbol = 1;
+  int64  ts     = 2;
+  repeated int64 asks    = 3; // len=5, best→far
+  repeated int64 askSzs  = 4; // len=5
+  repeated int64 bids    = 5; // len=5, best→far
+  repeated int64 bidSzs  = 6; // len=5
+  bool   isSnapshot = 7;       // true면 풀 스냅샷, false면 증분(옵션)
+}
+
+message Envelope {
+  string schema_version = 1; // "1"
+  string vendor         = 2; // "KIS"
+  string tr_id          = 3; // e.g., "H0STCNT0"
+  EventType type        = 4;
+  oneof payload {
+    Trade   trade = 10;
+    QuoteL1 quote = 11;
+    Auction auc   = 12;
+    Halt    halt  = 13;
+    OrderBookL5 order_book_l5  = 14;
+  }
+  map<string, string> attrs = 20; // 원문 일부 필드 스냅샷
+}

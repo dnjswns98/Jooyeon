@@ -62,9 +62,9 @@ public class MonthYearProcess extends KeyedProcessFunction<MonthYearProcess.Key,
   private long endOf(long bucketStart, String tf){
     ZonedDateTime z = Instant.ofEpochMilli(bucketStart).atZone(zone);
     return switch (tf) {
-      case "1D" -> z.plusDays(1).toInstant().toEpochMilli();
-      case "1M" -> z.plusMonths(1).toInstant().toEpochMilli();
-      case "1Y" -> z.plusYears(1).toInstant().toEpochMilli();
+      case "D" -> z.plusDays(1).toInstant().toEpochMilli();
+      case "M" -> z.plusMonths(1).toInstant().toEpochMilli();
+      case "Y" -> z.plusYears(1).toInstant().toEpochMilli();
       default   -> throw new IllegalArgumentException("Unsupported tf: " + tf);
     };
   }
