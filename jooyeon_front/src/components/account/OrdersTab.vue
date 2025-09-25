@@ -2,9 +2,6 @@
   <article class="card card--section">
     <header class="card__header between">
       <h2>주문내역 (전체)</h2>
-      <button class="btn-refresh" @click="fetchOrders" :disabled="loading">
-        {{ loading ? '새로고침…' : '새로고침' }}
-      </button>
     </header>
 
     <div v-if="errorMsg" class="alert error">{{ errorMsg }}</div>
@@ -27,19 +24,19 @@
         </thead>
         <tbody>
           <tr v-for="o in orders" :key="o.offerId">
-            <td>{{ o.name }}</td>
+            <td class="ellipsis" :title="o.name">{{ o.name }}</td>
             <td><span :class="['chip-type', o.type]">{{ o.type }}</span></td>
             <td><span :class="['chip-status', o.status]">{{ o.status }}</span></td>
-            <td>{{ o.quantity }}</td>
-            <td>{{ fmtKRW(o.price) }}</td>
-            <td>{{ o.traded }}</td>
-            <td>{{ o.notTraded }}</td>
-            <td>{{ fmtDateTime(o.createdAt) }}</td>
-            <td>{{ fmtDateTime(o.updatedAt) }}</td>
+            <td class="mono">{{ o.quantity }}</td>
+            <td class="mono">{{ fmtKRW(o.price) }}</td>
+            <td class="mono">{{ o.traded }}</td>
+            <td class="mono">{{ o.notTraded }}</td>
+            <td class="mono">{{ fmtDateTime(o.createdAt) }}</td>
+            <td class="mono">{{ fmtDateTime(o.updatedAt) }}</td>
             <td>
               <button
                 class="btn-cancel"
-                v-if="o.status==='OPEN' || o.status==='PARTIAL'"
+                v-if="o.status === 'OPEN' || o.status === 'PARTIAL'"
                 :disabled="cancelingId === o.offerId"
                 @click="onCancel(o.offerId)"
               >
@@ -48,22 +45,48 @@
             </td>
           </tr>
           <tr v-if="!loading && orders.length === 0">
-            <td colspan="12" class="empty">주문내역이 없습니다.</td>
+            <td colspan="10" class="empty">주문내역이 없습니다.</td>
           </tr>
         </tbody>
       </table>
     </div>
+
+    <!-- 페이징 -->
+    <footer class="pager" v-if="totalPages > 1">
+      <div class="pager__summary">
+        {{ page }} / {{ totalPages }} 페이지 · 총 {{ fmtNumber(totalElements) }}건
+      </div>
+      <div class="pager__buttons">
+        <button @click="goFirst" :disabled="page <= 1 || loading">« 처음</button>
+        <button @click="goPrev"  :disabled="page <= 1 || loading">‹ 이전</button>
+
+        <button
+          v-for="p in pageWindow"
+          :key="p"
+          :class="['page-btn', { active: page === p }]"
+          @click="goPage(p)"
+          :disabled="loading"
+        >
+          {{ p }}
+        </button>
+
+        <button @click="goNext" :disabled="page >= totalPages || loading">다음 ›</button>
+        <button @click="goLast" :disabled="page >= totalPages || loading">끝 »</button>
+      </div>
+    </footer>
   </article>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { getAllOffers, cancelOrder } from '@/api/trading/tradingApi';
 
-// OfferResponseDto:
-// { offerId, stockCode, name, type, status, quantity, price, traded, notTraded, createdAt, updatedAt }
-
-const orders = ref([]);
+// Page 응답 기준 상태
+const page = ref(1);       // ✅ 1-based UI
+const size = ref(10);
+const orders = ref([]);    // content
+const totalElements = ref(0);
+const totalPages = ref(1);
 const loading = ref(false);
 const errorMsg = ref('');
 const cancelingId = ref(null);
@@ -72,12 +95,16 @@ const fetchOrders = async () => {
   try {
     loading.value = true;
     errorMsg.value = '';
-    const { data } = await getAllOffers();
-    orders.value = Array.isArray(data) ? data : [];
+    const { data } = await getAllOffers(page.value, size.value);
+    orders.value = data?.content ?? [];                       // Page content
+    totalElements.value = data?.totalElements ?? orders.value.length;
+    totalPages.value = Math.max(1, data?.totalPages ?? 1);
   } catch (e) {
     console.error('주문내역 조회 실패', e);
     errorMsg.value = '주문내역을 불러오지 못했습니다.';
     orders.value = [];
+    totalElements.value = 0;
+    totalPages.value = 1;
   } finally {
     loading.value = false;
   }
@@ -87,6 +114,7 @@ const onCancel = async (offerId) => {
   try {
     cancelingId.value = offerId;
     await cancelOrder(offerId);
+    // 현재 페이지 유지 후 재조회
     await fetchOrders();
   } catch (e) {
     console.error('주문 취소 실패', e);
@@ -98,6 +126,48 @@ const onCancel = async (offerId) => {
 
 onMounted(fetchOrders);
 
+// 페이지 이동 (1-based)
+const goPrev = () => {
+  if (page.value > 1) {
+    page.value -= 1;
+    fetchOrders();
+  }
+};
+const goNext = () => {
+  if (page.value < totalPages.value) {
+    page.value += 1;
+    fetchOrders();
+  }
+};
+const goPage = (p) => {
+  if (p !== page.value) {
+    page.value = p;
+    fetchOrders();
+  }
+};
+const goFirst = () => {
+  if (page.value !== 1) {
+    page.value = 1;
+    fetchOrders();
+  }
+};
+const goLast = () => {
+  if (page.value !== totalPages.value) {
+    page.value = totalPages.value;
+    fetchOrders();
+  }
+};
+
+// 번호 버튼 윈도우(최대 5개)
+const pageWindow = computed(() => {
+  const max = 5;
+  const half = Math.floor(max / 2);
+  let start = Math.max(1, page.value - half);
+  let end = Math.min(totalPages.value, start + max - 1);
+  if (end - start < max - 1) start = Math.max(1, end - max + 1);
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+});
+
 /* helpers */
 const fmtKRW = (v) =>
   new Intl.NumberFormat('ko-KR', {
@@ -106,12 +176,17 @@ const fmtKRW = (v) =>
     maximumFractionDigits: 0,
   }).format(v ?? 0);
 
+const fmtNumber = (v) =>
+  new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 }).format(v ?? 0);
+
 const fmtDateTime = (v) => {
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v ?? '';
   const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
-         `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  );
 };
 </script>
 
@@ -120,9 +195,6 @@ const fmtDateTime = (v) => {
 .card--section { padding:18px 18px 20px; }
 .card__header { margin-bottom:8px; display:flex; align-items:center; gap:12px; }
 .card__header.between { justify-content:space-between; }
-
-.btn-refresh { padding:6px 10px; border:1px solid #d1d5db; border-radius:8px; background:#f3f4f6; font-weight:700; cursor:pointer; }
-.btn-refresh:hover { background:#e5e7eb; }
 
 .alert.error { border:1px solid #fecaca; background:#fff1f2; color:#b91c1c; border-radius:10px; padding:10px 12px; margin-bottom:12px; }
 
@@ -145,4 +217,12 @@ const fmtDateTime = (v) => {
 
 .btn-cancel { padding:4px 10px; border:1px solid #d1d5db; border-radius:6px; background:#f3f4f6; cursor:pointer; font-size:12px; }
 .btn-cancel:hover { background:#e5e7eb; }
+
+/* 페이징 */
+.pager { margin-top:14px; padding-top:10px; border-top:1px dashed #e5e7eb; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.pager__summary { font-size:13px; color:#6b7280; }
+.pager__buttons { display:flex; gap:6px; }
+.pager__buttons button { padding:6px 10px; border:1px solid #d1d5db; border-radius:8px; background:#fff; cursor:pointer; }
+.pager__buttons button:disabled { opacity:.5; cursor:not-allowed; }
+.page-btn.active { background:#111827; color:#fff; border-color:#111827; }
 </style>

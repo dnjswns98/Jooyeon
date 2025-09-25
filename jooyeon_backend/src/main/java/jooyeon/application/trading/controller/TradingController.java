@@ -88,13 +88,17 @@ public class TradingController {
         );
     }
 
-    @Operation(summary = "모든 주문 내역 조회")
+    @Operation(summary = "모든 주문 내역 조회 (페이징/정렬)")
     @GetMapping("/offers")
-    public ResponseEntity<List<OfferResponseDto>> getAllOrders(
-            @AuthenticationPrincipal CustomUserDetails user
+    public ResponseEntity<Page<OfferResponseDto>> getAllOrders(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @ParameterObject
+            @PageableDefault(size = 20, sort = "updatedAt", direction = Sort.Direction.DESC)
+            Pageable pageable
     ) {
-        return ResponseEntity.ok(tradingService.getAllOffers(user.getUserId()));
+        return ResponseEntity.ok(tradingService.getAllOffers(user.getUserId(), pageable));
     }
+
 
     @Operation(summary = "체결 내역 조회 (최신순, 페이징)")
     @GetMapping("/trades")

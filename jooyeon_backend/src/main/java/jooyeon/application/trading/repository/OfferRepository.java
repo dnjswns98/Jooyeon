@@ -4,6 +4,8 @@ import jakarta.persistence.LockModeType;
 import jooyeon.application.trading.dto.response.OfferResponseDto;
 import jooyeon.application.trading.entity.Offer;
 import jooyeon.application.trading.entity.Offer.OfferStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -44,26 +46,30 @@ public interface OfferRepository extends JpaRepository<Offer, UUID> {
             @Param("statuses") List<OfferStatus> statuses
     );
 
-    @Query("""
-        select new jooyeon.application.trading.dto.response.OfferResponseDto(
-            o.offerId,
-            s.stockCode,
-            s.name,
-            o.type,
-            o.status,
-            o.quantity,
-            o.price,
-            o.traded,
-            o.notTraded,
-            o.createdAt,
-            o.updatedAt
-        )
-        from Offer o
-        join o.stock s
-        where o.user.userId = :userId
-        order by o.createdAt desc
-    """)
-    List<OfferResponseDto> findAllOffersByUserOrderByCreatedAtDesc(@Param("userId") Long userId);
+    @Query(value = """
+            select new jooyeon.application.trading.dto.response.OfferResponseDto(
+                o.offerId,
+                s.stockCode,
+                s.name,
+                o.type,
+                o.status,
+                o.quantity,
+                o.price,
+                o.traded,
+                o.notTraded,
+                o.createdAt,
+                o.updatedAt
+            )
+            from Offer o
+            join o.stock s
+            where o.user.userId = :userId
+            """,
+            countQuery = """
+            select count(o)
+            from Offer o
+            where o.user.userId = :userId
+           """)
+    Page<OfferResponseDto> findAllOffersByUser(@Param("userId") Long userId, Pageable pageable);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

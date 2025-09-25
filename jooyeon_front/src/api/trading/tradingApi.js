@@ -34,8 +34,14 @@ export const getCompletedOffers = (stockCode) => {
 };
 
 // 사용자 전체 주문 내역 조회 (상태 구분 없이 전부)
-export const getAllOffers = () => {
-  return http.get('/api/v1/trading/offers');
+export const getAllOffers = async (page = 1, size = 20) => {
+  return await http.get('/api/v1/trading/offers', {
+    params: {
+      page,
+      size,
+      sort: 'updatedAt,DESC',
+    },
+  });
 };
 
 // 사용자 전체 체결 내역 조회

@@ -71,7 +71,7 @@ import { getAllTrades } from '@/api/trading/tradingApi';
 
 // ✅ 1-based UI 페이지 (API 내부에서 0-based로 변환)
 const page = ref(1);
-const size = ref(20);
+const size = ref(10);
 
 // 데이터 상태
 const rows = ref([]);

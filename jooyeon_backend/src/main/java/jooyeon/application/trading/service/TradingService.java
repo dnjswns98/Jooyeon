@@ -143,8 +143,8 @@ public class TradingService {
     }
 
     @Transactional(readOnly = true)
-    public List<OfferResponseDto> getAllOffers(Long userId) {
-        return offerRepository.findAllOffersByUserOrderByCreatedAtDesc(userId);
+    public Page<OfferResponseDto> getAllOffers(Long userId, Pageable pageable) {
+        return offerRepository.findAllOffersByUser(userId, pageable);
     }
 
     @Transactional(readOnly = true)
