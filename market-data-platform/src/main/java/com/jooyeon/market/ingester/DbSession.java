@@ -64,10 +64,12 @@ public class DbSession implements WebSocket.Listener {
   // ========= lifecycle =========
   public void connect() {
     try {
+      System.out.println("[DB-INGESTER][CONNECT] Connecting to " + resolveWsUrl(dbWsUrl));
       this.ws = http.newWebSocketBuilder()
           .buildAsync(URI.create(resolveWsUrl(dbWsUrl)), this)
           .join();
     } catch (Exception e) {
+      System.err.println("[DB-INGESTER][CONNECT][ERROR] " + e.getMessage());
       scheduleReconnect();
     }
   }
@@ -89,6 +91,7 @@ public class DbSession implements WebSocket.Listener {
   @Override public void onOpen(WebSocket webSocket) {
     this.ws = webSocket;
     opened.set(true);
+    System.out.println("[DB-INGESTER][WS][OPEN] WebSocket connected");
     CompletableFuture.delayedExecutor(1000, TimeUnit.MILLISECONDS).execute(this::sendAllRegs);
     webSocket.request(1);
   }
@@ -128,12 +131,14 @@ public class DbSession implements WebSocket.Listener {
   }
 
   @Override public void onError(WebSocket webSocket, Throwable error) {
+    System.err.println("[DB-INGESTER][WS][ERROR] " + error.getMessage());
     unsubscribeAllSafely();
     scheduleReconnect();
   }
 
   @Override public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
     opened.set(false);
+    System.out.println("[DB-INGESTER][WS][CLOSE] Status: " + statusCode + ", Reason: " + reason);
     unsubscribeAllSafely();
     scheduleReconnect();
     return null;
@@ -159,6 +164,7 @@ public class DbSession implements WebSocket.Listener {
       return;
     }
 
+    System.out.println("[DB-INGESTER][REG] Starting registration for " + lastTarget.size() + " symbols (quotes=" + lastWithQuotes + ")");
     for (String sym : lastTarget) {
       String key = formatTrKey(sym);
       sendRegWith(tokenStr, "S00", key);
@@ -168,8 +174,7 @@ public class DbSession implements WebSocket.Listener {
       }
       sleepSilently(REG_SEND_INTERVAL_MS);
     }
-
-    // 로그 삭제: REG sent 요약 제거
+    System.out.println("[DB-INGESTER][REG] Registration completed for " + lastTarget.size() + " symbols");
   }
 
   private void sendRegWith(String token, String trcd, String trKey) {
@@ -183,9 +188,10 @@ public class DbSession implements WebSocket.Listener {
       b.put("tr_key", trKey);
 
       String payload = root.toString();
-      // 로그 삭제: REG 상세 제거
+      System.out.println("[DB-INGESTER][SUB][" + trcd + "] " + trKey + " -> " + payload);
       ws.sendText(payload, true);
     } catch (Exception e) {
+      System.err.println("[DB-INGESTER][SUB][ERROR] " + trcd + " " + trKey + " - " + e.getMessage());
     }
   }
 
@@ -216,9 +222,11 @@ public class DbSession implements WebSocket.Listener {
       var b = root.putObject("body");
       b.put("tr_cd", trcd);
       b.put("tr_key", trKey);
-      // 로그 삭제: UNREG 출력 제거
+      System.out.println("[DB-INGESTER][UNSUB][" + trcd + "] " + trKey);
       ws.sendText(root.toString(), true);
-    } catch (Exception e) { }
+    } catch (Exception e) {
+      System.err.println("[DB-INGESTER][UNSUB][ERROR] " + trcd + " " + trKey + " - " + e.getMessage());
+    }
   }
 
   // ========= handlers =========
