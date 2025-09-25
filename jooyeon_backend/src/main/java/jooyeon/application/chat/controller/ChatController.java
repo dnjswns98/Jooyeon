@@ -90,9 +90,9 @@ public class ChatController {
             }
 
             if (Objects.equals(orderDto.getOrderType(), "buy")) {
-                price = (long) (currentPrice * 1.1);
+                price = (long) (currentPrice * 1.001);
             } else if (Objects.equals(orderDto.getOrderType(), "sell")) {
-                price = (long) (currentPrice * 0.9);
+                price = (long) (currentPrice * 0.999);
             } else {
                 // This case should not happen based on the chatbot response structure
                 throw new IllegalArgumentException("알 수 없는 주문 유형입니다.");
