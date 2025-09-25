@@ -355,7 +355,7 @@ function addRealtimeTrade(tradeData) {
       price: Number(trade.price),
       volume: Number(trade.volume),
       changePercent: trade.changePercent || stockData.value.changePercent,
-      totalVolume: 0, // 누적 거래량은 별도 계산 필요
+      totalVolume: trade.acmlVol, // 누적 거래량은 별도 계산 필요
       time: timeStr,
       side:
         trade.side === "B" ? "buy" : trade.side === "S" ? "sell" : trade.side, // B=매수, S=매도
