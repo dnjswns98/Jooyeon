@@ -9,6 +9,7 @@ import java.io.Serializable;
 import java.util.Objects;
 
 /**
+ * Flink-cdc에서 데이터를 받아와서 Order 객체를 만들어온다.
  * Order POJO - Flink 직렬화 최적화를 위해 POJO 규칙 준수
  *
  * Flink POJO 조건:
@@ -32,12 +33,16 @@ public class Order implements Serializable {
     @JsonProperty("stock_code")
     public String stockCode;
 
-    @JsonProperty("type")
-    public String type; // BUY, SELL
+    @JsonProperty("type") 
+    public String type; // BUY(구매), SELL(판매)
 
+    // OPEN, DELETED, CANCELLED, FILLED, PARTIALLY_FILLED
+    // cdc에서 INSERT가 들어오면 OPEN이 됨
+    // update를 하게 되면 DELETED가 됨
+    // 초기화를 진행하게 되면 DELETED가 됨
     @JsonProperty("status")
-    public String status; // OPEN, CANCELLED, FILLED, PARTIALLY_FILLED
-
+    public String status; 
+    
     @JsonProperty("price")
     public Long price;
 
