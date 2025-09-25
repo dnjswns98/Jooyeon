@@ -14,6 +14,8 @@ import jooyeon.application.trading.repository.OfferRepository;
 import jooyeon.application.trading.repository.TradeRepository;
 import jooyeon.application.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -146,7 +148,7 @@ public class TradingService {
     }
 
     @Transactional(readOnly = true)
-    public List<TradeResponseDto> getTradeHistory(Long userId) {
-        return tradeRepository.findTradesByUserId(userId);
+    public Page<TradeResponseDto> getTradeHistory(Long userId, Pageable pageable) {
+        return tradeRepository.findTradesByUserId(userId, pageable);
     }
 }

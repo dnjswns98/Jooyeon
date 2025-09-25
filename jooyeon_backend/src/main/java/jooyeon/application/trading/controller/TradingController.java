@@ -9,6 +9,11 @@ import jooyeon.application.trading.service.SettlementService;
 import jooyeon.application.trading.service.TradingService;
 import jooyeon.config.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -91,13 +96,16 @@ public class TradingController {
         return ResponseEntity.ok(tradingService.getAllOffers(user.getUserId()));
     }
 
-    @Operation(summary = "체결 내역 조회")
+    @Operation(summary = "체결 내역 조회 (최신순, 페이징)")
     @GetMapping("/trades")
-    public ResponseEntity<List<TradeResponseDto>> getAllTrades(
-            @AuthenticationPrincipal CustomUserDetails user
+    public ResponseEntity<Page<TradeResponseDto>> getAllTrades(
+            @AuthenticationPrincipal CustomUserDetails user,
+            @ParameterObject
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
-        return ResponseEntity.ok(tradingService.getTradeHistory(user.getUserId()));
+        return ResponseEntity.ok(tradingService.getTradeHistory(user.getUserId(), pageable));
     }
+
 
     @Operation(summary = "테스트용 체결완료", description = "카프카 없이 Settlement 직통 호출 (가짜 메시지 주입)")
     @PostMapping("/order-executed")

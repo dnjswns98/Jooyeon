@@ -2,6 +2,8 @@ package jooyeon.application.trading.repository;
 
 import jooyeon.application.trading.dto.response.TradeResponseDto;
 import jooyeon.application.trading.entity.Trade;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -27,9 +29,9 @@ public interface TradeRepository extends JpaRepository<Trade, UUID> {
         join t.offer o
         join o.stock s
         where o.user.userId = :userId
-        order by t.createdAt desc
     """)
-    List<TradeResponseDto> findTradesByUserId(@Param("userId") Long userId);
+    Page<TradeResponseDto> findTradesByUserId(@Param("userId") Long userId, Pageable pageable);
+
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

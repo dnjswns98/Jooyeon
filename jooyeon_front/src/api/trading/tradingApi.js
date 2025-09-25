@@ -39,6 +39,12 @@ export const getAllOffers = () => {
 };
 
 // 사용자 전체 체결 내역 조회
-export const getAllTrades = () => {
-  return http.get('/api/v1/trading/trades');
+export const getAllTrades = async (page = 1, size = 20) => {
+  return await http.get('/api/v1/trading/trades', {
+    params: {
+      page,
+      size,
+      sort: 'createdAt,DESC', // 최신순
+    },
+  });
 };
