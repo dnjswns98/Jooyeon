@@ -401,6 +401,9 @@ function onRaw(buf) {
         side: env.trade.side,
         change: env.trade.change,
         changePercent: env.trade.changePercent,
+        acmlVol: env.trade.acmlVol,
+        acmlTrPbmn: env.trade.acmlTrPbmn,
+        cttr: env.trade.cttr,
       });
       return;
     }
@@ -478,10 +481,7 @@ function onRaw(buf) {
   }
 }
 
-watch(timeframe, (v) => {
-  localStorage.setItem(LS_TF, v ?? "");
-  resubscribe();
-});
+watch(timeframe, v => { resubscribe() })
 watch(symbol, pushUrl);
 
 onMounted(() => {

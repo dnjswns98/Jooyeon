@@ -46,6 +46,14 @@ public class GameController {
         return ResponseEntity.ok(gameNextTurnService.next(user.getUserId()));
     }
 
+    @Operation(summary = "게임 초기화")
+    @PostMapping("/reset")
+    public ResponseEntity<Void> reset(@AuthenticationPrincipal CustomUserDetails user) {
+        gameService.deleteGame(user.getUserId());
+        return ResponseEntity.noContent().build();
+    }
+
+
     @Operation(summary = "주가 목록 조회", description = "로그인한 유저의 최신 턴에서 모든 종목 정보 조회")
     @GetMapping("/stocks")
     public ResponseEntity<List<StockListResponseDto>> getStocks(

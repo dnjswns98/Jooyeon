@@ -16,18 +16,18 @@
           >1분</button>
           <button
             class="tf-btn"
-            :class="{ active: props.timeframe === '1D' }"
-            @click="setTf('1D')"
+            :class="{ active: props.timeframe === 'D' }"
+            @click="setTf('D')"
           >일</button>
           <button
             class="tf-btn"
-            :class="{ active: props.timeframe === '1M' }"
-            @click="setTf('1M')"
+            :class="{ active: props.timeframe === 'M' }"
+            @click="setTf('M')"
           >월</button>
           <button
             class="tf-btn"
-            :class="{ active: props.timeframe === '1Y' }"
-            @click="setTf('1Y')"
+            :class="{ active: props.timeframe === 'Y' }"
+            @click="setTf('Y')"
           >년</button>
         </div>
       </div>
@@ -47,16 +47,16 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts'
 import { ndjsonStream } from '@/lib/ndjson/ndjson.js'
-import { streamAllCandles } from '@/api/stock/priorCandles.js'
+import { streamAllCandles, fetchPageNdjson  } from '@/api/stock/priorCandles.js'
 
 // TF 정규화: 서버/클라 혼용 대비 (1d/1D -> 1D, 1y/Y -> 1Y, 1m -> 1m, 1M -> 1M)
 function canonTf(tf) {
   const m = String(tf ?? '').trim().match(/^(\d+)([a-zA-Z])$/)
   if (!m) return String(tf ?? '').trim()
   const n = m[1], u = m[2]
-  if (u === 'd' || u === 'D') return n + 'D'
-  if (u === 'y' || u === 'Y') return n + 'Y'
-  if (u === 'M')              return n + 'M'
+  if (u === 'd' || u === 'D') return 'D'
+  if (u === 'y' || u === 'Y') return 'Y'
+  if (u === 'M')              return 'M'
   if (u === 'm')              return n + 'm'
   if (u === 's' || u === 'S') return n + 's'
   if (u === 'h' || u === 'H') return n + 'h'
@@ -250,6 +250,15 @@ function makeTimeFormatter() {
     return `${yy}-${mm}-${dd} ${timeStr}`
   }
 }
+// KST 기준 YYYY-MM-DD
+function toKstYmd(ms) {
+  const k = new Date(new Date(ms).toLocaleString('en-US', { timeZone: KST }))
+  const y = k.getFullYear()
+  const m = String(k.getMonth() + 1).padStart(2, '0')
+  const d = String(k.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 async function loadCandles() {
   try {
     abortCtrl?.abort?.(); abortCtrl = new AbortController()
@@ -300,6 +309,78 @@ async function loadCandles() {
   } catch (e) {
     if (e?.name !== 'AbortError') console.error('stream error', e)
   }
+}
+
+// ===== 페이징 로드 (왼쪽 스크롤 시 과거 더 불러오기) =====
+let isLoadingMore = false
+async function loadMorePast() {
+  if (isLoadingMore) return
+  isLoadingMore = true
+  try {
+    const data = candle?.data?.() ?? []
+    if (!data.length) { isLoadingMore = false; return }
+    const oldest = data[0]
+    const oldestMs = Number(oldest?.time ?? 0) * 1000
+    if (!Number.isFinite(oldestMs) || oldestMs <= 0) { isLoadingMore = false; return }
+    const d = new Date(oldestMs)
+    const toYmd = d.toISOString().slice(0,10)
+
+    const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), toYmd, 2000, { signal: abortCtrl.signal })
+    const more = []
+    for await (const c of (await import('@/lib/ndjson/ndjson.js')).ndjsonStream(resp)) {
+      const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
+      if (!Number.isFinite(tSec)) continue
+      more.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
+    }
+    more.sort((a,b)=>a.time-b.time)
+    if (!more.length) { isLoadingMore = false; return }
+    
+    // 기존 데이터와 병합(시간 오름차순, 중복 제거) + 기존 거래량 보존
+    const existing = candle?.data?.() ?? []
+    const existingVol = vol?.data?.() ?? []
+
+    // time -> volume 맵 (기존 거래량 유지)
+    const volByTime = new Map()
+    for (const v of existingVol) {
+      if (v && Number.isFinite(v.time)) volByTime.set(v.time, Number(v.value ?? 0))
+    }
+    for (const m of more) {
+      if (m && Number.isFinite(m.time)) volByTime.set(m.time, Number(m.volume ?? 0))
+    }
+
+    const merged = [...more, ...existing].sort((a,b)=>a.time-b.time)
+    const dedup = []
+    for (let i=0;i<merged.length;i++) {
+      if (i===0 || merged[i].time !== merged[i-1].time) dedup.push(merged[i])
+      else dedup[dedup.length-1] = merged[i]
+    }
+    candle.setData(dedup.map(({time, open, high, low, close}) => ({ time, open, high, low, close })))
+    vol.setData(dedup.map(({time, open, close}) => ({
+      time,
+      value: Number(volByTime.get(time) ?? 0),
+      color: (close >= open) ? '#D64545' : '#4575D6',
+    })))
+  } catch (e) {
+    if (e?.name !== 'AbortError') console.error('loadMorePast error', e)
+  } finally {
+    isLoadingMore = false
+  }
+}
+
+function attachPagingEvents() {
+  const ts = chart?.timeScale?.()
+  if (!ts) return
+  // 뷰포트가 왼쪽 경계에 근접하면 추가 로드
+  ts.subscribeVisibleTimeRangeChange(() => {
+    const range = ts.getVisibleLogicalRange?.()
+    const barRange = ts.getVisibleRange?.()
+    if (!range && !barRange) return
+    // 간단 기준: 가장 왼쪽 바 인덱스가 시작 근처이면 로드
+    const leftEdge = ts.getVisibleLogicalRange?.()?.from
+    if (leftEdge != null && leftEdge < 5) {
+      loadMorePast()
+    }
+  })
 }
 
 // ===== resize =====

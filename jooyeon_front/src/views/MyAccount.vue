@@ -10,7 +10,6 @@
         <TradesTab  v-else-if="selected==='trades'" />
         <OrdersTab  v-else-if="selected==='orders'" />
         <SettingsTab v-else-if="selected==='settings'" />
-        <ReturnsTab v-else />
       </section>
     </div>
   </div>
@@ -24,7 +23,6 @@ import AccountNav from '@/components/account/AccountNav.vue';
 import AssetTab   from '@/components/account/AssetTab.vue';
 import TradesTab  from '@/components/account/TradesTab.vue';
 import OrdersTab  from '@/components/account/OrdersTab.vue';
-import ReturnsTab from '@/components/account/ReturnsTab.vue';
 import SettingsTab from '@/components/account/SettingsTab.vue';
 
 const selected = ref('asset');

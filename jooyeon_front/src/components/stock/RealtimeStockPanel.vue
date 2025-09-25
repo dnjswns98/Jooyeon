@@ -6,7 +6,7 @@
         <p>주식 정보를 불러올 수 없습니다.</p>
       </div>
       <ul v-else class="stock-list">
-        <li v-for="stock in stocks" :key="stock.stockCode" class="stock-item">
+        <li v-for="stock in stocks" :key="stock.stockCode" class="stock-item" @click="goToStockDetail(stock)">
           <div class="item-info">
             <span class="stock-name">{{ stock.name }}</span>
             <span class="stock-code">{{ stock.stockCode }}</span>
@@ -27,6 +27,13 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { useRealtimeStockStore } from '../../stores/stock/realtimeStockStore';
 import { storeToRefs } from 'pinia';
+import { useRouter } from "vue-router";
+
+const router = useRouter();
+
+function goToStockDetail(stock) {
+  router.push(`/stock/${stock.stockCode}/order`)
+}
 
 const realtimeStockStore = useRealtimeStockStore();
 const { stocks, loading } = storeToRefs(realtimeStockStore);
@@ -72,6 +79,13 @@ onUnmounted(() => {
   justify-content: space-between;
   padding: 12px 0;
   border-bottom: 1px solid #e9ecef;
+  cursor: pointer; /* 기본 포인터 */
+  transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.stock-item:hover {
+  background-color: #f8f9fa; /* 마우스 올렸을 때 배경 강조 */
+  transform: translateX(2px); /* 살짝 밀리는 효과 */
 }
 
 .item-info {

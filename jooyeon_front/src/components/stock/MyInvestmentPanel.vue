@@ -33,6 +33,9 @@ import { onMounted, onUnmounted } from 'vue';
 import { useHoldingStore } from '@/stores/holdingStore';
 import { storeToRefs } from 'pinia';
 import { useRouter } from "vue-router";
+
+const router = useRouter();
+
 function goToStockDetail(stock) {
   router.push(`/stock/${stock.stockCode}/order`)
 }
