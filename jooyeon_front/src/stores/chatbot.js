@@ -34,19 +34,23 @@ export const useChatbotStore = defineStore('chatbot', {
     async sendMessage(messageText = this.currentMessage) {
       if (!messageText.trim() || this.isLoading) return;
 
-      const userMessage = { text: messageText, sender: 'user' };
+      // 1. 사용자 메시지는 기존 구조 유지
+      const userMessage = { type: 'text', data: { text: messageText }, sender: 'user' };
       this.messages.push(userMessage);
       this.currentMessage = '';
       this.isLoading = true;
 
       try {
-        // Replace with actual chatbot API call
         const response = await http.post('/api/v1/chat/chatbot', { message: messageText });
-        const botMessage = { text: response.data.message, sender: 'bot' };
+        
+        // 2. 봇 메시지는 백엔드 응답 전체를 data에 저장
+        const botMessage = { type: response.data.response_type, data: response.data, sender: 'bot' };
         this.messages.push(botMessage);
+
       } catch (error) {
         console.error('Error sending message to chatbot:', error);
-        this.messages.push({ text: '챗봇과 연결에 실패했습니다.', sender: 'bot' });
+        const errorData = { text: '챗봇과 연결에 실패했습니다.' };
+        this.messages.push({ type: 'error', data: errorData, sender: 'bot' });
       } finally {
         this.isLoading = false;
       }
