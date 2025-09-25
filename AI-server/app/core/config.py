@@ -92,6 +92,34 @@ class Settings(BaseSettings):
     # CORS 설정
     ALLOWED_ORIGINS: List[str] = ["*"]
 
+    # KIS API 설정
+    KIS_PRICE_CACHE_TTL: int = 60
+
+    # KIS API 키 설정 (환경변수에서 로드)
+    KIS_APP_KEY: str = ""
+    KIS_APP_SECRET: str = ""
+
+    # KIS API 엔드포인트
+    KIS_BASE_URL: str = "https://openapi.koreainvestment.com:9443"
+    KIS_TOKEN_URL: str = "/oauth2/tokenP"
+    KIS_CURRENT_PRICE_URL: str = "/uapi/domestic-stock/v1/quotations/inquire-price"
+
+    # KIS 테스트 및 상수 설정
+    KIS_TEST_STOCK_CODE: str = "005930"  # 삼성전자 (토큰 유효성 검증용)
+
+    # 스케줄러 상수 설정
+    TEMP_TOKEN_CHECK_INTERVAL: int = 14400  # 4 hours in seconds
+    TOKEN_VALIDATION_INTERVAL: int = 300    # 5 minutes in seconds
+    SCHEDULER_MIN_SLEEP: int = 60          # minimum sleep time in seconds
+    SCHEDULER_MAX_SLEEP: int = 86400       # maximum sleep time in seconds
+
+    # 향상된 분석 설정
+    ENHANCED_ANALYSIS_ENABLED: bool = True
+    PRICE_DATA_REQUIRED: bool = False
+
+    # 임시 토큰 직접 입력 (디버깅용)
+    KIS_TEMP_TOKEN: str = ""
+
 
 # Settings 인스턴스 생성
 settings = Settings()

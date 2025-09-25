@@ -13,6 +13,7 @@ import time
 from app.routers import ai, health, news, chatbot
 from app.core.config import settings
 from app.services.prediction.orchestrator import PredictionOrchestrator
+from app.services.kis.scheduler import token_scheduler
 
 # 싱글톤 PredictionOrchestrator 의존성 함수
 @lru_cache(maxsize=1)
@@ -50,6 +51,10 @@ app.include_router(chatbot.router, prefix="/api", tags=["chatbot"])
 async def startup_event():
     start_time = time.perf_counter()
     logger.info("AI FastAPI Server Starting...")
+
+    # KIS 토큰 스케줄러 시작
+    await token_scheduler.start()
+
     startup_time = (time.perf_counter() - start_time) * 1000
     logger.info(f"Server startup completed: {startup_time:.3f}ms (Environment: {settings.ENVIRONMENT})")
 
@@ -57,6 +62,9 @@ async def startup_event():
 async def shutdown_event():
     start_time = time.perf_counter()
     logger.info("AI FastAPI Server Shutting down...")
+
+    # KIS 토큰 스케줄러 중지
+    await token_scheduler.stop()
 
     # 싱글톤 인스턴스 리소스 정리
     try:

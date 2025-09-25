@@ -31,7 +31,7 @@ class NaverNewsSearchService:
         Returns:
             List[Dict]: 정규화된 기사 목록 (중복 제거 후 날짜순 정렬)
         """
-        keyword_groups = ["주가", "리포트"]
+        keyword_groups = ["주가", "경제"]
         all_items = []
 
         headers = {

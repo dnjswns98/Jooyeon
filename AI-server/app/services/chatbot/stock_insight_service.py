@@ -5,6 +5,8 @@ import chromadb
 from chromadb.config import Settings
 from loguru import logger
 from app.core.config import settings
+from app.services.kis.current_price_service import CurrentPriceService
+from app.services.chatbot.stock_lookup import stock_lookup
 
 class StockInsightService:
 
@@ -33,20 +35,38 @@ class StockInsightService:
         )
 
         self.collection_name = settings.CHROMA_STOCK_NEWS_COLLECTION
+        self.current_price_service = CurrentPriceService()
 
     async def analyze_stock_sentiment(self, stock_name: str, stock_code: Optional[str] = None) -> Dict[str, Any]:
         """
-        특정 주식에 대한 뉴스 기반 감정 분석
+        뉴스 기반 감정 분석 (현재가 정보 포함하여 분석 정확도 향상)
 
         Args:
             stock_name: 종목명
             stock_code: 종목코드 (선택적)
 
         Returns:
-            Dict: 감정 분석 결과
+            Dict: 감정 분석 결과 (기존 형태 유지)
         """
         try:
-            news_data = await self._get_relevant_news(stock_name, stock_code)
+            # 종목 코드 조회 (없는 경우)
+            if not stock_code:
+                try:
+                    lookup_result = await stock_lookup(stock_name)
+                    if lookup_result and len(lookup_result) > 0:
+                        stock_code = lookup_result[0].get("code")
+                except Exception as e:
+                    logger.debug(f"종목 코드 조회 실패: {e}")
+
+            # 병렬로 뉴스와 현재가 정보 수집
+            news_task = self._get_relevant_news(stock_name, stock_code)
+            price_task = self._get_current_price_info(stock_code) if stock_code else None
+
+            if price_task:
+                news_data, price_data = await asyncio.gather(news_task, price_task)
+            else:
+                news_data = await news_task
+                price_data = None
 
             if not news_data:
                 return {
@@ -56,7 +76,8 @@ class StockInsightService:
                     "news_count": 0
                 }
 
-            analysis_result = await self._analyze_with_llm(stock_name, news_data)
+            # LLM으로 분석 (현재가 정보 포함하여 더 정확한 감정 분석)
+            analysis_result = await self._analyze_with_enhanced_llm(stock_name, stock_code, news_data, price_data)
 
             return analysis_result
 
@@ -140,9 +161,42 @@ class StockInsightService:
             logger.error(f"뉴스 검색 실패 ({stock_name}): {e}")
             return []
 
-    async def _analyze_with_llm(self, stock_name: str, news_data: List[Dict[str, Any]]) -> Dict[str, Any]:
+    async def _get_current_price_info(self, stock_code: str) -> Optional[Dict[str, Any]]:
+        """현재가 정보 조회"""
+        if not stock_code:
+            return None
 
-        # 뉴스 내용 정리
+        try:
+            price_data = await self.current_price_service.get_current_price(stock_code)
+            return price_data
+        except Exception as e:
+            logger.error(f"현재가 정보 조회 실패 ({stock_code}): {e}")
+            return None
+
+    def _get_change_direction(self, sign: str) -> str:
+        """등락 부호를 방향 표시로 변환"""
+        sign_map = {
+            "1": "↑↑",  # 상한
+            "2": "↑",   # 상승
+            "3": "→",   # 보합
+            "4": "↓↓",  # 하한
+            "5": "↓"    # 하락
+        }
+        return sign_map.get(sign, "→")
+
+    def _format_news_content(self, news_data: List[Dict[str, Any]]) -> str:
+        """
+        뉴스 데이터를 분석용 텍스트로 포맷팅
+
+        Args:
+            news_data: 뉴스 데이터 목록
+
+        Returns:
+            str: 포맷팅된 뉴스 텍스트
+        """
+        if not news_data:
+            return "관련 뉴스를 찾을 수 없습니다."
+
         news_contents = []
         for news in news_data[:5]:  # 상위 5개 뉴스만 사용
             content = news["content"][:500]  # 각 뉴스당 500자 제한
@@ -158,41 +212,124 @@ class StockInsightService:
 
             news_contents.append(f"[점수: {final_score:.2f}, 시간가중치: {time_weight:.2f}]{date_info} {content}")
 
-        news_text = "\n\n".join(news_contents)
+        return "\n\n".join(news_contents)
 
-        prompt = f"""
-다음은 '{stock_name}' 관련 최근 뉴스들입니다. 이를 분석하여 주식에 대한 감정을 평가하고 JSON 형태로 응답하세요.
+    def _format_price_text(self, price_data: Optional[Dict[str, Any]]) -> str:
+        """
+        현재가 데이터를 분석용 텍스트로 포맷팅
 
-=== 뉴스 내용 ===
+        Args:
+            price_data: 현재가 데이터
+
+        Returns:
+            str: 포맷팅된 현재가 텍스트
+        """
+        if not price_data:
+            return "현재가 정보가 없습니다."
+
+        change_direction = self._get_change_direction(price_data.get("change_sign", "3"))
+        return f"""
+현재가: {price_data.get('current_price'):,}원
+전일대비: {change_direction} {abs(price_data.get('change_amount', 0)):,}원 ({price_data.get('change_rate', 0):+.2f}%)
+거래량: {price_data.get('volume', 0):,}주
+시가총액: {price_data.get('market_cap', 0):,}원
+PER: {price_data.get('per', 0):.1f}, PBR: {price_data.get('pbr', 0):.1f}
+일일 변동폭: {price_data.get('low_price', 0):,}원 ~ {price_data.get('high_price', 0):,}원
+"""
+
+    def _create_analysis_prompt(self, stock_name: str, stock_code: Optional[str], news_text: str, price_text: str, news_count: int) -> str:
+        """
+        LLM 분석용 프롬프트 생성
+
+        Args:
+            stock_name: 종목명
+            stock_code: 종목코드
+            news_text: 뉴스 텍스트
+            price_text: 현재가 텍스트
+            news_count: 뉴스 개수
+
+        Returns:
+            str: 완성된 프롬프트
+        """
+        return f"""
+'{stock_name}' ({stock_code or '종목코드 미상'}) 주식에 대한 감정 분석을 수행하세요.
+
+=== 뉴스 분석 정보 ===
 {news_text}
 
-=== 분석 요청 ===
-위 뉴스들을 종합하여 '{stock_name}' 주식에 대한 시장 심리를 분석하세요.
+=== 현재가 및 시장 정보 ===
+{price_text}
 
-응답 형식:
+=== 분석 요청 ===
+위 뉴스와 현재가 정보를 종합하여 다음 JSON 형식으로 감정 분석 결과를 제공하세요:
+
 {{
     "sentiment": "positive|negative|neutral",
     "confidence": 0.0-1.0,
-    "reason": "분석 근거를 한국어로 2-3문장",
+    "reason": "뉴스와 현재가를 종합한 분석 근거를 한국어로 3-4문장",
     "key_factors": ["주요", "영향", "요인", "목록"],
-    "news_count": {len(news_data)}
+    "news_count": {news_count}
 }}
 
-분석 기준:
-- positive: 주가 상승 요인이 더 많거나 긍정적 뉴스가 우세
-- negative: 주가 하락 요인이나 부정적 뉴스가 우세
-- neutral: 긍정/부정 요인이 균형적이거나 중립적
-- confidence: 분석의 확신도 (뉴스 품질, 관련성, 일관성 고려)
-- reason: 결론에 도달한 주요 근거를 간단명료하게
+분석 지침:
+1. sentiment: 뉴스 감정과 현재가 흐름을 종합한 감정 분석
+   - positive: 긍정적 뉴스 + 상승 추세 또는 긍정적 뉴스가 우세
+   - negative: 부정적 뉴스 + 하락 추세 또는 부정적 뉴스가 우세
+   - neutral: 중립적이거나 긍정/부정 요인이 상쇄
+2. reason: 뉴스 내용과 현재가 동향을 모두 고려한 종합적 근거
+3. key_factors: 뉴스에서 언급된 주요 요인들
+4. confidence: 뉴스 품질, 현재가 신뢰성, 일관성을 고려한 확신도
+5. 출력시 뉴스 분석 결과라는 표현 사용하지 말기. 종합적인 결과
+**주의사항**: 현재가 정보가 있을 경우 뉴스와의 일치성도 고려하여 분석하세요.
 """
 
+    def _parse_llm_response(self, result_text: str) -> Dict[str, Any]:
+        """
+        LLM 응답을 JSON으로 파싱
+
+        Args:
+            result_text: LLM 원본 응답 텍스트
+
+        Returns:
+            Dict: 파싱된 분석 결과
+        """
+        import json
+
+        # JSON 코드블록 제거 (```json ... ``` 형식 처리)
+        if result_text.startswith("```"):
+            lines = result_text.split("\n")
+            if len(lines) > 2:
+                result_text = "\n".join(lines[1:-1])
+            result_text = result_text.replace("```json", "").replace("```", "").strip()
+
+        return json.loads(result_text)
+
+    async def _analyze_with_enhanced_llm(self, stock_name: str, stock_code: Optional[str], news_data: List[Dict[str, Any]], price_data: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """
+        뉴스와 현재가 정보를 종합한 LLM 감정 분석 수행
+
+        Args:
+            stock_name: 종목명
+            stock_code: 종목코드
+            news_data: 뉴스 데이터 목록
+            price_data: 현재가 데이터
+
+        Returns:
+            Dict: 감정 분석 결과
+        """
+        # 단계별로 데이터 포맷팅
+        news_text = self._format_news_content(news_data)
+        price_text = self._format_price_text(price_data)
+        prompt = self._create_analysis_prompt(stock_name, stock_code, news_text, price_text, len(news_data))
+
         try:
+            # LLM API 호출
             loop = asyncio.get_event_loop()
             response = await loop.run_in_executor(
                 None,
                 lambda: self.anthropic_client.messages.create(
                     model=self.gpt_model,
-                    max_tokens=1024,
+                    max_tokens=1500,
                     messages=[{"role": "user", "content": prompt}]
                 )
             )
@@ -200,17 +337,8 @@ class StockInsightService:
             result_text = response.content[0].text.strip()
             logger.debug(f"Claude 원본 응답: {result_text}")
 
-            import json
-
-            # JSON 코드블록 제거 (```json ... ``` 형식 처리)
-            if result_text.startswith("```"):
-                lines = result_text.split("\n")
-                if len(lines) > 2:
-                    result_text = "\n".join(lines[1:-1])
-                result_text = result_text.replace("```json", "").replace("```", "").strip()
-
-            analysis_result = json.loads(result_text)
-            return analysis_result
+            # 응답 파싱
+            return self._parse_llm_response(result_text)
 
         except Exception as e:
             logger.error(f"LLM 분석 실패 ({stock_name}): {e}")

@@ -23,7 +23,7 @@ class GlossaryQueryInput(BaseModel):
 @tool("stock_insight_provider", args_schema=StockInquiryInput)
 async def get_stock_insight(stock_name: str, stock_code: Optional[str] = None) -> Dict[str, Any]:
     """
-    특정 주식 종목에 대한 뉴스 기반 인사이트를 제공합니다.
+    특정 주식 종목에 대한 뉴스 기반 인사이트를 제공합니다. (현재가 정보 포함하여 분석 정확도 향상)
 
     Args:
         stock_name: 주식 종목명
