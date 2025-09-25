@@ -39,17 +39,6 @@
       <button
         type="button"
         class="acc-nav__item"
-        :class="{ active: modelValue === 'returns' }"
-        role="tab"
-        :aria-selected="modelValue === 'returns'"
-        @click="update('returns')"
-      >
-        수익분석
-      </button>
-
-      <button
-        type="button"
-        class="acc-nav__item"
         :class="{ active: modelValue === 'settings' }"
         role="tab"
         :aria-selected="modelValue === 'settings'"
@@ -72,7 +61,6 @@ const update = (val) => emit("update:modelValue", val);
 <style scoped>
 .acc-nav {
   position: sticky;
-  top: calc(var(--header-h, 96px) + 24px);
   align-self: start;
   z-index: 2;
 
