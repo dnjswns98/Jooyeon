@@ -80,12 +80,23 @@ public class ChatController {
     }
 
     private void handleOrder(CustomUserDetails user, ChatbotResponseDto.OrderDto orderDto) {
-        Long price = (orderDto.getPrice() != null && orderDto.getPrice() > 0)
-                ? orderDto.getPrice().longValue()
-                : (long)((double)kisQuoteClient.getCurrentPrice(orderDto.getStockCode())*1.1 );
+        Long price;
+        if (orderDto.getPrice() != null && orderDto.getPrice() > 0) {
+            price = orderDto.getPrice().longValue();
+        } else {
+            Long currentPrice = kisQuoteClient.getCurrentPrice(orderDto.getStockCode());
+            if (currentPrice == null) {
+                throw new IllegalStateException("주문 가격을 결정할 수 없습니다. (현재가 조회 실패)");
+            }
 
-        if (price == null) {
-            throw new IllegalStateException("주문 가격을 결정할 수 없습니다. (현재가 조회 실패)");
+            if (Objects.equals(orderDto.getOrderType(), "buy")) {
+                price = (long) (currentPrice * 1.1);
+            } else if (Objects.equals(orderDto.getOrderType(), "sell")) {
+                price = (long) (currentPrice * 0.9);
+            } else {
+                // This case should not happen based on the chatbot response structure
+                throw new IllegalArgumentException("알 수 없는 주문 유형입니다.");
+            }
         }
 
         OfferRequestDto offerRequest = new OfferRequestDto(
