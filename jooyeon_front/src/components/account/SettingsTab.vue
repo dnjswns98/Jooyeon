@@ -5,15 +5,25 @@
     <div class="card__content column">
       <div class="desc">
         계좌를 초기화하면 <b>가용 현금/예약 현금/보유 주식</b> 등이 초기 상태로 리셋됩니다.
-        진행 전에 꼭 확인하세요.
       </div>
-
       <div class="actions">
-        <button class="btn-danger" :disabled="loading" @click="onReset">
+        <button class="btn-danger" :disabled="loading" @click="onResetAccount">
           {{ loading ? '초기화 중…' : '계좌 초기화' }}
         </button>
-        <span v-if="message" :class="['msg', ok ? 'ok' : 'err']">{{ message }}</span>
       </div>
+
+      <br>
+
+      <div class="desc">
+        게임을 초기화하면 <b>턴, 차트, 보유 주식</b> 등 모든 게임 진행 정보가 삭제됩니다.
+      </div>
+      <div class="actions">
+        <button class="btn-danger" :disabled="loading" @click="onResetGame">
+          {{ loading ? '초기화 중…' : '게임 초기화' }}
+        </button>
+      </div>
+
+      <span v-if="message" :class="['msg', ok ? 'ok' : 'err']">{{ message }}</span>
     </div>
   </article>
 </template>
@@ -21,6 +31,7 @@
 <script setup>
 import { ref } from 'vue';
 import { resetAccount } from '@/api/account/accountApi';
+import { gameReset } from '@/api/game/gameApi';
 import { useAccountStore } from '@/stores/account';
 
 const loading = ref(false);
@@ -29,24 +40,32 @@ const ok = ref(false);
 
 const accountStore = useAccountStore();
 
-const onReset = async () => {
+const onResetAccount = async () => {
   if (!confirm('정말 계좌를 초기화하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) return;
+  await doReset(resetAccount, '계좌가 초기화되었습니다.');
+};
 
+const onResetGame = async () => {
+  if (!confirm('정말 게임을 초기화하시겠습니까? 모든 진행 데이터가 삭제됩니다.')) return;
+  await doReset(gameReset, '게임이 초기화되었습니다.');
+};
+
+const doReset = async (apiFn, successMsg) => {
   try {
     loading.value = true;
     message.value = '';
     ok.value = false;
 
-    await resetAccount();                 // ✅ /api/v1/account/reset 호출
+    await apiFn(); // API 호출
     await Promise.all([
-      accountStore.fetchAccount(),        // 최신 잔액/예약현금 갱신
-      accountStore.fetchHoldings()        // 보유 주식 목록 갱신
+      accountStore.fetchAccount(),
+      accountStore.fetchHoldings()
     ]);
 
     ok.value = true;
-    message.value = '계좌가 초기화되었습니다.';
+    message.value = successMsg;
   } catch (e) {
-    console.error('계좌 초기화 실패:', e);
+    console.error('초기화 실패:', e);
     ok.value = false;
     message.value = '초기화에 실패했습니다.';
   } finally {

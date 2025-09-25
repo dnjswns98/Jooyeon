@@ -22,7 +22,7 @@ import java.util.*;
 public class GameStartService {
 
     private static final int DAYS = 10;
-    private static final int finishedDays = 10;
+    private static final int finishedDays = 30;
     private static final long seedMoney = 50_000_000;
 
     private final GameNewsRepository gameNewsRepository;
