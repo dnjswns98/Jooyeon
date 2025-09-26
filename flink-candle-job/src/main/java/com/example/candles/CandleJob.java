@@ -47,16 +47,36 @@ public class CandleJob {
 
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
     env.getConfig().setAutoWatermarkInterval(200);
-
-    // === Kafka Source: Envelope(Protobuf) ===
-    KafkaSource<Envelope> source = KafkaSource.<Envelope>builder()
+    
+    // === Kafka Source: 바이너리 Protobuf 직접 처리 ===
+    KafkaSource<byte[]> source = KafkaSource.<byte[]>builder()
         .setBootstrapServers(bootstrap)
         .setTopics(ticksTopic)
         .setGroupId("flink-candle")
-        .setValueOnlyDeserializer(new EnvDeser())
+        .setValueOnlyDeserializer(new org.apache.flink.api.common.serialization.DeserializationSchema<byte[]>() {
+            @Override
+            public byte[] deserialize(byte[] message) throws java.io.IOException {
+                return message;
+            }
+            @Override
+            public boolean isEndOfStream(byte[] next) { return false; }
+            @Override
+            public org.apache.flink.api.common.typeinfo.TypeInformation<byte[]> getProducedType() {
+                return org.apache.flink.api.common.typeinfo.TypeInformation.of(byte[].class);
+            }
+        })
         .build();
 
-    DataStream<Envelope> raw = env.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-source");
+    DataStream<byte[]> rawBytes = env.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-source");
+    
+    // 바이너리를 Envelope로 변환
+    DataStream<Envelope> raw = rawBytes.map(bytes -> {
+        try {
+            return Envelope.parseFrom(bytes);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to parse bytes to Envelope", e);
+        }
+    }).name("bytes-to-envelope");
 
     // === A) HDFS 보관(JSON 라인 저장 — 운영은 Parquet/Iceberg 권장) ===
     // DataStream<String> ledger = raw.map(CandleJob::toJsonLine);
