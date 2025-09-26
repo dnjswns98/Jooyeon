@@ -96,7 +96,9 @@ const handleOnline = () => {
 
 onMounted(() => {
   stockListStore.init();
-  stockListStore.resetAndFetch();
+  if (stockListStore.stocks.size === 0) {
+    stockListStore.resetAndFetch();
+  }
   // Central WebSocket connection
   webSocketStore.connect();
 

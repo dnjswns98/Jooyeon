@@ -124,7 +124,9 @@ onMounted(() => {
     pageSearchKeyword.value = searchQuery;
     stockListStore.resetAndFetch(searchQuery);
   } else {
-    stockListStore.resetAndFetch();
+    if (stockListStore.stocks.size === 0) {
+      stockListStore.resetAndFetch();
+    }
   }
 
   observer = new IntersectionObserver(
