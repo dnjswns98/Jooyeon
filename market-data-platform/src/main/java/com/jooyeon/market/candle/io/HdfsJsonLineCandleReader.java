@@ -142,21 +142,26 @@ public class HdfsJsonLineCandleReader implements CandleReader {
 
     private List<Path> listCandidateFiles(String symbol, String tf, long from, long until) {
         List<Path> out = new ArrayList<>(1024);
-        // timeframe=.../symbol=... 밑을 재귀 스캔
-        String base = String.format("%s/timeframe=%s/symbol=%s", root, tf, symbol);
-        Path baseDir = new Path(base);
-        try {
-            if (!fs.exists(baseDir)) return out;
-            RemoteIterator<LocatedFileStatus> it = fs.listFiles(baseDir, true); // ✅ 재귀
-            while (it.hasNext()) {
-                LocatedFileStatus st = it.next();
-                if (!st.isFile()) continue;
-                String name = st.getPath().getName();
-                if (name.startsWith("part-") || name.startsWith(".part-")) { // ✅ inprogress 포함
-                    out.add(st.getPath());
+        // B) flink charts:   {root}/charts/{tf}/{symbol}/yyyy/MM/dd/HH/part-*
+        List<Path> bases = new ArrayList<>(2);
+        bases.add(new Path(String.format("%s/charts/%s/%s", root, tf, symbol)));
+
+        for (Path baseDir : bases) {
+            try {
+                if (!fs.exists(baseDir)) continue;
+                RemoteIterator<LocatedFileStatus> it = fs.listFiles(baseDir, true); // 재귀 스캔
+                while (it.hasNext()) {
+                    LocatedFileStatus st = it.next();
+                    if (!st.isFile()) continue;
+                    String name = st.getPath().getName();
+                    // Flink 최종 파일과 in-progress 파일 모두 허용
+                    if (name.startsWith("part-") || name.startsWith(".part-") || name.endsWith(".jsonl")) {
+                        out.add(st.getPath());
+                    }
                 }
-            }
-        } catch (IOException ignore) {}
+            } catch (IOException ignore) {}
+        }
+
         // 선택: 경로 문자열 기준 정렬(안전)
         out.sort(Comparator.comparing(Path::toString));
         return out;

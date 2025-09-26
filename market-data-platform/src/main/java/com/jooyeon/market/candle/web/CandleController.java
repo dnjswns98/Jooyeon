@@ -121,9 +121,16 @@ public class CandleController {
                     ? defaultFromDateFor(chartType, today)
                     : LocalDate.ofEpochDay(from / 86_400_000L);
                 List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, chartType, start, today);
-                for (ChartDataDto.StandardCandle c : rows) {
+                final boolean wantPartial = Boolean.TRUE.equals(includePartial);
+                for (int i = 0; i < rows.size(); i++) {
+                    ChartDataDto.StandardCandle c = rows.get(i);
                     long ts = c.getTimestamp().atZone(ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli();
                     long windowMs = timeframeMillis(tf);
+                    boolean isLast = (i == rows.size() - 1);
+                    boolean srcFinal = (c.getIsFinal() != null ? c.getIsFinal() : true);
+                    if (!wantPartial && !srcFinal) continue; // 부분 캔들 제외
+                    boolean forcePartial = wantPartial && ("D".equals(tf) || "M".equals(tf) || "Y".equals(tf)) && isLast;
+                    boolean isFinalOut = forcePartial ? false : srcFinal;
                     gen.writeStartObject();
                     gen.writeStringField("symbol", c.getSymbol());
                     gen.writeStringField("timeframe", tf);
@@ -134,7 +141,7 @@ public class CandleController {
                     gen.writeNumberField("low", c.getLow());
                     gen.writeNumberField("close", c.getClose());
                     gen.writeNumberField("volume", c.getVolume());
-                    gen.writeBooleanField("isFinal", c.getIsFinal() != null ? c.getIsFinal() : true);
+                    gen.writeBooleanField("isFinal", isFinalOut);
                     gen.writeNumberField("wm", c.getWm() != null ? c.getWm() : 0);
                     gen.writeEndObject();
                     gen.writeRaw('\n');
@@ -198,10 +205,16 @@ public class CandleController {
         return (OutputStream os) -> {
             try (JsonGenerator gen = jsonFactory.createGenerator(os)) {
                 List<ChartDataDto.StandardCandle> rows = mergeCandleData(symbol, chartType, fromDate, toDate);
+                final boolean wantPartial = Boolean.TRUE.equals(includePartial);
                 int fromIdx = Math.max(0, rows.size() - count);
                 for (int i = fromIdx; i < rows.size(); i++) {
                     ChartDataDto.StandardCandle c = rows.get(i);
                     long ts = c.getTimestamp().atZone(zone).toInstant().toEpochMilli();
+                    boolean isLast = (i == rows.size() - 1);
+                    boolean srcFinal = (c.getIsFinal() != null ? c.getIsFinal() : true);
+                    if (!wantPartial && !srcFinal) continue; // 부분 캔들 제외
+                    boolean forcePartial = wantPartial && ("D".equals(tf) || "M".equals(tf) || "Y".equals(tf)) && isLast;
+                    boolean isFinalOut = forcePartial ? false : srcFinal;
                     gen.writeStartObject();
                     gen.writeStringField("symbol", c.getSymbol());
                     gen.writeStringField("timeframe", tf);
@@ -212,7 +225,7 @@ public class CandleController {
                     gen.writeNumberField("low", c.getLow());
                     gen.writeNumberField("close", c.getClose());
                     gen.writeNumberField("volume", c.getVolume());
-                    gen.writeBooleanField("isFinal", c.getIsFinal() != null ? c.getIsFinal() : true);
+                    gen.writeBooleanField("isFinal", isFinalOut);
                     gen.writeNumberField("wm", c.getWm() != null ? c.getWm() : 0);
                     gen.writeEndObject();
                     gen.writeRaw('\n');
