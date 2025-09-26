@@ -46,7 +46,10 @@
                   </div>
                 </td>
                 <td class="align-right">
-                  <div v-if="stock.price !== null" :class="stock.isPositive ? 'text-positive' : 'text-negative'" :key="`change-${stock.stockCode}-${stock.changePercent}`">
+                  <div v-if="stock.price !== null" :class="stock.changePercent < 0
+                  ? 'text-negative'
+                  : 'text-positive'"
+                    :key="`change-${stock.stockCode}-${stock.changePercent}`">
                     <div>{{ stock.changePercent }}%</div>
                     <div class="text-sm">{{ Number(stock.change).toLocaleString() }}</div>
                   </div>
@@ -329,12 +332,12 @@ const goToStockDetail = (stock) => {
 .text-secondary { color: var(--text-secondary); }
 
 .text-positive {
-  color: var(--positive-color);
+  color: #dc2626;
   font-weight: 600;
 }
 
 .text-negative {
-  color: var(--negative-color);
+  color: #2563eb;
   font-weight: 600;
 }
 

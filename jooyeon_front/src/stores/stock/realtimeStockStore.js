@@ -55,14 +55,14 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
     subscribeToUpdates() {
       const symbols = this.stocks.map(stock => stock.stockCode);
       if (symbols.length > 0) {
-        client.subscribeRaw(['trades'], symbols);
+        client.subscribeRaw(['ticks'], symbols);
       }
     },
 
     unsubscribeFromUpdates() {
       const symbols = this.stocks.map(stock => stock.stockCode);
       if (symbols.length > 0) {
-        client.unsubscribeRaw(['trades'], symbols);
+        client.unsubscribeRaw(['ticks'], symbols);
       }
     },
     
