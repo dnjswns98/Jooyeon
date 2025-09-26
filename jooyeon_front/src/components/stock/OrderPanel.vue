@@ -88,7 +88,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import { placeBuyOrder, placeSellOrder, getOpenOffers, cancelOrder } from '@/api/trading/tradingApi';
@@ -238,6 +238,47 @@ const handleCancelOrder = async (offerId) => {
     toastStore.showToast(error.response?.data?.message || '주문 취소 중 오류가 발생했습니다.', 'error');
   }
 };
+
+const timers = { cash: null, holding: null, pending: null };
+const debounced = (key, fn) => {
+  if (timers[key]) clearTimeout(timers[key]);
+  timers[key] = setTimeout(() => { fn(); timers[key] = null; }, 120);
+};
+
+watch(
+  [() => toastStore.isVisible, () => toastStore.type, () => toastStore.message],
+  ([visible, type, msg]) => {
+    if (!visible) return;
+
+    const t = String(type ?? '').toLowerCase(); // success | partial | canceled | open ...
+    const m = String(msg ?? '');
+
+    const isBuy  = /매수|BUY/i.test(m);
+    const isSell = /매도|SELL/i.test(m);
+
+    const isFilled   = t === 'success'  || /(FILLED|완료|체결완료)/i.test(m);
+    const isPartial  = t === 'partial'  || /(PARTIAL|부분체결)/i.test(m);
+    const isCanceled = t === 'canceled' || /(CANCELED|취소)/i.test(m);
+
+    // 매수: "취소" 때만 구매가능금액 갱신 (주문 넣을 때는 handleOrder에서 이미 fetch)
+    if (isBuy && isCanceled) {
+      debounced('cash', () => accountStore.fetchAccount());
+    }
+
+    // 매도: FILLED/PARTIAL/CANCELED 모두 보유수량 갱신
+    if (isSell && (isFilled || isPartial || isCanceled)) {
+      debounced('holding', () => accountStore.fetchHoldings());
+    }
+
+    if (activeTab.value === 'pending' && authStore.isLoggedIn && props.stockCode) {
+      debounced('pending', () => fetchOpenOffers());
+    }
+  }
+);
+
+onBeforeUnmount(() => {
+  Object.values(timers).forEach(t => t && clearTimeout(t));
+});
 
 watch(activeTab, (newTab) => {
   if (newTab === 'pending' && authStore.isLoggedIn) {
