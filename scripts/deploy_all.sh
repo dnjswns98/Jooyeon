@@ -51,9 +51,6 @@ if ! echo "$TARGET" | grep -Eq '^(blue|green)$'; then
   echo "잘못된 TARGET: $TARGET"; exit 2
 fi
 
-log "이전 백엔드 컨테이너 down: backend_$PREV_COLOR"
-docker compose -f "$COMPOSE_FILE" down "backend_${PREV_COLOR}"
-
 log "Git 갱신: branch=$BRANCH"
 git fetch origin "$BRANCH"
 git reset --hard "origin/$BRANCH"
@@ -112,5 +109,8 @@ if [ "$HTTP_CODE" != "200" ]; then
   bash scripts/switch_all.sh "$PREV_COLOR" || true
   exit 1
 fi
+
+log "이전 백엔드 컨테이너 down: backend_$PREV_COLOR"
+docker compose -f "$COMPOSE_FILE" down "backend_${PREV_COLOR}"
 
 log "✅ 완료: now=$TARGET (prev=$PREV_COLOR)"
