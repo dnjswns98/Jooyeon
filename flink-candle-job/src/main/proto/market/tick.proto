@@ -7,6 +7,7 @@ option java_outer_classname = "EnvelopeOuterClass";
 enum EventType { TRADE=0; QUOTE=1; AUCTION=2; HALT=3; }
 
 message Trade { string symbol=1; int64 ts=2; int64 price=3; int64 volume=4; string side=5; string prdyVrssSign = 6; string changePercent  = 7; int64 change  = 8; int64 acmlVol = 9; int64 acmlTrPbmn = 10; string cttr = 11; }
+message QuoteL1 { string symbol=1; int64 ts=2; int64 ask=3; int64 bid=4; int64 askSz=5; int64 bidSz=6; }
 message Auction { string symbol=1; int64 ts=2; int64 estPx=3; int64 estVol=4; }
 message Halt { string symbol=1; int64 ts=2; string status=3; string reason=4; }
 
