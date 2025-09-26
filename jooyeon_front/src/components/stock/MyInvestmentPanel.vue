@@ -18,7 +18,7 @@
           <div class="item-details" :class="getChangeClass(holding.changePercent)">
             <span class="current-price">{{ holding.currentPrice ? holding.currentPrice.toLocaleString() + '원' : '-' }}</span>
             <span class="change">
-              {{ holding.change ? holding.change.toLocaleString() : '' }} ({{ (holding.changePercent ? parseFloat(holding.changePercent) : 0).toFixed(2) }}%)
+              {{ holding.currentPrice ? holding.avgPrice-holding.currentPrice  : '' }})
             </span>
             <span class="rate-of-return">{{ holding.rateOfReturn.toFixed(2) }}%</span>
           </div>
@@ -54,8 +54,8 @@ onUnmounted(() => {
 });
 
 const getChangeClass = (changePercent) => {
-  if (changePercent > 0) return 'positive';
-  if (changePercent < 0) return 'negative';
+  if (holding.avgPrice-holding.currentPrice > 0) return 'positive';
+  if (holding.avgPrice-holding.currentPrice < 0) return 'negative';
   return 'neutral';
 };
 </script>
