@@ -21,5 +21,13 @@ public class CorsConfig implements WebMvcConfigurer {
         .exposedHeaders("Content-Type")
         .allowCredentials(false)
         .maxAge(3600);
+
+      registry.addMapping("/chart/**")
+        .allowedOrigins(frontOrigins)          // ✅ 배열로 처리
+        .allowedMethods("GET", "HEAD", "OPTIONS")
+        .allowedHeaders("*")
+        .exposedHeaders("Content-Type")
+        .allowCredentials(false)
+        .maxAge(3600);
   }
 }

@@ -3,6 +3,7 @@ package com.jooyeon.market.chart.web;
 import com.jooyeon.market.chart.dto.ChartDataDto;
 import com.jooyeon.market.chart.service.ChartDataHdfsStorage;
 import com.jooyeon.market.chart.service.ChartDataSchedulerService;
+import com.jooyeon.market.chart.service.RedisService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +11,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.Collections;
 import java.time.LocalDate;
 
 /**
@@ -25,6 +28,9 @@ public class ChartDataController {
     
     @Autowired
     private ChartDataHdfsStorage chartDataHdfsStorage;
+    
+    @Autowired
+    private RedisService redisService;
     
     /**
      * 수동 차트 데이터 수집 실행
@@ -244,5 +250,146 @@ public class ChartDataController {
                 "getChartData", "/chart/data/{symbol}/{chartType}?fromDate=yyyy-MM-dd&toDate=yyyy-MM-dd (GET)"
             )
         ));
+    }
+    
+    /**
+     * 특정 종목의 최신 tick 데이터 조회
+     */
+    @GetMapping("/tick/{symbol}")
+    public ResponseEntity<?> getLatestTick(@PathVariable String symbol) {
+        try {
+            log.info("최신 tick 데이터 조회 요청: {}", symbol);
+            
+            Map<String, String> tickData = redisService.getLatestTick(symbol);
+            
+            if (tickData.isEmpty()) {
+                return ResponseEntity.ok(Map.of(
+                    "status", "not_found",
+                    "message", "해당 종목의 tick 데이터를 찾을 수 없습니다.",
+                    "symbol", symbol,
+                    "data", Collections.emptyMap()
+                ));
+            }
+            
+            return ResponseEntity.ok(Map.of(
+                "status", "success",
+                "message", "최신 tick 데이터를 성공적으로 조회했습니다.",
+                "symbol", symbol,
+                "data", tickData
+            ));
+            
+        } catch (Exception e) {
+            log.error("최신 tick 데이터 조회 중 오류: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of(
+                "status", "error",
+                "message", "tick 데이터 조회 중 오류가 발생했습니다: " + e.getMessage()
+            ));
+        }
+    }
+    
+    /**
+     * 여러 종목의 최신 tick 데이터 일괄 조회
+     */
+    @PostMapping("/tick/batch")
+    public ResponseEntity<?> getLatestTicks(@RequestBody List<String> symbols) {
+        try {
+            log.info("여러 종목의 최신 tick 데이터 조회 요청: {} 개 종목", symbols.size());
+            
+            Map<String, Map<String, String>> tickDataMap = redisService.getLatestTicks(symbols);
+            
+            return ResponseEntity.ok(Map.of(
+                "status", "success",
+                "message", "tick 데이터를 성공적으로 조회했습니다.",
+                "requested_count", symbols.size(),
+                "found_count", tickDataMap.size(),
+                "data", tickDataMap
+            ));
+            
+        } catch (Exception e) {
+            log.error("여러 종목 tick 데이터 조회 중 오류: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of(
+                "status", "error",
+                "message", "tick 데이터 조회 중 오류가 발생했습니다: " + e.getMessage()
+            ));
+        }
+    }
+    
+    /**
+     * 모든 종목의 최신 tick 데이터 조회
+     */
+    @GetMapping("/tick/all")
+    public ResponseEntity<?> getAllLatestTicks() {
+        try {
+            log.info("모든 종목의 최신 tick 데이터 조회 요청");
+            
+            Map<String, Map<String, String>> allTickData = redisService.getAllLatestTicks();
+            
+            return ResponseEntity.ok(Map.of(
+                "status", "success",
+                "message", "모든 종목의 tick 데이터를 성공적으로 조회했습니다.",
+                "total_count", allTickData.size(),
+                "data", allTickData
+            ));
+            
+        } catch (Exception e) {
+            log.error("모든 종목 tick 데이터 조회 중 오류: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of(
+                "status", "error",
+                "message", "tick 데이터 조회 중 오류가 발생했습니다: " + e.getMessage()
+            ));
+        }
+    }
+    
+    /**
+     * 특정 종목의 최신 호가(OrderBook) 조회
+     */
+    @GetMapping("/orderbook/{symbol}")
+    public ResponseEntity<?> getLatestOrderBook(@PathVariable String symbol) {
+        try {
+            log.info("최신 orderbook 조회 요청: {}", symbol);
+            Map<String, String> ob = redisService.getLatestOrderBook(symbol);
+            if (ob.isEmpty()) {
+                return ResponseEntity.ok(Map.of(
+                    "status", "not_found",
+                    "message", "해당 종목의 orderbook 데이터를 찾을 수 없습니다.",
+                    "symbol", symbol,
+                    "data", Collections.emptyMap()
+                ));
+            }
+            return ResponseEntity.ok(Map.of(
+                "status", "success",
+                "symbol", symbol,
+                "data", ob
+            ));
+        } catch (Exception e) {
+            log.error("orderbook 조회 중 오류: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of(
+                "status", "error",
+                "message", "orderbook 조회 중 오류가 발생했습니다: " + e.getMessage()
+            ));
+        }
+    }
+
+    /**
+     * Redis 연결 상태 확인
+     */
+    @GetMapping("/redis/status")
+    public ResponseEntity<?> getRedisStatus() {
+        try {
+            boolean isConnected = redisService.isConnected();
+            
+            return ResponseEntity.ok(Map.of(
+                "status", isConnected ? "connected" : "disconnected",
+                "message", isConnected ? "Redis 연결이 정상입니다." : "Redis 연결이 끊어졌습니다.",
+                "connected", isConnected
+            ));
+            
+        } catch (Exception e) {
+            log.error("Redis 상태 확인 중 오류: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(Map.of(
+                "status", "error",
+                "message", "Redis 상태 확인 중 오류가 발생했습니다: " + e.getMessage()
+            ));
+        }
     }
 }
