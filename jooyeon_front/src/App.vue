@@ -37,7 +37,7 @@ const toast = useToastStore();
 const webSocketStore = useWebSocketStore();
 const chatbotStore = useChatbotStore();
 const BASE = import.meta.env.VITE_API_BASE || '';
-//const BASE = "http://localhost:8080";
+//const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8080';
 
 // SSE: ORDER_STATUS(FILLED | PARTIAL) 수신 → 토스트
 const offOrder = onSse("ORDER_STATUS", (data) => {
@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
   width: 100%;
   background-color: #f7f8fa;
   top: 0px;
-  z-index: 999999;
+  z-index: 999;
 }
 .header{
   margin: 10px 10px 10px 10px;
