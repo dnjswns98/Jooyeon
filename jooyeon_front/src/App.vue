@@ -27,6 +27,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toast";
 import { useWebSocketStore } from '@/stores/websocket';
 import { useChatbotStore } from "@/stores/chatbot";
+import { useStockListStore } from "@/stores/stockList";
 
 import { onMounted, onBeforeUnmount, watch } from "vue";
 import { connect as sseConnect, disconnect as sseDisconnect, on as onSse, isConnected as isSseConnected } from "@/lib/sse/sseClient";
@@ -36,6 +37,7 @@ const auth = useAuthStore();
 const toast = useToastStore();
 const webSocketStore = useWebSocketStore();
 const chatbotStore = useChatbotStore();
+const stockListStore = useStockListStore();
 const BASE = import.meta.env.VITE_API_BASE || '';
 //const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8080';
 
@@ -93,6 +95,8 @@ const handleOnline = () => {
 };
 
 onMounted(() => {
+  stockListStore.init();
+  stockListStore.resetAndFetch();
   // Central WebSocket connection
   webSocketStore.connect();
 
