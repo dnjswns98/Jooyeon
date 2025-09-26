@@ -105,7 +105,7 @@ class LLMAdjustmentService:
         instruction = {
             "task": "뉴스 1개당 가장 관련있는 종목 또는 섹터 4개만 조정하세요.",
             "rules": [
-                "뉴스와 직접 관련된 종목 또는 섹터들만 조정 (4개만 조정, -0.2 ~ +0.2 범위)",
+                "뉴스와 직접 관련된 종목 또는 섹터들만 조정 (4개만 조정, -0.08 ~ +0.08 범위)",
                 "관련없는 종목은 0.03으로 설정",
                 "각 종목별로 서로 다른 일중 변동폭을 설정하여 high-low 스프레드를 다양화",
                 "일부 종목은 큰 변동폭(high-low 차이 8~10%), 일부는 작은 변동폭(4~5%)으로 차별화",
@@ -130,7 +130,7 @@ class LLMAdjustmentService:
 
         return (
             "뉴스 내용을 분석하여 종목 또는 섹터 4개만 조정하세요.\n"
-            "긍정 뉴스면 +0.05~+0.2, 부정 뉴스면 -0.05~-0.2, 관련없으면 +0.03 or - 0.03\n"
+            "긍정 뉴스면 +0.05~+0.08, 부정 뉴스면 -0.05~-0.08, 관련없으면 +0.03 or - 0.03\n"
             "중요: 각 종목마다 서로 다른 일중 변동폭을 가지도록 high-low 스프레드를 차별화하세요.\n"
             "변동성이 큰 종목은 8-10% 변동폭, 안정적인 종목은 4-5% 변동폭으로 설정\n"
             "다음 형식으로만 응답하세요:\n"
@@ -218,7 +218,7 @@ class LLMAdjustmentService:
                     ratio = float(ratio)
                 except (TypeError, ValueError):
                     ratio = 0.0
-                if not -0.2 <= ratio <= 0.2:
+                if not -0.08 <= ratio <= 0.08:
                     logging.warning(f"조정 비율이 범위를 벗어남: {ratio}, 0으로 설정")
                     ratio = 0.0
                 clean_adjustments.append({
@@ -283,7 +283,7 @@ class LLMAdjustmentService:
             high_final = max(high_candidate, open_adjusted, close_adjusted)
             low_final = min(low_candidate, open_adjusted, close_adjusted)
 
-            pred_data["open"] = open_adjusted
+            pred_data["open"] = original_open
             pred_data["high"] = high_final
             pred_data["low"] = low_final
             pred_data["close"] = close_adjusted

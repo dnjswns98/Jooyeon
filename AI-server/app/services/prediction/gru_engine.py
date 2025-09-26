@@ -143,7 +143,7 @@ class GRUEngine:
         if any(price <= 0 for price in [next_open, next_high, next_low, next_close]):
             logging.error(f"음수 가격 생성: O={next_open:.3f}, H={next_high:.3f}, L={next_low:.3f}, C={next_close:.3f}")
             # 전날 가격 기반 안전값 설정
-            next_open = max(next_open, prev_close * 0.95) if next_open > 0 else prev_close * 0.95
+            # next_open = max(next_open, prev_close * 0.95) if next_open > 0 else prev_close * 0.95
             next_close = max(next_close, prev_close * 0.95) if next_close > 0 else prev_close * 1.05
             next_high = max(next_high, max(next_open, next_close) * 1.01)
             next_low = max(next_low, min(next_open, next_close) * 0.99)
