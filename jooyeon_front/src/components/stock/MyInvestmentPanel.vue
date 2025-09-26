@@ -18,7 +18,7 @@
           <div class="item-details" :class="getChangeClass(holding.avgPrice-holding.currentPrice)">
             <span class="current-price">{{ holding.currentPrice ? holding.currentPrice.toLocaleString() + '원' : '-' }}</span>
             <span class="change">
-              {{ holding.currentPrice ? holding.avgPrice-holding.currentPrice  : '' }})
+              {{holding.currentPrice ? (holding.avgPrice-holding.currentPrice>0? "+" : "-") :""}}{{ holding.currentPrice ? holding.avgPrice-holding.currentPrice  : '' }}
             </span>
             <span class="rate-of-return">{{ holding.rateOfReturn.toFixed(2) }}%</span>
           </div>
