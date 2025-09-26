@@ -9,6 +9,8 @@ import OrderPanel from '@/components/game/OrderPanel.vue';
 import PortfolioSummary from '@/components/game/PortfolioSummary.vue';
 import StockChartPanel from '@/components/game/StockChartPanel.vue';
 import NextTurnNewsModal from '@/components/game/NextTurnNewsModal.vue';
+import GameLoading from "@/components/game/GameLoading.vue";
+import GameStartPage from "@/components/game/GameStartPage.vue";
 
 const hasGameStarted = ref(false);
 const isLoading = ref(true);
@@ -54,9 +56,8 @@ onMounted(checkStatus);
 
 <template>
   <NextTurnNewsModal />
-  <div v-if="isLoading" class="loading-container">
-    <p>Loading...</p>
-  </div>
+  <GameLoading v-if="isLoading" />
+
   <div v-else class="game-view-wrapper">
     <div v-if="hasGameStarted" class="game-layout">
       <div class="left-column">
@@ -80,11 +81,7 @@ onMounted(checkStatus);
         </div>
       </div>
     </div>
-    <div v-else class="start-game-container">
-      <h2>주식 시뮬레이션 게임</h2>
-      <p>게임 기록이 없습니다. 새로운 게임을 시작하세요!</p>
-      <button @click="handleStartGame" class="start-button">새 게임 시작</button>
-    </div>
+    <GameStartPage v-else @startGame="handleStartGame" />
   </div>
 </template>
 
@@ -138,31 +135,5 @@ onMounted(checkStatus);
 
 .summary-panel {
   min-height: 200px;
-}
-
-.start-game-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  text-align: center;
-}
-
-.start-button {
-  margin-top: 24px;
-  padding: 12px 24px;
-  border: none;
-  border-radius: 8px;
-  background-color: #4a90e2;
-  color: white;
-  font-size: 18px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.start-button:hover {
-  background-color: #357abd;
 }
 </style>
