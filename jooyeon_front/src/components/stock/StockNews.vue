@@ -32,12 +32,15 @@
     <div v-else-if="selectedTab === 'disclosure'">
       <div v-if="disclosures.length === 0" class="no-results">해당 종목의 공시 정보가 없습니다.</div>
       <div v-else class="disclosure-list">
-        <div v-for="disclosure in disclosures" :key="disclosure.rcept_no" class="disclosure-item" @click="openDisclosureModal(disclosure.rcept_no)">
+        <div v-for="disclosure in disclosures" :key="disclosure.rcept_no" class="disclosure-item">
           <div class="item-header">
             <h4 class="item-title">{{ disclosure.report_nm }}</h4>
             <span class="item-date">{{ disclosure.rcept_dt }}</span>
           </div>
           <p class="item-corp">{{ disclosure.corp_name }}</p>
+          <a @click.prevent="openDisclosureModal(disclosure.rcept_no)" href="#" class="view-link">
+            상세보기
+          </a>
         </div>
         <button v-if="hasMoreDisclosures" @click="loadMoreDisclosures" :disabled="loading" class="load-more-button">
           더 보기
@@ -82,7 +85,7 @@ const disclosureCurrentPage = ref(1);
 const hasMoreDisclosures = ref(true);
 
 function openNewsModal(url) {
-  selectedNewsUrl.value = url;
+  selectedNewsUrl.value = url.replace("http://", "https://");
   isModalVisible.value = true;
 }
 
@@ -92,7 +95,7 @@ function closeNewsModal() {
 }
 
 function openDisclosureModal(rceptNo) {
-  selectedDisclosureUrl.value = `http://dart.fss.or.kr/dsaf001/main.do?rcpNo=${rceptNo}`;
+  selectedDisclosureUrl.value = `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${rceptNo}`;
   isDisclosureModalVisible.value = true;
 }
 
