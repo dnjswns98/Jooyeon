@@ -48,7 +48,7 @@ public class GameStartService {
                 .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 사용자: " + userId));
 
         // 0) 기존 게임이 있으면 전체 정리 (보유종목 → 차트 → 턴 → 게임)
-        if (gamesRepository.findById(userId).isPresent()) {
+        if (gamesRepository.findByUserId(userId).isPresent()) {
             gameHoldingsRepository.deleteAllByUser(user);   // 보유종목
             gameChartRepository.deleteAllByUserId(userId);  // 차트(턴 FK)
             turnsRepository.deleteAllByUser(user);          // 턴
