@@ -12,6 +12,7 @@ const selectedStockName = computed(() => gameStore.selectedStockName);
 
 const chartData = ref([]);
 const stockDisplayInfo = ref({ price: 0, change: 0, changePercent: 0 });
+const ohlc = ref(null); // Initialize with null
 
 let chart;
 let candlestickSeries;
@@ -19,6 +20,7 @@ let resizeObserver;
 
 const updateChart = (data) => {
   if (!candlestickSeries) return;
+  chartData.value = data;
 
   const formattedData = data.map(d => ({
     time: new Date(d.date + 'T00:00:00Z').getTime() / 1000,
@@ -39,7 +41,8 @@ const updateChart = (data) => {
     change = last.close - prev.close;
     changePercent = prev.close === 0 ? 0 : (change / prev.close) * 100;
   } else if (data.length === 1) {
-    price = data[0].close;
+    const last = data[0];
+    price = last.close;
   }
 
   stockDisplayInfo.value = { price, change, changePercent };
@@ -91,11 +94,19 @@ onMounted(async () => {
     localization: { locale: 'ko-KR', dateFormat: 'MM월 dd일' },
   });
 
-  // Reverted to the original, working method
   candlestickSeries = chart.addSeries(CandlestickSeries, {
     upColor: '#D64545', downColor: '#4575D6',
     borderVisible: false,
     wickUpColor: '#D64545', wickDownColor: '#4575D6',
+  });
+
+  chart.subscribeCrosshairMove(param => {
+    if (param.time && param.seriesData.get(candlestickSeries)) {
+      const data = param.seriesData.get(candlestickSeries);
+      ohlc.value = { open: data.open, high: data.high, low: data.low, close: data.close };
+    } else {
+      ohlc.value = null; // Set to null when mouse is off the chart
+    }
   });
 
   resizeObserver = new ResizeObserver(entries => {
@@ -124,7 +135,14 @@ const formatPrice = (price) => price.toLocaleString();
       <div class="stock-title">
         <span class="name">{{ selectedStockName }}</span>
         <span class="id">{{ selectedStockCode }}</span>
+        <div class="stock-ohlc" v-if="ohlc">
+          <div class="ohlc-item"><span class="label">시</span> {{ formatPrice(ohlc.open) }}</div>
+          <div class="ohlc-item"><span class="label">고</span> {{ formatPrice(ohlc.high) }}</div>
+          <div class="ohlc-item"><span class="label">저</span> {{ formatPrice(ohlc.low) }}</div>
+          <div class="ohlc-item"><span class="label">종</span> {{ formatPrice(ohlc.close) }}</div>
+        </div>
       </div>
+
       <div class="stock-price">
         <span class="price">{{ formatPrice(stockDisplayInfo.price) }}원</span>
         <span :class="['change', stockDisplayInfo.change >= 0 ? 'positive' : 'negative']">
@@ -162,6 +180,23 @@ const formatPrice = (price) => price.toLocaleString();
 .stock-title { display: flex; align-items: baseline; gap: 8px; }
 .name { font-size: 24px; font-weight: 700; color: #242930; }
 .id { font-size: 14px; color: #8C9199; }
+
+.stock-ohlc {
+    display: flex;
+    gap: 16px;
+    font-size: 14px;
+    color: #5E6165;
+}
+.ohlc-item {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+}
+.ohlc-item .label {
+    font-weight: 700;
+    color: #242930;
+}
+
 .stock-price { display: flex; align-items: baseline; gap: 8px; }
 .price { font-size: 24px; font-weight: 700; color: #242930; }
 
