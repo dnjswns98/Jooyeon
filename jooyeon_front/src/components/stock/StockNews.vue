@@ -32,15 +32,12 @@
     <div v-else-if="selectedTab === 'disclosure'">
       <div v-if="disclosures.length === 0" class="no-results">해당 종목의 공시 정보가 없습니다.</div>
       <div v-else class="disclosure-list">
-        <div v-for="disclosure in disclosures" :key="disclosure.rcept_no" class="disclosure-item">
+        <div v-for="disclosure in disclosures" :key="disclosure.rcept_no" class="disclosure-item" @click="openDisclosureModal(disclosure.rcept_no)">
           <div class="item-header">
             <h4 class="item-title">{{ disclosure.report_nm }}</h4>
             <span class="item-date">{{ disclosure.rcept_dt }}</span>
           </div>
           <p class="item-corp">{{ disclosure.corp_name }}</p>
-          <a :href="`http://dart.fss.or.kr/dsaf001/main.do?rcpNo=${disclosure.rcept_no}`" target="_blank" class="view-link">
-            상세보기
-          </a>
         </div>
         <button v-if="hasMoreDisclosures" @click="loadMoreDisclosures" :disabled="loading" class="load-more-button">
           더 보기
@@ -49,6 +46,7 @@
     </div>
 
     <NewsModal :visible="isModalVisible" :url="selectedNewsUrl" @close="closeNewsModal" />
+    <DisclosureModal :visible="isDisclosureModalVisible" :url="selectedDisclosureUrl" @close="closeDisclosureModal" />
   </div>
 </template>
 
@@ -57,6 +55,7 @@ import { ref, watch } from 'vue';
 import { searchNews } from '@/api/stock/newsApi';
 import { fetchDisclosures } from '@/api/stock/disclosureApi'; // Import disclosure API
 import NewsModal from './NewsModal.vue';
+import DisclosureModal from './DisclosureModal.vue';
 
 const props = defineProps({
   stockCode: {
@@ -75,6 +74,9 @@ const error = ref(null);
 const isModalVisible = ref(false);
 const selectedNewsUrl = ref('');
 
+const isDisclosureModalVisible = ref(false);
+const selectedDisclosureUrl = ref('');
+
 // Disclosure specific state
 const disclosureCurrentPage = ref(1);
 const hasMoreDisclosures = ref(true);
@@ -87,6 +89,16 @@ function openNewsModal(url) {
 function closeNewsModal() {
   isModalVisible.value = false;
   selectedNewsUrl.value = '';
+}
+
+function openDisclosureModal(rceptNo) {
+  selectedDisclosureUrl.value = `http://dart.fss.or.kr/dsaf001/main.do?rcpNo=${rceptNo}`;
+  isDisclosureModalVisible.value = true;
+}
+
+function closeDisclosureModal() {
+  isDisclosureModalVisible.value = false;
+  selectedDisclosureUrl.value = '';
 }
 
 async function fetchNews(code) {
