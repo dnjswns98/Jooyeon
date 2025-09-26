@@ -260,13 +260,9 @@ watch(
     const isPartial  = t === 'partial'  || /(PARTIAL|부분체결)/i.test(m);
     const isCanceled = t === 'canceled' || /(CANCELED|취소)/i.test(m);
 
-    // 매수: "취소" 때만 구매가능금액 갱신 (주문 넣을 때는 handleOrder에서 이미 fetch)
-    if (isBuy && isCanceled) {
+    // FILLED/PARTIAL/CANCELED 모두 갱신
+    if (isFilled || isPartial || isCanceled) {
       debounced('cash', () => accountStore.fetchAccount());
-    }
-
-    // 매도: FILLED/PARTIAL/CANCELED 모두 보유수량 갱신
-    if (isSell && (isFilled || isPartial || isCanceled)) {
       debounced('holding', () => accountStore.fetchHoldings());
     }
 
