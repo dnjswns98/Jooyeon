@@ -108,7 +108,7 @@ const sortKey = ref('date');
 // 가상 스크롤링을 위한 computed (성능 최적화)
 const visibleTrades = computed(() => {
   // 최대 50개만 DOM에 렌더링 (성능 향상)
-  return props.realtimeTrades.slice(0, 5);
+  return props.realtimeTrades.slice(0, 50);
 });
 
 // 일별 데이터
@@ -200,7 +200,7 @@ const getVolumeClass = (side) => {
 
 .table-container {
   width: 100%;
-  max-height: 195px; /* 최대 높이 설정 */
+  max-height: 400px; /* 최대 높이 설정 */
   overflow-y: auto; /* 세로 스크롤 활성화 */
   border: 1px solid #e9ecef;
   border-radius: 8px;
@@ -212,7 +212,6 @@ const getVolumeClass = (side) => {
 
 table {
   width: 100%;
-
   border-collapse: collapse;
   font-size: 14px;
 }
