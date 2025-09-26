@@ -161,7 +161,7 @@ onBeforeUnmount(() => {
   top: calc(68px + 0.5em);
   right: -320px; /* Start off-screen */
   width: 320px;
-  height: calc(100vh - 100px);
+  height: calc(100vh - calc(68px + 0.5em));
   transition: right 0.3s ease-out;
   z-index: 999;
 }
