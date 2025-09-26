@@ -21,11 +21,6 @@
         </div>
 
         <div class="order-book">
-          <!-- 디버그 정보 -->
-          <div v-if="currentTradePrice" style="font-size: 10px; color: #999; padding: 4px; border-bottom: 1px solid #eee;">
-            Trade 현재가: {{ formatNumber(currentTradePrice) }}
-          </div>
-          
           <div
             v-for="ask in reversedAsks"
             :key="ask.price"
