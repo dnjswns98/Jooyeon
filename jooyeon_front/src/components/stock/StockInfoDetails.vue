@@ -54,6 +54,7 @@ watch(() => props.stockId, () => {
   background-color: transparent;
   box-shadow: none;
   margin-top: 0;
+  min-height: 641px;
 }
 
 .sub-tabs {

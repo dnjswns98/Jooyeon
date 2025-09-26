@@ -263,7 +263,7 @@ nav{
   border: 1px solid #E4E5E7;
   border-radius: 8px;
   box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-  z-index: 100;
+  z-index: 1000;
   max-height: 300px;
   overflow-y: auto;
 }

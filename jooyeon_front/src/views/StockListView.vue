@@ -29,11 +29,12 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="stock in stocks" :key="stock.stockCode" class="stock-row" @click="goToStockDetail(stock)">
+              <tr v-for="stock in stockArray" :key="stock.stockCode" class="stock-row" @click="goToStockDetail(stock)">
                 <td class="align-left">
                   <div class="company-info">
                      <div class="avatar-container">
-                       <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/></div>
+                       <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/>
+                     </div>
                     <div>
                       <div class="font-semibold">{{ stock.name }}</div>
                       <div class="text-secondary">{{ stock.stockCode }}</div>
@@ -41,7 +42,7 @@
                   </div>
                 </td>
                 <td class="align-right">
-                  <div class="font-semibold" :key="`price-${stock.stockCode}-${stock.price}`">
+                  <div class="font-semibold">
                     <span v-if="stock.price !== null">₩{{ Number(stock.price).toLocaleString() }}</span>
                     <span v-else class="text-secondary">로딩 중...</span>
                   </div>
@@ -49,8 +50,7 @@
                 <td class="align-right">
                   <div v-if="stock.price !== null" :class="stock.changePercent < 0
                   ? 'text-negative'
-                  : 'text-positive'"
-                    :key="`change-${stock.stockCode}-${stock.changePercent}`">
+                  : 'text-positive'">
                     <div>{{ stock.changePercent }}%</div>
                     <div class="text-sm">{{ Number(stock.change).toLocaleString() }}</div>
                   </div>
@@ -70,7 +70,7 @@
             </tbody>
           </table>
         </div>
-        <div v-if="stocks.length === 0 && !loading" class="no-data">데이터를 불러오는 중...</div>
+        <div v-if="stockArray.length === 0 && !loading" class="no-data">데이터를 불러오는 중...</div>
         <div ref="observerElement" class="observer" v-if="hasMore"></div>
         <div v-if="loading" class="loading-container">
           <div class="spinner"></div>
@@ -83,7 +83,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, watch } from 'vue';
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue';
 import { useRoute,useRouter } from 'vue-router';
 import { useStockListStore } from '@/stores/stockList';
 import { storeToRefs } from 'pinia';
@@ -95,6 +95,8 @@ import { useRecentlyViewedStore } from '@/stores/recentlyViewedStore';
 const stockListStore = useStockListStore();
 const recentlyViewedStore = useRecentlyViewedStore();
 const { stocks, loading, hasMore } = storeToRefs(stockListStore);
+const stockArray = computed(() => Array.from(stocks.value.values()));
+
 const route = useRoute();
 const router = useRouter();
 const observerElement = ref(null);
@@ -123,7 +125,9 @@ onMounted(() => {
     pageSearchKeyword.value = searchQuery;
     stockListStore.resetAndFetch(searchQuery);
   } else {
-    stockListStore.resetAndFetch();
+    if (stockListStore.stocks.size === 0) {
+      stockListStore.resetAndFetch();
+    }
   }
 
   observer = new IntersectionObserver(
@@ -158,6 +162,12 @@ const goToStockDetail = (stock) => {
   recentlyViewedStore.addStock(stock);
   router.push(`/stock/${stock.stockCode}/order`);
 };
+
+function makeIconUrl(code, size = 64) {
+  if (!code) return "";
+  const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
+  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+}
 
 function makeIconUrl(code, size = 64) {
   if (!code) return "";
@@ -355,6 +365,7 @@ function makeIconUrl(code, size = 64) {
 }
 
 .avatar-container {
+.avatar-container {
   width: 38px;
   height: 38px;
   border-radius: 50%;
@@ -366,6 +377,14 @@ function makeIconUrl(code, size = 64) {
   font-weight: 600;
   font-size: 15px;
   border: 1px solid #e0e7ff;
+  overflow: hidden;
+}
+
+.avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
   overflow: hidden;
 }
 

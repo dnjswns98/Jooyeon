@@ -128,8 +128,8 @@ watch(() => props.symbol, loadInitialTick);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
     Ubuntu, Cantarell, "Open Sans", "Helvetica Neue", sans-serif;
   background-color: #ffffff;
-  border-radius: 16px;
-  padding: 24px;
+  border-radius: 16px 16px 0px 0px;
+  padding: 12px 24px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   border: 1px solid #f0f0f0;
 }

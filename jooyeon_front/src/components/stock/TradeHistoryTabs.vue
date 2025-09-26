@@ -250,11 +250,15 @@ onBeforeUnmount(() => {
 .title { margin: 0; font-size: 14px; font-weight: 700; color: #374151; }
 
 /* 제목 아래 탭 영역 */
-.card-body { padding: 12px 16px; }
+.card-body {
+  padding: 12px 16px;
+  max-height: 150px; /* Adjust as needed */
+  overflow-y: auto;
+}
 .tabs-row { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; }
 .tabs { display: inline-flex; gap: 8px; }
 .tabs button {
-  padding: 8px 12px; border: 1px solid #e5e7eb; background: #f8fafc; border-radius: 8px;
+  padding: 4px 7px; border: 1px solid #e5e7eb; background: #f8fafc; border-radius: 8px;
   font-weight: 600; color: #6b7280; cursor: pointer;
 }
 .tabs button.active { background: #fff; color: #111827; border-color: #111827; }

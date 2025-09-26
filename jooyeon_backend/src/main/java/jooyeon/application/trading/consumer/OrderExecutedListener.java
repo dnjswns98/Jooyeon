@@ -36,9 +36,12 @@ public class OrderExecutedListener {
             @Header(KafkaHeaders.RECEIVED_KEY) String key,
             Acknowledgment ack
     ) {
+        log.info("[Kafka][OrderExecutedListener] 수신: tradeId={}, offerId={}, quantity={}, price={}, key={}",
+                msg.tradeId(), msg.offerId(), msg.quantity(), msg.price(), key);
         try {
             settlementService.applyExecution(msg);
             ack.acknowledge();
+            log.info("[Kafka][OrderExecutedListener] 처리 성공: tradeId={}", msg.tradeId());
         } catch (Exception e) {
             log.error("order-executed 처리 실패: tradeId={}, offerId={}, reason={}",
                     msg.tradeId(), msg.offerId(), e.getMessage(), e);

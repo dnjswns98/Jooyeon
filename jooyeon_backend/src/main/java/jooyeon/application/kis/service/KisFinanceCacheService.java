@@ -7,12 +7,21 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
 public class KisFinanceCacheService {
 
     private final StringRedisTemplate redis;
+
+    public String getIfPresent(String type, String stockCode) {
+        return redis.opsForValue().get(key(type, stockCode));
+    }
+
+    public void put(String type, String stockCode, String value, long timeoutSeconds) {
+        redis.opsForValue().set(key(type, stockCode), value, timeoutSeconds, TimeUnit.SECONDS);
+    }
 
     public String getIfToday(String type, String fidDivClsCode, String fidInputIscd) {
         HashOperations<String, String, String> h = redis.opsForHash();
@@ -33,6 +42,10 @@ public class KisFinanceCacheService {
         String k = key(type, fidDivClsCode, fidInputIscd);
         h.put(k, "json", json);
         h.put(k, "date", LocalDate.now().toString());
+    }
+
+    private String key(String type, String stockCode) {
+        return "KIS:QUOTE:" + type + ":" + stockCode;
     }
 
     private String key(String type, String fidDivClsCode, String fidInputIscd) {

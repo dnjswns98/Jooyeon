@@ -10,7 +10,7 @@
 
           <div class="tab-content-wrapper">
             <InfoTabs v-model="selected" />
-            <div class="tab-content">
+            <div class="tab-content" :class="{ 'overflow': selected === 'news' }">
               <div v-if="selected == 'chart'" class="chart-tab-content">
                 <StockChart
                   ref="chartRef"
@@ -42,10 +42,10 @@
           :current-trade-price="stockData.price"
           @initial-orderbook="applyInitialOrderBook"
         />
-       
+
       </div>
 
-      <div>
+      <div class="order-components-section">
          <OrderPanel :stockCode="stockData.stockCode" />
         <MyStockCard v-if="authStore.isLoggedIn" :stockCode="stockData.stockCode" />
                 <TradeHistoryTabs v-if="authStore.isLoggedIn" :stockCode="stockData.stockCode" />
@@ -53,7 +53,6 @@
     </div>
   </div>
 
-  <FooterBar />
 </template>
 
 <script setup>
@@ -598,6 +597,9 @@ watch(
 </script>
 
 <style scoped>
+.overflow{
+  overflow-y: auto !important;
+}
 /* v-cloak: Vue 마운트 전 깜빡임 방지 */
 [v-cloak] {
   display: none;
@@ -645,7 +647,7 @@ watch(
   gap: 10px;
 }
 .stock-container {
-  flex: 2;
+  flex: 3;
   display: flex;
   flex-direction: column;
 }
@@ -656,6 +658,7 @@ watch(
 
 .tab-content-wrapper {
   display: flex;
+  max-height: 700px;
   flex-direction: column;
   gap: 0;
 }
@@ -686,4 +689,5 @@ watch(
   gap: 10px;
   flex: 2;
 }
+
 </style>

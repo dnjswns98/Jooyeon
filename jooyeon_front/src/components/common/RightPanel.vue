@@ -3,7 +3,7 @@
     <div class="panel-header">
       <h3>{{ uiStore.activePanel }}</h3>
     </div>
-    <div class="panel-body">
+    <div class="panel-body" ref="panelBodyRef">
       <!-- Content for '내 투자' -->
       <MyInvestmentPanel v-if="uiStore.activePanel === '내 투자'" />
       <!-- Content for '실시간' -->
@@ -21,12 +21,45 @@
 </template>
 
 <script setup>
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'; // Added ref, onMounted, onUnmounted, nextTick
 import { useUiStore } from '@/stores/ui';
+import { useRealtimeStockStore } from '@/stores/stock/realtimeStockStore'; // Imported realtimeStockStore
+import { storeToRefs } from 'pinia'; // Imported storeToRefs
+
 import MyInvestmentPanel from '@/components/stock/MyInvestmentPanel.vue';
 import RealtimeStockPanel from '@/components/stock/RealtimeStockPanel.vue';
 import RecentlyViewedPanel from '@/components/stock/RecentlyViewedPanel.vue';
 
 const uiStore = useUiStore();
+const realtimeStockStore = useRealtimeStockStore(); // Initialized realtimeStockStore
+const { loading, hasMore } = storeToRefs(realtimeStockStore); // Destructure loading and hasMore
+
+const panelBodyRef = ref(null); // Ref for the panel-body
+
+const handleScroll = () => {
+  const container = panelBodyRef.value;
+  if (container && uiStore.activePanel === '실시간') { // Only load more if RealtimeStockPanel is active
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    if (scrollTop + clientHeight >= scrollHeight - 50 && !loading.value && hasMore.value) {
+      realtimeStockStore.loadMoreStocks();
+    }
+  }
+};
+
+onMounted(() => {
+  // Ensure DOM is updated before attaching scroll listener
+  nextTick(() => {
+    if (panelBodyRef.value) {
+      panelBodyRef.value.addEventListener('scroll', handleScroll);
+    }
+  });
+});
+
+onUnmounted(() => {
+  if (panelBodyRef.value) {
+    panelBodyRef.value.removeEventListener('scroll', handleScroll);
+  }
+});
 </script>
 
 <style scoped>

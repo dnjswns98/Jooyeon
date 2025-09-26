@@ -38,7 +38,7 @@ public class StockController {
     @GetMapping("/")
     public ResponseEntity<Page<StockInfoResponseDto>> getStockList(
             @ParameterObject
-            @PageableDefault(size = 20, sort = "stockCode")
+            @PageableDefault(size = 20, sort = "marketCap")
             Pageable pageable
     ) {
         return ResponseEntity.ok(stockService.getStockList(pageable));

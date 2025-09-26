@@ -23,7 +23,8 @@
         <label class="form-label">주문 가격</label>
         <div v-if="priceType === 'limit'" class="input-group">
           <button @click="changePrice(-priceStep)" class="control-btn">-</button>
-          <input type="text" :value="formattedPrice" readonly class="price-input" />
+          <input type="number" v-model="price" class="price-input" />
+          <span class="unit">원</span>
           <button @click="changePrice(priceStep)" class="control-btn">+</button>
         </div>
         <div v-else class="market-price-display">
@@ -87,7 +88,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { useToastStore } from '@/stores/toast';
 import { placeBuyOrder, placeSellOrder, getOpenOffers, cancelOrder } from '@/api/trading/tradingApi';
@@ -238,6 +239,43 @@ const handleCancelOrder = async (offerId) => {
   }
 };
 
+const timers = { cash: null, holding: null, pending: null };
+const debounced = (key, fn) => {
+  if (timers[key]) clearTimeout(timers[key]);
+  timers[key] = setTimeout(() => { fn(); timers[key] = null; }, 120);
+};
+
+watch(
+  [() => toastStore.isVisible, () => toastStore.type, () => toastStore.message],
+  ([visible, type, msg]) => {
+    if (!visible) return;
+
+    const t = String(type ?? '').toLowerCase(); // success | partial | canceled | open ...
+    const m = String(msg ?? '');
+
+    const isBuy  = /매수|BUY/i.test(m);
+    const isSell = /매도|SELL/i.test(m);
+
+    const isFilled   = t === 'success'  || /(FILLED|완료|체결완료)/i.test(m);
+    const isPartial  = t === 'partial'  || /(PARTIAL|부분체결)/i.test(m);
+    const isCanceled = t === 'canceled' || /(CANCELED|취소)/i.test(m);
+
+    // FILLED/PARTIAL/CANCELED 모두 갱신
+    if (isFilled || isPartial || isCanceled) {
+      debounced('cash', () => accountStore.fetchAccount());
+      debounced('holding', () => accountStore.fetchHoldings());
+    }
+
+    if (activeTab.value === 'pending' && authStore.isLoggedIn && props.stockCode) {
+      debounced('pending', () => fetchOpenOffers());
+    }
+  }
+);
+
+onBeforeUnmount(() => {
+  Object.values(timers).forEach(t => t && clearTimeout(t));
+});
+
 watch(activeTab, (newTab) => {
   if (newTab === 'pending' && authStore.isLoggedIn) {
     fetchOpenOffers();
@@ -257,17 +295,17 @@ onMounted(() => {
   background-color: #fff;
   border: 1px solid #e9ecef;
   border-radius: 16px;
-  padding: 24px;
+  padding: 12px 24px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 .tabs {
   display: flex;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   border-bottom: 1px solid #dee2e6;
 }
 .tabs button {
   flex: 1;
-  padding: 12px;
+  padding: 8px;
   border: none;
   background-color: transparent;
   font-size: 16px;
@@ -286,7 +324,7 @@ onMounted(() => {
   flex-direction: column;
 }
 .form-section {
-  margin-bottom: 24px;
+  margin-bottom: 8px;
 }
 .form-label {
   display: block;
@@ -300,7 +338,7 @@ onMounted(() => {
 }
 .btn-group button {
   flex: 1;
-  padding: 12px;
+  padding: 8px;
   border: 1px solid #dee2e6;
   background-color: #f8f9fa;
   font-size: 15px;
@@ -348,7 +386,7 @@ onMounted(() => {
   background-color: #f8f9fa;
   border: none;
   font-size: 20px;
-  padding: 10px 16px;
+  padding: 6px 16px;
   cursor: pointer;
   color: #495057;
 }
@@ -357,7 +395,7 @@ onMounted(() => {
   border: none;
   text-align: center;
   font-size: 16px;
-  padding: 12px 0;
+  padding: 8px 0;
   width: 100%;
   -moz-appearance: textfield;
 }
@@ -379,7 +417,7 @@ onMounted(() => {
   background: #F7F8FA;
   border: 1px solid #E4E5E7;
   border-radius: 6px;
-  padding: 8px;
+  padding: 6px;
   cursor: pointer;
   transition: background-color .2s;
 }
@@ -399,7 +437,7 @@ input::-webkit-inner-spin-button {
   margin-bottom: 12px;
 }
 .info-row .amount { font-weight: 600; color: #212529; }
-.submit-btn { width: 100%; color: white; border: none; border-radius: 8px; padding: 16px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color .2s; }
+.submit-btn { width: 100%; color: white; border: none; border-radius: 8px; padding: 12px 16px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color .2s; }
 .submit-btn.buy { background-color: #D64545; }
 .submit-btn.buy:hover { background-color: #b83b3b; }
 .submit-btn.sell { background-color: #4575D6; }
@@ -411,5 +449,11 @@ input::-webkit-inner-spin-button {
 .order-info .buy { color: #D64545; font-weight: 600; }
 .order-info .sell { color: #4575D6; font-weight: 600; }
 .cancel-btn { background-color: #f1f3f5; border: 1px solid #dee2e6; color: #495057; font-size: 13px; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+
+.input-group .unit {
+  padding: 0 10px; /* Adjust padding as needed */
+  color: #495057;
+  font-size: 16px;
+}
 </style>
 '''

@@ -1,103 +1,174 @@
 import { defineStore } from 'pinia';
-import { getStockList } from '@/api/stock/stockInfoApi';
+import { getStockList, fetchCurrentPrice } from '@/api/stock/stockInfoApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
 import { client } from '@/lib/ws/wsClientManager';
 import { bus } from '@/lib/ws/ws.js';
 
 export const useRealtimeStockStore = defineStore('realtimeStock', {
   state: () => ({
-    stocks: [],
+    stocks: new Map(),
     loading: false,
+    page: 0,
+    pageSize: 20,
+    hasMore: true,
+    isWebSocketConnected: true,
+    fallbackIntervalId: null,
   }),
   actions: {
-    async fetchRealtimeStocks(stockCodes = []) {
-      console.log('fetchRealtimeStocks started');
-      console.log('stockCodes argument:', stockCodes);
+    init() {
+      this.setupListeners();
+      this.subscribeToUpdates();
+    },
+    
+    async resetAndFetch() {
+      this.$reset();
+      await this.fetchStocks();
+    },
+
+    async loadMoreStocks() {
+      if (this.loading || !this.hasMore) {
+        return;
+      }
+      this.page++;
+      await this.fetchStocks();
+    },
+
+    async fetchStocks() {
       this.loading = true;
       try {
-        let fetchedStocks = [];
-        if (stockCodes.length > 0) {
-          console.log('Fetching individual stocks...');
-          const stockPromises = stockCodes.map(code => getStock(code));
-          const responses = await Promise.all(stockPromises);
-          fetchedStocks = responses.map(data => data.data); // Assuming getStock returns { data: stockObject }
-          console.log('Fetched individual stocks responses:', responses);
-        } else {
-          console.log('Fetching top 10 stocks...');
-          const response = await getStockList(0, 10);
-          fetchedStocks = response.data.content;
-          console.log('Fetched top 10 stocks response:', response);
+        const response = await getStockList(this.page, this.pageSize);
+        const data = response.data;
+
+        if (data.content && data.content.length > 0) {
+          data.content.forEach(stock => {
+            const augmentedStock = {
+              ...stock,
+              price: stock.currentPrice || stock.price || null,
+              change: stock.change || 0,
+              changePercent: stock.changePercent || '0.00',
+              isPositive: (stock.change || 0) >= 0,
+              sparklineData: Array.from({ length: 20 }, () => 50),
+            };
+            this.stocks.set(stock.stockCode, augmentedStock);
+          });
         }
 
-        console.log('Raw fetchedStocks:', fetchedStocks);
-
-        if (fetchedStocks && fetchedStocks.length > 0) {
-          this.stocks = fetchedStocks.map(stock => ({
-            ...stock,
-            price: stock.currentPrice || stock.price || null,
-            change: stock.change || 0,
-            changePercent: stock.changePercent || '0.00',
-            isPositive: (stock.change || 0) >= 0,
-            sparklineData: Array.from({ length: 20 }, () => 50),
-          }));
-          console.log('Updated this.stocks:', this.stocks);
-        } else {
-          console.log('No stocks fetched or fetchedStocks is empty.');
+        if (data.last) {
+          this.hasMore = false;
         }
       } catch (error) {
-        console.error('Error fetching realtime stocks:', error);
+        console.error('Error fetching stocks:', error);
+        this.hasMore = false;
       } finally {
         this.loading = false;
-        console.log('fetchRealtimeStocks finished. Loading set to:', this.loading);
       }
     },
 
     subscribeToUpdates() {
-      const symbols = this.stocks.map(stock => stock.stockCode);
-      if (symbols.length > 0) {
-        client.subscribeRaw(['ticks'], symbols);
-      }
+      client.subscribeRaw(['trades']);
     },
 
     unsubscribeFromUpdates() {
-      const symbols = this.stocks.map(stock => stock.stockCode);
-      if (symbols.length > 0) {
-        client.unsubscribeRaw(['ticks'], symbols);
-      }
+      client.unsubscribeRaw(['trades']);
     },
     
     setupListeners() {
+      this.isWebSocketConnected = client.connected;
+      if (!this.isWebSocketConnected) this.startFallback();
       bus.on('raw', this.handleRawMessage);
+      bus.on('open', this.handleWsOpen);
+      bus.on('close', this.handleWsClose);
     },
 
     teardownListeners() {
       bus.off('raw', this.handleRawMessage);
+      bus.off('open', this.handleWsOpen);
+      bus.off('close', this.handleWsClose);
+      this.stopFallback();
     },
 
     handleRawMessage(buf) {
+      if (!this.isWebSocketConnected) this.handleWsOpen();
+      
       const envelope = tryDecodeEnvelope(buf);
       if (!envelope || !envelope.trade) return;
       
       const trade = envelope.trade;
       if (!trade.symbol) return;
 
-      const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
-      if (stockIndex === -1) return;
+      const existingStock = this.stocks.get(trade.symbol);
+      if (existingStock) {
+        const price = Number(trade.price);
+        if (!Number.isFinite(price)) return;
 
-      const price = Number(trade.price);
-      if (!Number.isFinite(price)) return;
+        const change = Number(trade.change || 0);
+        const changePercent = trade.changePercent || '0.00';
 
-      const change = Number(trade.change || 0);
-      const changePercent = trade.changePercent || '0.00';
+        existingStock.price = price;
+        existingStock.change = change;
+        existingStock.changePercent = changePercent;
+        existingStock.isPositive = change >= 0;
+        existingStock.sparklineData.push(price / 1000);
+        existingStock.sparklineData.shift();
+      }
+    },
 
-      this.stocks[stockIndex] = {
-        ...this.stocks[stockIndex],
-        price: price,
-        change: change,
-        changePercent: changePercent,
-        isPositive: change >= 0,
-        sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
-      };
+    handleWsOpen() {
+      this.isWebSocketConnected = true;
+      this.stopFallback();
+    },
+
+    handleWsClose() {
+      this.isWebSocketConnected = false;
+      this.startFallback();
+    },
+
+    startFallback() {
+      if (this.fallbackIntervalId) return;
+
+      const stockArray = Array.from(this.stocks.values());
+      let currentIndex = 0;
+
+      this.fallbackIntervalId = setInterval(() => {
+        if (this.stocks.size === 0 || this.isWebSocketConnected) {
+          this.stopFallback();
+          return;
+        }
+
+        const batchSize = 18;
+        const endIndex = Math.min(currentIndex + batchSize, stockArray.length);
+        const batch = stockArray.slice(currentIndex, endIndex);
+
+        batch.forEach(async (stock) => {
+          try {
+            const priceStr = await fetchCurrentPrice(stock.stockCode);
+            const price = Number(priceStr);
+            if (!Number.isNaN(price)) {
+              const stockToUpdate = this.stocks.get(stock.stockCode);
+              if (stockToUpdate) {
+                stockToUpdate.price = price;
+              }
+            }
+          } catch (e) {}
+        });
+
+        currentIndex = (endIndex >= stockArray.length) ? 0 : endIndex;
+      }, 1000);
+    },
+
+    stopFallback() {
+      if (this.fallbackIntervalId) {
+        clearInterval(this.fallbackIntervalId);
+        this.fallbackIntervalId = null;
+      }
+    },
+
+    $reset() {
+      this.stocks.clear();
+      this.page = 0;
+      this.loading = false;
+      this.hasMore = true;
+      this.stopFallback();
     },
   },
 });

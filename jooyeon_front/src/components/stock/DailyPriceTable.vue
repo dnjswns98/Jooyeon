@@ -153,7 +153,7 @@ const getVolumeClass = (side) => {
   border: 1px solid #e9ecef;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   padding: 20px;
-  margin: 20px 0px auto;
+  height: 245px;
 }
 
 .card-header {
