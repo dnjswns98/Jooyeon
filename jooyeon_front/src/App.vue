@@ -132,6 +132,7 @@ onBeforeUnmount(() => {
   position: fixed;
   width: calc(100% - 75px);
   top: 0px;
+  z-index: 1000;
 }
 .main-content {
   flex-grow: 1;

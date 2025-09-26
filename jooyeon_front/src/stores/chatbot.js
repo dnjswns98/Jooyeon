@@ -9,7 +9,7 @@ export const useChatbotStore = defineStore('chatbot', {
     currentMessage: '',
     isLoading: false,
     x: window.innerWidth - 670, // Default right position (350px width + 20px right margin)
-    y: window.innerHeight - 520, // Default bottom position (500px height + 20px bottom margin)
+    y: window.innerHeight - 720, // Default bottom position (500px height + 20px bottom margin)
   }),
   actions: {
     setChatbotPosition(newX, newY) {

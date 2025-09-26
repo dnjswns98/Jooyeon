@@ -23,7 +23,8 @@
         <label class="form-label">주문 가격</label>
         <div v-if="priceType === 'limit'" class="input-group">
           <button @click="changePrice(-priceStep)" class="control-btn">-</button>
-          <input type="text" :value="formattedPrice" readonly class="price-input" />
+          <input type="number" v-model="price" class="price-input" />
+          <span class="unit">원</span>
           <button @click="changePrice(priceStep)" class="control-btn">+</button>
         </div>
         <div v-else class="market-price-display">
@@ -411,5 +412,11 @@ input::-webkit-inner-spin-button {
 .order-info .buy { color: #D64545; font-weight: 600; }
 .order-info .sell { color: #4575D6; font-weight: 600; }
 .cancel-btn { background-color: #f1f3f5; border: 1px solid #dee2e6; color: #495057; font-size: 13px; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+
+.input-group .unit {
+  padding: 0 10px; /* Adjust padding as needed */
+  color: #495057;
+  font-size: 16px;
+}
 </style>
 '''
