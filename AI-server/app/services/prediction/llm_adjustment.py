@@ -103,10 +103,13 @@ class LLMAdjustmentService:
             })
 
         instruction = {
-            "task": "뉴스 1개당 가장 관련있는 4개 종목 또는 4개 섹터만 조정하세요.",
+            "task": "뉴스 1개당 가장 관련있는 종목 또는 섹터 4개만 조정하세요.",
             "rules": [
-                "뉴스와 직접 관련된 종목들만 조정 (4개만 조정, -0.3 ~ +0.3 범위)",
-                "관련없는 종목은 0.03으로 설정"
+                "뉴스와 직접 관련된 종목 또는 섹터들만 조정 (4개만 조정, -0.2 ~ +0.2 범위)",
+                "관련없는 종목은 0.03으로 설정",
+                "각 종목별로 서로 다른 일중 변동폭을 설정하여 high-low 스프레드를 다양화",
+                "일부 종목은 큰 변동폭(high-low 차이 3-5%), 일부는 작은 변동폭(1-2%)으로 차별화",
+                "뉴스 민감도가 높은 종목은 변동폭을 크게, 안정적인 종목은 변동폭을 작게 설정"
             ],
             "response_format": {
                 "adjustments": [
@@ -126,8 +129,10 @@ class LLMAdjustmentService:
         }
 
         return (
-            "뉴스 내용을 분석하여 최대 4개의 관련 종목 또는 섹터를 조정하세요.\n"
-            "긍정 뉴스면 +0.05~+0.3, 부정 뉴스면 -0.05~-0.3, 관련없으면 +0.03 or - 0.03\n"
+            "뉴스 내용을 분석하여 종목 또는 섹터 4개만 조정하세요.\n"
+            "긍정 뉴스면 +0.05~+0.2, 부정 뉴스면 -0.05~-0.2, 관련없으면 +0.03 or - 0.03\n"
+            "중요: 각 종목마다 서로 다른 일중 변동폭을 가지도록 high-low 스프레드를 차별화하세요.\n"
+            "변동성이 큰 종목은 3-5% 변동폭, 안정적인 종목은 1-2% 변동폭으로 설정\n"
             "다음 형식으로만 응답하세요:\n"
             '{"adjustments": [{"stock_code": "종목코드", "adjustment_ratio": 조정값}]}\n\n'
             f"분석할 데이터:\n{json.dumps(prompt_payload, ensure_ascii=False)}"
@@ -213,7 +218,7 @@ class LLMAdjustmentService:
                     ratio = float(ratio)
                 except (TypeError, ValueError):
                     ratio = 0.0
-                if not -0.3 <= ratio <= 0.3:
+                if not -0.2 <= ratio <= 0.2:
                     logging.warning(f"조정 비율이 범위를 벗어남: {ratio}, 0으로 설정")
                     ratio = 0.0
                 clean_adjustments.append({
