@@ -7,13 +7,7 @@
     <p>{{ error }}</p>
   </div>
   <div v-else-if="newsDetail" class="news-detail-container">
-    <div class="news-meta">
-        <span class="meta-item">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            {{ formatDate(newsDetail.turnDate) }}
-        </span>
-    </div>
-    <hr class="meta-divider" />
+    
     <p class="news-content">{{ newsDetail.content }}</p>
     
     <div v-if="newsDetail.review" class="review-section">
