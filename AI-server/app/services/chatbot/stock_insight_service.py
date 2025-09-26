@@ -5,7 +5,7 @@ import chromadb
 from chromadb.config import Settings
 from loguru import logger
 from app.core.config import settings
-from app.services.kis.current_price_service import CurrentPriceService
+from app.services.kis import InvestmentOpinionService
 from app.services.chatbot.stock_lookup import stock_lookup
 
 class StockInsightService:
@@ -35,11 +35,11 @@ class StockInsightService:
         )
 
         self.collection_name = settings.CHROMA_STOCK_NEWS_COLLECTION
-        self.current_price_service = CurrentPriceService()
+        self.investment_opinion_service = InvestmentOpinionService()
 
     async def analyze_stock_sentiment(self, stock_name: str, stock_code: Optional[str] = None) -> Dict[str, Any]:
         """
-        뉴스 기반 감정 분석 (현재가 정보 포함하여 분석 정확도 향상)
+        뉴스 기반 감정 분석 (투자의견 정보 포함하여 분석 정확도 향상)
 
         Args:
             stock_name: 종목명
@@ -58,15 +58,15 @@ class StockInsightService:
                 except Exception as e:
                     logger.debug(f"종목 코드 조회 실패: {e}")
 
-            # 병렬로 뉴스와 현재가 정보 수집
+            # 병렬로 뉴스와 투자의견 정보 수집
             news_task = self._get_relevant_news(stock_name, stock_code)
-            price_task = self._get_current_price_info(stock_code) if stock_code else None
+            opinion_task = self._get_investment_opinion_info(stock_code) if stock_code else None
 
-            if price_task:
-                news_data, price_data = await asyncio.gather(news_task, price_task)
+            if opinion_task:
+                news_data, opinion_data = await asyncio.gather(news_task, opinion_task)
             else:
                 news_data = await news_task
-                price_data = None
+                opinion_data = None
 
             if not news_data:
                 return {
@@ -76,8 +76,8 @@ class StockInsightService:
                     "news_count": 0
                 }
 
-            # LLM으로 분석 (현재가 정보 포함하여 더 정확한 감정 분석)
-            analysis_result = await self._analyze_with_enhanced_llm(stock_name, stock_code, news_data, price_data)
+            # LLM으로 분석 (투자의견 정보 포함하여 더 정확한 감정 분석)
+            analysis_result = await self._analyze_with_enhanced_llm(stock_name, stock_code, news_data, opinion_data)
 
             return analysis_result
 
@@ -161,16 +161,16 @@ class StockInsightService:
             logger.error(f"뉴스 검색 실패 ({stock_name}): {e}")
             return []
 
-    async def _get_current_price_info(self, stock_code: str) -> Optional[Dict[str, Any]]:
-        """현재가 정보 조회"""
+    async def _get_investment_opinion_info(self, stock_code: str) -> Optional[Dict[str, Any]]:
+        """투자의견 정보 조회"""
         if not stock_code:
             return None
 
         try:
-            price_data = await self.current_price_service.get_current_price(stock_code)
-            return price_data
+            opinion_data = await self.investment_opinion_service.get_recent_investment_opinions(stock_code)
+            return opinion_data
         except Exception as e:
-            logger.error(f"현재가 정보 조회 실패 ({stock_code}): {e}")
+            logger.error(f"투자의견 정보 조회 실패 ({stock_code}): {e}")
             return None
 
     def _get_change_direction(self, sign: str) -> str:
@@ -214,30 +214,40 @@ class StockInsightService:
 
         return "\n\n".join(news_contents)
 
-    def _format_price_text(self, price_data: Optional[Dict[str, Any]]) -> str:
+    def _format_investment_opinion_text(self, opinion_data: Optional[Dict[str, Any]]) -> str:
         """
-        현재가 데이터를 분석용 텍스트로 포맷팅
+        투자의견 데이터를 분석용 텍스트로 포맷팅
 
         Args:
-            price_data: 현재가 데이터
+            opinion_data: 투자의견 데이터
 
         Returns:
-            str: 포맷팅된 현재가 텍스트
+            str: 포맷팅된 투자의견 텍스트
         """
-        if not price_data:
-            return "현재가 정보가 없습니다."
+        if not opinion_data or not opinion_data.get("opinions"):
+            return "투자의견 정보가 없습니다."
 
-        change_direction = self._get_change_direction(price_data.get("change_sign", "3"))
-        return f"""
-현재가: {price_data.get('current_price'):,}원
-전일대비: {change_direction} {abs(price_data.get('change_amount', 0)):,}원 ({price_data.get('change_rate', 0):+.2f}%)
-거래량: {price_data.get('volume', 0):,}주
-시가총액: {price_data.get('market_cap', 0):,}원
-PER: {price_data.get('per', 0):.1f}, PBR: {price_data.get('pbr', 0):.1f}
-일일 변동폭: {price_data.get('low_price', 0):,}원 ~ {price_data.get('high_price', 0):,}원
+        opinions = opinion_data["opinions"][:5]  # 최근 5개만 사용
+        opinion_texts = []
+
+        for opinion in opinions:
+            date = opinion.get("stck_bsop_date", "")
+            if len(date) == 8:  # YYYYMMDD 형식
+                formatted_date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
+            else:
+                formatted_date = date
+
+            opinion_text = f"""
+[{formatted_date}] {opinion.get('mbcr_name', '증권사')}
+- 투자의견: {opinion.get('invt_opnn', '')} (이전: {opinion.get('rgbf_invt_opnn', '')})
+- 목표가격: {opinion.get('hts_goal_prc', '0')}원
+- 전일종가: {opinion.get('stck_prdy_clpr', '0')}원
 """
+            opinion_texts.append(opinion_text.strip())
 
-    def _create_analysis_prompt(self, stock_name: str, stock_code: Optional[str], news_text: str, price_text: str, news_count: int) -> str:
+        return "\n\n".join(opinion_texts)
+
+    def _create_analysis_prompt(self, stock_name: str, stock_code: Optional[str], news_text: str, opinion_text: str, news_count: int) -> str:
         """
         LLM 분석용 프롬프트 생성
 
@@ -245,7 +255,7 @@ PER: {price_data.get('per', 0):.1f}, PBR: {price_data.get('pbr', 0):.1f}
             stock_name: 종목명
             stock_code: 종목코드
             news_text: 뉴스 텍스트
-            price_text: 현재가 텍스트
+            opinion_text: 투자의견 텍스트
             news_count: 뉴스 개수
 
         Returns:
@@ -257,30 +267,30 @@ PER: {price_data.get('per', 0):.1f}, PBR: {price_data.get('pbr', 0):.1f}
 === 뉴스 분석 정보 ===
 {news_text}
 
-=== 현재가 및 시장 정보 ===
-{price_text}
+=== 투자의견 및 목표가 정보 ===
+{opinion_text}
 
 === 분석 요청 ===
-위 뉴스와 현재가 정보를 종합하여 다음 JSON 형식으로 감정 분석 결과를 제공하세요:
+위 뉴스와 투자의견 정보를 종합하여 다음 JSON 형식으로 감정 분석 결과를 제공하세요:
 
 {{
     "sentiment": "positive|negative|neutral",
     "confidence": 0.0-1.0,
-    "reason": "뉴스와 현재가를 종합한 분석 근거를 한국어로 3-4문장",
+    "reason": "뉴스와 투자의견을 종합한 분석 근거를 한국어로 3-4문장",
     "key_factors": ["주요", "영향", "요인", "목록"],
     "news_count": {news_count}
 }}
 
 분석 지침:
-1. sentiment: 뉴스 감정과 현재가 흐름을 종합한 감정 분석
-   - positive: 긍정적 뉴스 + 상승 추세 또는 긍정적 뉴스가 우세
-   - negative: 부정적 뉴스 + 하락 추세 또는 부정적 뉴스가 우세
+1. sentiment: 뉴스 감정과 전문가 투자의견을 종합한 감정 분석
+   - positive: 긍정적 뉴스 + 매수/상향 의견 또는 높은 목표가
+   - negative: 부정적 뉴스 + 매도/하향 의견 또는 낮은 목표가
    - neutral: 중립적이거나 긍정/부정 요인이 상쇄
-2. reason: 뉴스 내용과 현재가 동향을 모두 고려한 종합적 근거
-3. key_factors: 뉴스에서 언급된 주요 요인들
-4. confidence: 뉴스 품질, 현재가 신뢰성, 일관성을 고려한 확신도
+2. reason: 뉴스 내용과 전문가 투자의견을 모두 고려한 종합적 근거
+3. key_factors: 뉴스와 투자의견에서 언급된 주요 요인들
+4. confidence: 뉴스 품질, 투자의견 일관성, 목표가 합리성을 고려한 확신도
 5. 자연스럽고 전문적인 분석 결과 제공 - 불필요한 한정 표현이나 면책 문구 없이 명확한 결론 제시
-**주의사항**: 현재가 정보가 있을 경우 뉴스와의 일치성도 고려하여 분석하세요.
+**주의사항**: 투자의견 정보가 있을 경우 뉴스와의 일치성 및 목표가 수준도 고려하여 분석하세요.
 """
 
     def _parse_llm_response(self, result_text: str) -> Dict[str, Any]:
@@ -304,23 +314,23 @@ PER: {price_data.get('per', 0):.1f}, PBR: {price_data.get('pbr', 0):.1f}
 
         return json.loads(result_text)
 
-    async def _analyze_with_enhanced_llm(self, stock_name: str, stock_code: Optional[str], news_data: List[Dict[str, Any]], price_data: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    async def _analyze_with_enhanced_llm(self, stock_name: str, stock_code: Optional[str], news_data: List[Dict[str, Any]], opinion_data: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         """
-        뉴스와 현재가 정보를 종합한 LLM 감정 분석 수행
+        뉴스와 투자의견 정보를 종합한 LLM 감정 분석 수행
 
         Args:
             stock_name: 종목명
             stock_code: 종목코드
             news_data: 뉴스 데이터 목록
-            price_data: 현재가 데이터
+            opinion_data: 투자의견 데이터
 
         Returns:
             Dict: 감정 분석 결과
         """
         # 단계별로 데이터 포맷팅
         news_text = self._format_news_content(news_data)
-        price_text = self._format_price_text(price_data)
-        prompt = self._create_analysis_prompt(stock_name, stock_code, news_text, price_text, len(news_data))
+        opinion_text = self._format_investment_opinion_text(opinion_data)
+        prompt = self._create_analysis_prompt(stock_name, stock_code, news_text, opinion_text, len(news_data))
 
         try:
             # LLM API 호출

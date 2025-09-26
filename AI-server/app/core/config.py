@@ -103,6 +103,7 @@ class Settings(BaseSettings):
     KIS_BASE_URL: str = "https://openapi.koreainvestment.com:9443"
     KIS_TOKEN_URL: str = "/oauth2/tokenP"
     KIS_CURRENT_PRICE_URL: str = "/uapi/domestic-stock/v1/quotations/inquire-price"
+    KIS_INVESTMENT_OPINION_URL: str = "/uapi/domestic-stock/v1/quotations/invest-opinion"
 
     # KIS 테스트 및 상수 설정
     KIS_TEST_STOCK_CODE: str = "005930"  # 삼성전자 (토큰 유효성 검증용)
