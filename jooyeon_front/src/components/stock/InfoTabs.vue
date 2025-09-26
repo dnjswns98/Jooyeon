@@ -48,7 +48,7 @@ function onSelect(value) {
   align-items: center;
   background-color: #ffffff;
   border: 1px solid #E4E5E7;
-  border-radius: 12px;
+  border-radius: 0px 0px 12px 12px ;
   padding: 0;
   margin-bottom: 10px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);

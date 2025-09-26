@@ -257,17 +257,17 @@ onMounted(() => {
   background-color: #fff;
   border: 1px solid #e9ecef;
   border-radius: 16px;
-  padding: 24px;
+  padding: 12px 24px;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 .tabs {
   display: flex;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   border-bottom: 1px solid #dee2e6;
 }
 .tabs button {
   flex: 1;
-  padding: 12px;
+  padding: 8px;
   border: none;
   background-color: transparent;
   font-size: 16px;
@@ -286,7 +286,7 @@ onMounted(() => {
   flex-direction: column;
 }
 .form-section {
-  margin-bottom: 24px;
+  margin-bottom: 8px;
 }
 .form-label {
   display: block;
@@ -300,7 +300,7 @@ onMounted(() => {
 }
 .btn-group button {
   flex: 1;
-  padding: 12px;
+  padding: 8px;
   border: 1px solid #dee2e6;
   background-color: #f8f9fa;
   font-size: 15px;
@@ -348,7 +348,7 @@ onMounted(() => {
   background-color: #f8f9fa;
   border: none;
   font-size: 20px;
-  padding: 10px 16px;
+  padding: 6px 16px;
   cursor: pointer;
   color: #495057;
 }
@@ -357,7 +357,7 @@ onMounted(() => {
   border: none;
   text-align: center;
   font-size: 16px;
-  padding: 12px 0;
+  padding: 8px 0;
   width: 100%;
   -moz-appearance: textfield;
 }
@@ -379,7 +379,7 @@ onMounted(() => {
   background: #F7F8FA;
   border: 1px solid #E4E5E7;
   border-radius: 6px;
-  padding: 8px;
+  padding: 6px;
   cursor: pointer;
   transition: background-color .2s;
 }
@@ -399,7 +399,7 @@ input::-webkit-inner-spin-button {
   margin-bottom: 12px;
 }
 .info-row .amount { font-weight: 600; color: #212529; }
-.submit-btn { width: 100%; color: white; border: none; border-radius: 8px; padding: 16px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color .2s; }
+.submit-btn { width: 100%; color: white; border: none; border-radius: 8px; padding: 12px 16px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background-color .2s; }
 .submit-btn.buy { background-color: #D64545; }
 .submit-btn.buy:hover { background-color: #b83b3b; }
 .submit-btn.sell { background-color: #4575D6; }

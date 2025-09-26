@@ -42,10 +42,10 @@
           :current-trade-price="stockData.price"
           @initial-orderbook="applyInitialOrderBook"
         />
-       
+
       </div>
 
-      <div>
+      <div class="order-components-section">
          <OrderPanel :stockCode="stockData.stockCode" />
         <MyStockCard v-if="authStore.isLoggedIn" :stockCode="stockData.stockCode" />
                 <TradeHistoryTabs v-if="authStore.isLoggedIn" :stockCode="stockData.stockCode" />
@@ -53,7 +53,6 @@
     </div>
   </div>
 
-  <FooterBar />
 </template>
 
 <script setup>
@@ -636,6 +635,7 @@ watch(
 
 .tab-content-wrapper {
   display: flex;
+  max-height: 700px;
   flex-direction: column;
   gap: 0;
 }
@@ -666,4 +666,5 @@ watch(
   gap: 10px;
   flex: 2;
 }
+
 </style>

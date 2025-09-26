@@ -495,7 +495,7 @@ onMounted(() => {
       priceFormat:{ type:'price', precision:0, minMove:1 } }, 0)
   vol = chart.addSeries(HistogramSeries, { priceFormat:{ type:'volume' } }, 1)
 
-  const panes = chart.panes(); if (panes[1]) panes[1].setHeight(160)
+  const panes = chart.panes(); if (panes[1]) panes[1].setHeight(60)
 
   const ro = new ResizeObserver(resize)
   ro.observe(wrap.value); chart._ro = ro; resize()
@@ -539,11 +539,11 @@ defineExpose({
 <style scoped>
 .chart-card {
   width: 100%;
-  height: 560px;
+  height: 350px;
   background: #FFFFFF;
   border: none;
   border-radius: 0;
-  padding: 24px;
+  padding: 12px 24px;
   font-family: "Noto Sans KR", sans-serif;
   box-shadow: none;
   box-sizing: border-box;
