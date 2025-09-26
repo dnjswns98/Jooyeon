@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
 }
 .right-panel-container {
   position: fixed;
-  top: 105px;
+  top: calc(68px + 0.5em);
   right: -320px; /* Start off-screen */
   width: 320px;
   height: calc(100vh - 100px);

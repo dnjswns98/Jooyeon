@@ -17,23 +17,6 @@ const selectedNews = ref(null);
 
 const currentTurnDate = computed(() => gameStore.currentTurnDate);
 
-const modalTitle = computed(() => {
-    if (!selectedNews.value) return '';
-    const tag = getTagInfo(selectedNews.value.status).text;
-    return `[${tag}] ${selectedNews.value.title}`;
-});
-
-const handleBuyNews = async (newsId) => {
-  try {
-    await buyNews(newsId);
-    toastStore.showToast('뉴스를 구매했습니다.', 'success');
-    // Refetch both news and portfolio data from the store
-    await Promise.all([gameStore.fetchNewsArchive(), gameStore.fetchPortfolioData()]);
-  } catch (error) {
-    toastStore.showToast(error.response?.data?.message || '뉴스 구매에 실패했습니다.', 'error');
-  }
-};
-
 const showNewsDetail = (news) => {
   if (!news.title) return;
   selectedNews.value = news;
@@ -82,11 +65,12 @@ onMounted(() => gameStore.fetchNewsArchive());
           </span>
           <p class="news-title">{{ news.title }}</p>
           <span class="news-date">{{ formatDate(news.turnDate) }}</span>
+          <button @click.stop="showNewsDetail(news)" class="details-button">내용 보기</button>
         </template>
         <template v-else>
             <span class="news-tag tag-paid">유료</span>
             <p class="news-title">유료 기사입니다. 내용을 확인하려면 구매하세요.</p>
-            <button @click.stop="handleBuyNews(news.newsId)" class="buy-button">
+            <button @click.stop="gameStore.promptSingleNewsPurchase(news)" class="buy-button">
                 {{ news.price.toLocaleString() }}원 보기
             </button>
         </template>
@@ -97,7 +81,15 @@ onMounted(() => gameStore.fetchNewsArchive());
 
   <Modal :show="isModalVisible" @close="closeModal">
     <template #header>
-      <h3>{{ modalTitle }}</h3>
+        <div v-if="selectedNews" class="modal-title-container">
+            <div :class="['news-tag', 'header-tag', getTagInfo(selectedNews.status).class]">
+                <svg v-if="selectedNews.status === 'POSITIVE'" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>
+                <svg v-else-if="selectedNews.status === 'NEGATIVE'" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>
+                <svg v-else xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>{{ getTagInfo(selectedNews.status).text }}</span>
+            </div>
+            <h3 class="modal-title-text">{{ selectedNews.title }}</h3>
+        </div>
     </template>
     <template #body>
       <NewsDetail v-if="selectedNews" :news-id="selectedNews.newsId" />
@@ -159,6 +151,27 @@ onMounted(() => gameStore.fetchNewsArchive());
   white-space: nowrap;
 }
 
+.header-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.modal-title-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.modal-title-text {
+    font-size: 20px;
+    font-weight: 700;
+    color: #242930;
+}
+
 .tag-positive { background-color: #E6F6ED; color: #008D52; }
 .tag-negative { background-color: #FEE7E7; color: #D64545; }
 .tag-neutral { background-color: #ECEFF1; color: #5E6165; }
@@ -194,6 +207,23 @@ onMounted(() => gameStore.fetchNewsArchive());
 
 .buy-button:hover {
     background-color: #357abd;
+}
+
+.details-button {
+    background-color: #6b7280;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.2s;
+}
+
+.details-button:hover {
+    background-color: #4b5563;
 }
 
 .news-list::-webkit-scrollbar { width: 6px; }

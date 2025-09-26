@@ -47,8 +47,8 @@
 
       <div>
          <OrderPanel :stockCode="stockData.stockCode" />
-        <MyStockCard :stockCode="stockData.stockCode" />
-                <TradeHistoryTabs :stockCode="stockData.stockCode" />
+        <MyStockCard v-if="authStore.isLoggedIn" :stockCode="stockData.stockCode" />
+                <TradeHistoryTabs v-if="authStore.isLoggedIn" :stockCode="stockData.stockCode" />
       </div>
     </div>
   </div>
@@ -77,9 +77,11 @@ import StockNews from "@/components/stock/StockNews.vue";
 import StockInfoDetails from "@/components/stock/StockInfoDetails.vue";
 import MyStockCard from "@/components/stock/MyStockCard.vue";
 import TradeHistoryTabs from "@/components/stock/TradeHistoryTabs.vue";
+import { useAuthStore } from "@/stores/auth.js";
 
 const chartRef = ref(null);
 const selected = ref("chart");
+const authStore = useAuthStore();
 
 // ✅ 아이콘 URL 생성기
 function makeIconUrl(code, size = 50) {
