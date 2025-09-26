@@ -32,7 +32,8 @@
               <tr v-for="stock in stocks" :key="stock.stockCode" class="stock-row" @click="goToStockDetail(stock)">
                 <td class="align-left">
                   <div class="company-info">
-                    <div class="avatar">{{ stock.name.charAt(0) }}</div>
+                     <div class="avatar-container">
+                       <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/></div>
                     <div>
                       <div class="font-semibold">{{ stock.name }}</div>
                       <div class="text-secondary">{{ stock.stockCode }}</div>
@@ -157,6 +158,12 @@ const goToStockDetail = (stock) => {
   recentlyViewedStore.addStock(stock);
   router.push(`/stock/${stock.stockCode}/order`);
 };
+
+function makeIconUrl(code, size = 64) {
+  if (!code) return "";
+  const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
+  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+}
 
 </script>
 
@@ -347,7 +354,7 @@ const goToStockDetail = (stock) => {
   gap: 16px;
 }
 
-.avatar {
+.avatar-container {
   width: 38px;
   height: 38px;
   border-radius: 50%;
@@ -359,6 +366,14 @@ const goToStockDetail = (stock) => {
   font-weight: 600;
   font-size: 15px;
   border: 1px solid #e0e7ff;
+  overflow: hidden;
+}
+
+.avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
 }
 
 .trade-button {

@@ -17,11 +17,12 @@ const descriptor = {
             price: { type: 'int64', id: 3 },
             volume: { type: 'int64', id: 4 },
             side: { type: 'string', id: 5 },
-            changePercent: { type: 'string', id: 6 },
-            change: { type: 'int64', id: 7 },
-            acmlVol: { type: 'int64', id: 8 },
-            acmlTrPbmn: { type: 'int64', id: 9 },
-            cttr: { type: 'string', id: 10 }
+            prdyVrssSign: { type: 'string', id: 6 },
+            changePercent: { type: 'string', id: 7 },
+            change: { type: 'int64', id: 8 },
+            acmlVol: { type: 'int64', id: 9 },
+            acmlTrPbmn: { type: 'int64', id: 10 },
+            cttr: { type: 'string', id: 11 }
 
           }
         },
