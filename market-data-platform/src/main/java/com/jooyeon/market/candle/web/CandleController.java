@@ -225,15 +225,22 @@ public class CandleController {
 
     /**
      * TF별 기본 조회 시작일 계산
-     * - 분/시/일/주: 최근 90일
+     * - 1분: 최근 7일
+     * - 5분~60분: 최근 30일
+     * - 일(D): 최근 2년
+     * - 주(W): 최근 5년
      * - 월(M): 최근 20년
      * - 년(Y): 최근 100년
      */
     private static LocalDate defaultFromDateFor(String chartType, LocalDate toDate) {
         return switch (chartType) {
-            case "M" -> toDate.minusYears(1);
-            case "Y" -> toDate.minusYears(10);
-            default -> toDate.minusDays(90);
+            case "1m" -> toDate.minusDays(1);      // 1분: 7일치
+            case "5m", "15m", "30m", "60m" -> toDate.minusDays(7);  // 5분~60분: 30일치
+            case "D" -> toDate.minusMonths(6);      // 일: 2년치
+            case "W" -> toDate.minusYears(1);      // 주: 5년치
+            case "M" -> toDate.minusYears(5);     // 월: 20년치
+            case "Y" -> toDate.minusYears(30);    // 년: 100년치
+            default -> toDate.minusDays(1);       // 기타: 30일치
         };
     }
 

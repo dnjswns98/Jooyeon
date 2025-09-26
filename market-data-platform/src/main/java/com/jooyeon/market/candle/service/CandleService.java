@@ -60,8 +60,8 @@ public class CandleService {
     public List<CandleDto> loadPageBack(String symbol, String tf,
                                         long toExclusiveMs, int count, boolean includePartial) {
         final long tfMs = timeframeToMillis(tf);
-        // 여유 버퍼(휴장일 보정): count * 3배 범위(최소 90개 분량)
-        final int oversample = Math.max(count * 3, 90);
+        // TF별 여유 버퍼(휴장/누락 보정): 분/D/W/M/Y 각각 다르게 설정
+        final int oversample = computeOversample(count, tf);
         final long span = Math.max(tfMs * oversample, tfMs); // 최소 1틱 이상
         final long fromMs = Math.max(0L, toExclusiveMs - span);
 
@@ -79,6 +79,31 @@ public class CandleService {
         int n = filtered.size();
         if (n <= count) return filtered;
         return filtered.subList(n - count, n); // 뒤에서 count개
+    }
+
+    private static int computeOversample(int count, String tf) {
+        if (tf == null) return Math.max(count * 3, 90);
+        String t = tf.trim();
+        // 대문자/소문자 혼용 대비
+        switch (t) {
+            case "1m": case "5m": case "15m": case "30m": case "60m":
+                // 분봉: 장중 공백/휴장 보정 필요, 기본 ×3
+                return Math.max(count * 3, 120);
+            case "D": case "1d": case "1D":
+                // 일봉: 휴일 보정, ×3 유지
+                return Math.max(count * 3, 120);
+            case "W": case "1w": case "1W":
+                // 주봉: ×2면 충분
+                return Math.max(count * 2, 60);
+            case "M": case "1mo": case "1MO": case "M1":
+                // 월봉: 결측 적음, ×2로 축소
+                return Math.max(count * 2, 48);
+            case "Y": case "1y": case "1Y":
+                // 연봉: 매우 드문 결측, ×1.5
+                return Math.max((int)Math.ceil(count * 1.5), 24);
+            default:
+                return Math.max(count * 3, 90);
+        }
     }
 
     public void scanPageBackNdjson(String symbol, String tf,
