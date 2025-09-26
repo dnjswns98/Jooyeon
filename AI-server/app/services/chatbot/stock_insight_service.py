@@ -6,6 +6,7 @@ from chromadb.config import Settings
 from loguru import logger
 from app.core.config import settings
 from app.services.kis import InvestmentOpinionService
+from app.services.kis.models import InvestmentOpinionInfo
 from app.services.chatbot.stock_lookup import stock_lookup
 
 class StockInsightService:
@@ -214,7 +215,7 @@ class StockInsightService:
 
         return "\n\n".join(news_contents)
 
-    def _format_investment_opinion_text(self, opinion_data: Optional[Dict[str, Any]]) -> str:
+    def _format_investment_opinion_text(self, opinion_data: Optional[InvestmentOpinionInfo]) -> str:
         """
         투자의견 데이터를 분석용 텍스트로 포맷팅
 
@@ -224,24 +225,24 @@ class StockInsightService:
         Returns:
             str: 포맷팅된 투자의견 텍스트
         """
-        if not opinion_data or not opinion_data.get("opinions"):
+        if not opinion_data or not opinion_data.opinions:
             return "투자의견 정보가 없습니다."
 
-        opinions = opinion_data["opinions"][:5]  # 최근 5개만 사용
+        opinions = opinion_data.opinions[:5]  # 최근 5개만 사용
         opinion_texts = []
 
         for opinion in opinions:
-            date = opinion.get("stck_bsop_date", "")
+            date = opinion.stck_bsop_date
             if len(date) == 8:  # YYYYMMDD 형식
                 formatted_date = f"{date[:4]}-{date[4:6]}-{date[6:]}"
             else:
                 formatted_date = date
 
             opinion_text = f"""
-[{formatted_date}] {opinion.get('mbcr_name', '증권사')}
-- 투자의견: {opinion.get('invt_opnn', '')} (이전: {opinion.get('rgbf_invt_opnn', '')})
-- 목표가격: {opinion.get('hts_goal_prc', '0')}원
-- 전일종가: {opinion.get('stck_prdy_clpr', '0')}원
+[{formatted_date}] {opinion.mbcr_name or '증권사'}
+- 투자의견: {opinion.invt_opnn} (이전: {opinion.rgbf_invt_opnn})
+- 목표가격: {opinion.hts_goal_prc or '0'}원
+- 전일종가: {opinion.stck_prdy_clpr or '0'}원
 """
             opinion_texts.append(opinion_text.strip())
 
