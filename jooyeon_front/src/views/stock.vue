@@ -140,6 +140,8 @@ const status = ref("disconnected");
 // === Orderbook state ===
 const orderbookData = ref(null);
 let obFrame = null;
+// 체결강도 지속 유지를 위한 마지막 값 저장
+const lastTradingIntensity = ref(0);
 
 // === Realtime trades state ===
 const realtimeTrades = ref([]);
@@ -207,7 +209,9 @@ function normalizeOrderbook(msg) {
     bids: bids.slice(0, topN),
     totalAskVolume: asks.reduce((s, v) => s + Number(v.volume ?? 0), 0),
     totalBidVolume: bids.reduce((s, v) => s + Number(v.volume ?? 0), 0),
-    tradingIntensity: Number(msg.tradingIntensity ?? msg.ti ?? 0),
+    tradingIntensity: Number(
+      msg.tradingIntensity ?? msg.ti ?? lastTradingIntensity.value ?? 0
+    ),
     recentTrades: (msg.recentTrades || msg.trades || [])
       .slice(-10)
       .map((t) => ({
@@ -365,6 +369,15 @@ function handleTick(m) {
   // 전일대비 부호 갱신
   if (m.prdyVrssSign != null) {
     stockData.value.prdyVrssSign = m.prdyVrssSign;
+  }
+
+  // 체결 강도(cttr) → 호가 패널 표시값으로 반영
+  if (m.cttr != null) {
+    const ti = Number(m.cttr)
+    if (Number.isFinite(ti) && orderbookData.value) {
+      orderbookData.value.tradingIntensity = ti
+    }
+    if (Number.isFinite(ti)) lastTradingIntensity.value = ti
   }
 
   // 실시간 체결 내역 추가 (실제 거래만)
