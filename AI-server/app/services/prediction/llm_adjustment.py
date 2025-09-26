@@ -153,6 +153,8 @@ class LLMAdjustmentService:
 
         def _sync_call():
             try:
+                logging.info(f"Claude API 호출 시작 - 모델: {self.model_name}")
+
                 response = self.client.messages.create(
                     model=self.model_name,
                     max_tokens=1024,
@@ -164,50 +166,88 @@ class LLMAdjustmentService:
                     ]
                 )
 
-                if response.content and len(response.content) > 0:
-                    message_content = response.content[0].text
-                    if message_content:
-                        logging.debug(f"Claude 원본 응답: {message_content}")
+                logging.info(f"Claude API 응답 받음 - 상태: 성공")
 
-                        # JSON 코드블록 제거 처리
-                        content = message_content.strip()
-                        if content.startswith("```"):
-                            lines = content.split("\n")
-                            if len(lines) > 2:
-                                content = "\n".join(lines[1:-1])
-                            content = content.replace("```json", "").replace("```", "").strip()
+                # 응답 구조 검증
+                if not response:
+                    logging.error("Claude 응답 객체가 None")
+                    return '{"adjustments": []}'
 
-                        return content
+                if not hasattr(response, 'content') or not response.content:
+                    logging.error("Claude 응답에 content가 없음")
+                    return '{"adjustments": []}'
 
-                logging.warning("Claude 응답이 비어있음")
-                return '{"adjustments": []}'
+                if len(response.content) == 0:
+                    logging.error("Claude 응답 content가 비어있음")
+                    return '{"adjustments": []}'
+
+                # 첫 번째 콘텐츠 블록 검증
+                first_content = response.content[0]
+                if not hasattr(first_content, 'text') or not first_content.text:
+                    logging.error("Claude 응답 첫 번째 블록에 text가 없음")
+                    return '{"adjustments": []}'
+
+                message_content = first_content.text
+                logging.info(f"Claude 원본 응답 길이: {len(message_content)}")
+                logging.debug(f"Claude 원본 응답: {message_content[:500]}")
+
+                # 최소한의 전처리만 수행 (상세한 처리는 _clean_response_for_json에서)
+                content = message_content.strip()
+
+                if not content:
+                    logging.error("Claude 응답이 공백만 포함")
+                    return '{"adjustments": []}'
+
+                return content
 
             except Exception as e:
-                logging.error(f"Claude 모델 호출 실패 - 모델: {self.model_name}, 오류: {e}")
+                logging.error(f"Claude 모델 호출 실패 - 모델: {self.model_name}, 오류: {str(e)}, 타입: {type(e).__name__}")
                 return '{"adjustments": []}'
 
-        response = await loop.run_in_executor(None, _sync_call)
-        return response
+        try:
+            response = await loop.run_in_executor(None, _sync_call)
+            logging.info(f"Claude API 호출 완료 - 응답 길이: {len(response) if response else 0}")
+            return response
+        except Exception as e:
+            logging.error(f"Claude 비동기 호출 실패: {str(e)}, 타입: {type(e).__name__}")
+            return '{"adjustments": []}'
     
     def _parse_llm_response(self, response: str) -> Dict[str, Any]:
         """
         LLM 응답 파싱 (JSON 모드로 단순화)
-        
+
         Args:
             response: LLM JSON 응답
-            
+
         Returns:
             Dict: 파싱된 조정 데이터
         """
         try:
-            logging.info(f"LLM 원본 응답: {response}")
-            parsed_data = json.loads(response)
+            # 응답 유효성 체크
+            if not response or not response.strip():
+                logging.error("LLM 응답이 비어있음")
+                return {"adjustments": []}
+
+            logging.info(f"LLM 원본 응답 길이: {len(response)}")
+            logging.info(f"LLM 원본 응답 (처음 500자): {response[:500]}")
+
+            # JSON 파싱 전 전처리
+            cleaned_response = self._clean_response_for_json(response)
+
+            if not cleaned_response or not cleaned_response.strip():
+                logging.error("응답 정제 후에도 비어있음")
+                return {"adjustments": []}
+
+            logging.info(f"정제된 응답: {cleaned_response}")
+
+            # JSON 파싱 시도
+            parsed_data = json.loads(cleaned_response)
             logging.info(f"파싱된 데이터: {parsed_data}")
 
             adjustments = parsed_data.get("adjustments")
             if not isinstance(adjustments, list):
                 logging.error(f"adjustments가 리스트가 아님: {type(adjustments)}, 값: {adjustments}")
-                raise ValueError("adjustments 리스트가 필요합니다")
+                return {"adjustments": []}
 
             clean_adjustments = []
             for adj in adjustments:
@@ -230,12 +270,81 @@ class LLMAdjustmentService:
             return {"adjustments": clean_adjustments}
 
         except json.JSONDecodeError as e:
-            logging.error(f"LLM 응답 JSON 파싱 실패: {e}")
+            logging.error(f"LLM 응답 JSON 파싱 실패 (응답: '{response[:200] if response else 'None'}'): {e}")
             return {"adjustments": []}
         except Exception as e:
-            logging.error(f"LLM 응답 처리 실패: {e}")
+            logging.error(f"LLM 응답 처리 실패 (응답: '{response[:200] if response else 'None'}'): {e}")
             return {"adjustments": []}
-    
+
+    def _clean_response_for_json(self, response: str) -> str:
+        """
+        LLM 응답을 JSON 파싱이 가능하도록 정제
+
+        Args:
+            response: 원본 LLM 응답
+
+        Returns:
+            str: 정제된 JSON 문자열
+        """
+        if not response:
+            return ""
+
+        content = response.strip()
+
+        # 빈 응답 체크
+        if not content:
+            logging.warning("응답이 비어있거나 공백만 포함")
+            return ""
+
+        # 코드블록 제거 (```json ... ``` 또는 ``` ... ```)
+        if content.startswith("```"):
+            lines = content.split("\n")
+            if len(lines) >= 3:
+                # 첫 번째와 마지막 줄 제거 (``` 줄들)
+                content = "\n".join(lines[1:-1])
+            else:
+                # 잘못된 코드블록 형태
+                content = content.replace("```json", "").replace("```", "")
+
+        # 기타 마크다운 형태 정제
+        content = content.replace("```json", "").replace("```", "").strip()
+
+        # 줄바꿈과 불필요한 공백 정제
+        content = content.strip()
+
+        # JSON이 아닌 텍스트가 앞뒤에 있는 경우 JSON 부분만 추출
+        content = self._extract_json_from_text(content)
+
+        return content
+
+    def _extract_json_from_text(self, text: str) -> str:
+        """
+        텍스트에서 JSON 객체를 추출
+
+        Args:
+            text: 원본 텍스트
+
+        Returns:
+            str: 추출된 JSON 문자열
+        """
+        # { 로 시작하는 JSON 찾기
+        start_idx = text.find('{')
+        if start_idx == -1:
+            logging.warning("JSON 시작 문자 '{'를 찾을 수 없음")
+            return text
+
+        # 마지막 } 찾기
+        end_idx = text.rfind('}')
+        if end_idx == -1 or end_idx <= start_idx:
+            logging.warning("JSON 끝 문자 '}'를 찾을 수 없음")
+            return text
+
+        # JSON 부분만 추출
+        json_part = text[start_idx:end_idx + 1]
+
+        logging.info(f"추출된 JSON 부분: {json_part[:200]}...")
+        return json_part
+
     def _apply_adjustments(
         self,
         predictions: List[Dict[str, Any]],
