@@ -15,7 +15,7 @@
               <span class="avg-price">평단 {{ holding.avgPrice.toLocaleString() }}원</span>
             </div>
           </div>
-          <div class="item-details" :class="getChangeClass(holding.changePercent)">
+          <div class="item-details" :class="getChangeClass(holding.avgPrice-holding.currentPrice)">
             <span class="current-price">{{ holding.currentPrice ? holding.currentPrice.toLocaleString() + '원' : '-' }}</span>
             <span class="change">
               {{ holding.currentPrice ? holding.avgPrice-holding.currentPrice  : '' }})
@@ -54,8 +54,8 @@ onUnmounted(() => {
 });
 
 const getChangeClass = (changePercent) => {
-  if (holding.avgPrice-holding.currentPrice > 0) return 'positive';
-  if (holding.avgPrice-holding.currentPrice < 0) return 'negative';
+  if (changePercent > 0) return 'positive';
+  if (changePercent < 0) return 'negative';
   return 'neutral';
 };
 </script>
