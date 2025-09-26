@@ -18,6 +18,7 @@ const formattedDate = computed(() => {
 });
 
 const handleNextTurn = async () => {
+  gameStore.startLoading();
   try {
     const nextTurnResponse = await nextTurn();
     const newDate = nextTurnResponse.data.turnDate;
@@ -41,6 +42,8 @@ const handleNextTurn = async () => {
   } catch (error) {
     console.error("Failed to go to next turn:", error);
     toastStore.showToast('다음 턴으로 진행 중 오류가 발생했습니다.', 'error');
+  } finally {
+    gameStore.finishLoading();
   }
 };
 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import { checkGameExists, startGame } from '@/api/game/gameApi';
 import { useGameStore } from '@/stores/game';
 import TurnBox from '@/components/game/TurnBox.vue';
@@ -13,11 +13,12 @@ import GameLoading from "@/components/game/GameLoading.vue";
 import GameStartPage from "@/components/game/GameStartPage.vue";
 
 const hasGameStarted = ref(false);
-const isLoading = ref(true);
 const gameStore = useGameStore();
+const isLoading = computed(() => gameStore.isLoading);
 
 const checkStatus = async () => {
   try {
+    gameStore.startLoading();
     const response = await checkGameExists();
     if (response.data) { // Check if date data actually exists
       gameStore.setCurrentTurnDate(response.data);
@@ -34,20 +35,20 @@ const checkStatus = async () => {
       hasGameStarted.value = false; // Assume no game on error
     }
   } finally {
-    isLoading.value = false;
+    gameStore.finishLoading();
   }
 };
 
 const handleStartGame = async () => {
   try {
-    isLoading.value = true;
+    gameStore.startLoading();
     await startGame();
     await checkStatus();
   } catch (error) {
     console.error("Failed to start game:", error);
     // Optionally show a toast message here
   } finally {
-    isLoading.value = false;
+    gameStore.finishLoading();
   }
 };
 
