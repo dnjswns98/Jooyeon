@@ -101,9 +101,7 @@ onMounted(() => {
     stockListStore.resetAndFetch();
   }
   // Central WebSocket connection
-  realtimeStockStore.fetchInitialStocks();
-  realtimeStockStore.subscribeToUpdates();
-  realtimeStockStore.setupListeners();
+  realtimeStockStore.init();
   webSocketStore.connect();
 
   // Existing SSE logic
@@ -113,6 +111,10 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // Teardown stores
+  stockListStore.teardownListeners();
+  realtimeStockStore.teardownListeners();
+
   // Central WebSocket disconnection
   webSocketStore.disconnect();
 

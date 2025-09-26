@@ -1,63 +1,59 @@
 import { defineStore } from 'pinia';
-import { getStockList, getStock } from '@/api/stock/stockInfoApi';
+import { getStockList, fetchCurrentPrice } from '@/api/stock/stockInfoApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
 import { client } from '@/lib/ws/wsClientManager';
 import { bus } from '@/lib/ws/ws.js';
 
-const MAX_DISPLAY_STOCKS = 50; // 최대 표시할 주식 수
-
 export const useRealtimeStockStore = defineStore('realtimeStock', {
   state: () => ({
-    stocks: [],
+    stocks: new Map(),
     loading: false,
     page: 0,
-    pageSize: 20, // Increased page size for better scroll experience
+    pageSize: 20,
     hasMore: true,
-    subscribedSymbols: new Set(),
+    isWebSocketConnected: true,
+    fallbackIntervalId: null,
   }),
   actions: {
-    async fetchInitialStocks() {
-      this.page = 0;
-      this.hasMore = true;
-      this.stocks = []; // Clear existing stocks for initial fetch
-      await this.fetchStocksInternal();
+    init() {
+      this.setupListeners();
+      this.subscribeToUpdates();
+    },
+    
+    async resetAndFetch() {
+      this.$reset();
+      await this.fetchStocks();
     },
 
     async loadMoreStocks() {
       if (this.loading || !this.hasMore) {
-        console.log('Already loading or no more stocks to load.');
         return;
       }
       this.page++;
-      await this.fetchStocksInternal();
+      await this.fetchStocks();
     },
 
-    async fetchStocksInternal() {
+    async fetchStocks() {
       this.loading = true;
       try {
-        console.log(`Fetching stocks for page ${this.page} with size ${this.pageSize}...`);
         const response = await getStockList(this.page, this.pageSize);
-        const fetchedStocks = response.data.content;
-        const totalElements = response.data.totalElements;
+        const data = response.data;
 
-        if (fetchedStocks && fetchedStocks.length > 0) {
-          const newStocks = fetchedStocks.map(stock => ({
-            ...stock,
-            price: stock.currentPrice || stock.price || null,
-            change: stock.change || 0,
-            changePercent: stock.changePercent || '0.00',
-            isPositive: (stock.change || 0) >= 0,
-            sparklineData: Array.from({ length: 20 }, () => 50),
-          }));
-          this.stocks.push(...newStocks);
+        if (data.content && data.content.length > 0) {
+          data.content.forEach(stock => {
+            const augmentedStock = {
+              ...stock,
+              price: stock.currentPrice || stock.price || null,
+              change: stock.change || 0,
+              changePercent: stock.changePercent || '0.00',
+              isPositive: (stock.change || 0) >= 0,
+              sparklineData: Array.from({ length: 20 }, () => 50),
+            };
+            this.stocks.set(stock.stockCode, augmentedStock);
+          });
+        }
 
-          // Keep only the latest MAX_DISPLAY_STOCKS
-          if (this.stocks.length > MAX_DISPLAY_STOCKS) {
-            this.stocks.splice(0, this.stocks.length - MAX_DISPLAY_STOCKS);
-          }
-
-          this.hasMore = (this.stocks.length < totalElements);
-        } else {
+        if (data.last) {
           this.hasMore = false;
         }
       } catch (error) {
@@ -68,82 +64,111 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
       }
     },
 
-    async fetchSpecificStocks(stockCodes) {
-      this.loading = true;
-      try {
-        const stockPromises = stockCodes.map(code => getStock(code));
-        const responses = await Promise.all(stockPromises);
-        const fetchedStocks = responses.map(data => data.data);
-
-        if (fetchedStocks && fetchedStocks.length > 0) {
-          this.stocks = fetchedStocks.map(stock => ({
-            ...stock,
-            price: stock.currentPrice || stock.price || null,
-            change: stock.change || 0,
-            changePercent: stock.changePercent || '0.00',
-            isPositive: (stock.change || 0) >= 0,
-            sparklineData: Array.from({ length: 20 }, () => 50),
-          }));
-        } else {
-          this.stocks = [];
-        }
-      } catch (error) {
-        console.error('Error fetching specific stocks:', error);
-        this.stocks = [];
-      } finally {
-        this.loading = false;
-      }
-    },
-
     subscribeToUpdates() {
-      const symbolsToSubscribe = this.stocks.map(stock => stock.stockCode)
-                                  .filter(symbol => !this.subscribedSymbols.has(symbol));
-      if (symbolsToSubscribe.length > 0) {
-        client.subscribeRaw(['ticks'], symbolsToSubscribe);
-        symbolsToSubscribe.forEach(symbol => this.subscribedSymbols.add(symbol));
-      }
+      client.subscribeRaw(['trades']);
     },
 
     unsubscribeFromUpdates() {
-      const symbolsToUnsubscribe = Array.from(this.subscribedSymbols);
-      if (symbolsToUnsubscribe.length > 0) {
-        client.unsubscribeRaw(['ticks'], symbolsToUnsubscribe);
-        this.subscribedSymbols.clear();
-      }
+      client.unsubscribeRaw(['trades']);
     },
     
     setupListeners() {
+      this.isWebSocketConnected = client.connected;
+      if (!this.isWebSocketConnected) this.startFallback();
       bus.on('raw', this.handleRawMessage);
+      bus.on('open', this.handleWsOpen);
+      bus.on('close', this.handleWsClose);
     },
 
     teardownListeners() {
       bus.off('raw', this.handleRawMessage);
+      bus.off('open', this.handleWsOpen);
+      bus.off('close', this.handleWsClose);
+      this.stopFallback();
     },
 
     handleRawMessage(buf) {
+      if (!this.isWebSocketConnected) this.handleWsOpen();
+      
       const envelope = tryDecodeEnvelope(buf);
       if (!envelope || !envelope.trade) return;
       
       const trade = envelope.trade;
       if (!trade.symbol) return;
 
-      const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
-      if (stockIndex === -1) return;
+      const existingStock = this.stocks.get(trade.symbol);
+      if (existingStock) {
+        const price = Number(trade.price);
+        if (!Number.isFinite(price)) return;
 
-      const price = Number(trade.price);
-      if (!Number.isFinite(price)) return;
+        const change = Number(trade.change || 0);
+        const changePercent = trade.changePercent || '0.00';
 
-      const change = Number(trade.change || 0);
-      const changePercent = trade.changePercent || '0.00';
+        existingStock.price = price;
+        existingStock.change = change;
+        existingStock.changePercent = changePercent;
+        existingStock.isPositive = change >= 0;
+        existingStock.sparklineData.push(price / 1000);
+        existingStock.sparklineData.shift();
+      }
+    },
 
-      this.stocks[stockIndex] = {
-        ...this.stocks[stockIndex],
-        price: price,
-        change: change,
-        changePercent: changePercent,
-        isPositive: change >= 0,
-        sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
-      };
+    handleWsOpen() {
+      this.isWebSocketConnected = true;
+      this.stopFallback();
+    },
+
+    handleWsClose() {
+      this.isWebSocketConnected = false;
+      this.startFallback();
+    },
+
+    startFallback() {
+      if (this.fallbackIntervalId) return;
+
+      const stockArray = Array.from(this.stocks.values());
+      let currentIndex = 0;
+
+      this.fallbackIntervalId = setInterval(() => {
+        if (this.stocks.size === 0 || this.isWebSocketConnected) {
+          this.stopFallback();
+          return;
+        }
+
+        const batchSize = 18;
+        const endIndex = Math.min(currentIndex + batchSize, stockArray.length);
+        const batch = stockArray.slice(currentIndex, endIndex);
+
+        batch.forEach(async (stock) => {
+          try {
+            const priceStr = await fetchCurrentPrice(stock.stockCode);
+            const price = Number(priceStr);
+            if (!Number.isNaN(price)) {
+              const stockToUpdate = this.stocks.get(stock.stockCode);
+              if (stockToUpdate) {
+                stockToUpdate.price = price;
+              }
+            }
+          } catch (e) {}
+        });
+
+        currentIndex = (endIndex >= stockArray.length) ? 0 : endIndex;
+      }, 1000);
+    },
+
+    stopFallback() {
+      if (this.fallbackIntervalId) {
+        clearInterval(this.fallbackIntervalId);
+        this.fallbackIntervalId = null;
+      }
+    },
+
+    $reset() {
+      this.stocks.clear();
+      this.page = 0;
+      this.loading = false;
+      this.hasMore = true;
+      this.stopFallback();
     },
   },
 });

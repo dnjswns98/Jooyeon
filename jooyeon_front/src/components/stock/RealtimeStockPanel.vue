@@ -1,15 +1,18 @@
 <template>
   <div class="realtime-stock-panel">
     <div class="panel-content">
-      <div v-if="loading && stocks.length === 0">Loading...</div>
-      <div v-else-if="stocks.length === 0 && !loading" class="no-stocks">
+      <div v-if="loading && stocks.size === 0">Loading...</div>
+      <div v-else-if="stocks.size === 0 && !loading" class="no-stocks">
         <p>주식 정보를 불러올 수 없습니다.</p>
       </div>
       <ul v-else class="stock-list">
-        <li v-for="stock in stocks" :key="stock.stockCode" class="stock-item" @click="goToStockDetail(stock)">
+        <li v-for="stock in stocks.values()" :key="stock.stockCode" class="stock-item" @click="goToStockDetail(stock)">
+          <div class="avatar-container">
+            <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/>
           <div class="item-info">
             <span class="stock-name">{{ stock.name }}</span>
             <span class="stock-code">{{ stock.stockCode }}</span>
+          </div>
           </div>
           <div class="item-details">
             <span class="price">{{ stock.price ? stock.price.toLocaleString() : '-' }}원</span>
@@ -22,7 +25,7 @@
       <div v-if="loading && hasMore" class="loading-indicator">
         <p>더 많은 주식 불러오는 중...</p>
       </div>
-      <div v-if="!hasMore && stocks.length > 0 && !loading" class="no-more-stocks">
+      <div v-if="!hasMore && stocks.size > 0 && !loading" class="no-more-stocks">
         <p>더 이상 불러올 주식이 없습니다.</p>
       </div>
     </div>
@@ -30,13 +33,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'; // Removed nextTick
+import { ref, onMounted } from 'vue';
 import { useRealtimeStockStore } from '../../stores/stock/realtimeStockStore';
 import { storeToRefs } from 'pinia';
 import { useRouter } from "vue-router";
 
 const router = useRouter();
-// Removed scrollContainer ref
 
 function goToStockDetail(stock) {
   router.push(`/stock/${stock.stockCode}/order`)
@@ -45,23 +47,29 @@ function goToStockDetail(stock) {
 const realtimeStockStore = useRealtimeStockStore();
 const { stocks, loading, hasMore } = storeToRefs(realtimeStockStore);
 
-// Removed handleScroll method
-
 onMounted(async () => {
-
-  
-  // Removed scroll event listener attachment
+  if (realtimeStockStore.stocks.size === 0) {
+    await realtimeStockStore.resetAndFetch();
+  }
 });
-
-onUnmounted(() => {
-  realtimeStockStore.unsubscribeFromUpdates();
-  realtimeStockStore.teardownListeners();
-  // Removed scroll event listener removal
-});
+function makeIconUrl(code, size = 64) {
+  if (!code) return "";
+  const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
+  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+}
 </script>
 
 <style scoped>
-
+.avatar-container {
+  display: flex;
+}
+.avatar-image {
+  margin-right: 10px;
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 50%;
+}
 
 .panel-header h3 {
   margin: 0;

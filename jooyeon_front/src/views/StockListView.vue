@@ -33,7 +33,8 @@
                 <td class="align-left">
                   <div class="company-info">
                      <div class="avatar-container">
-                       <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/></div>
+                       <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/>
+                     </div>
                     <div>
                       <div class="font-semibold">{{ stock.name }}</div>
                       <div class="text-secondary">{{ stock.stockCode }}</div>
