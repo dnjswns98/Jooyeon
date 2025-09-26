@@ -18,6 +18,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.UUID;
 
@@ -39,6 +41,7 @@ public class SettlementService {
      * 1) Offer → Account → Holding 순으로 비관락
      * 2) Holding 업서트는 유니크 제약 기반 경합 처리
      * 3) @Version 기반 낙관락 충돌 시 짧게 재시도
+     * 4) **SSE는 커밋 이후(afterCommit) 발송**
      */
     @Transactional
     public void applyExecution(OrderExecutedMessage msg) {
@@ -95,7 +98,8 @@ public class SettlementService {
                             .avgPrice(0L)
                             .build();
                     try {
-                        holdingRepository.saveAndFlush(created); // insert 시도
+                        // 경합 시 중복키 예외 가능 — 아래서 재조회
+                        holdingRepository.saveAndFlush(created);
                     } catch (DataIntegrityViolationException dup) {
                         // 동시 insert 경합 → 무시하고 아래에서 재조회
                     }
@@ -111,9 +115,7 @@ public class SettlementService {
             // 예약현금 소진(실체결금액만큼) + 차액 환급
             account.useReservedCash(actualCost);
             long diff = reservedUse - actualCost;
-            if (diff > 0) {
-                account.releaseCash(diff);
-            }
+            if (diff > 0) account.releaseCash(diff);
             holding.addBuy(execQty, execPrice);
         } else {
             // 매도: 예약/보유 수량 감소 + 매각대금 입금
@@ -134,23 +136,44 @@ public class SettlementService {
         try {
             tradeRepository.save(trade);
         } catch (DataIntegrityViolationException e) {
-            return; // 동시 저장 경합 → 이미 누가 저장했음 → 멱등 처리
+            // 동시 저장 경합 → 이미 누가 저장했음 → 멱등 처리
+            // 커밋 후 SSE는 그대로 진행(사용자 입장에선 체결됐음을 알리는 게 중요)
         }
 
-        // flush/save — 락 범위 내에서 순서대로 저장
-        holdingRepository.save(holding);
-        accountRepository.save(account);
-        offerRepository.save(offer);
+        // JPA 더티체킹으로 flush/commit될 것 — 명시 save는 생략 가능
+        // holdingRepository.save(holding);
+        // accountRepository.save(account);
+        // offerRepository.save(offer);
 
-        // SSE 알림 — 체결/상태 브로드캐스트
-        sse.sendOfferStatus(
+        // 커밋 이후에만 SSE 발송 (부분체결 다발 상황에서도 유실/순서 꼬임 방지)
+        publishAfterCommit(
                 offer.getUser().getUserId(),
                 offer.getOfferId(),
                 offer.getType(),
                 offer.getStock().getName(),
                 offer.getQuantity(),
-                "ORDER_STATUS",
                 offer.getStatus()
         );
+    }
+
+    /** 커밋 후(성공 확정) SSE 발송 */
+    private void publishAfterCommit(
+            Long userId,
+            UUID offerId,
+            Offer.OfferType type,
+            String stockName,
+            int quantity,
+            Offer.OfferStatus status
+    ) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    sse.sendOfferStatus(userId, offerId, type, stockName, quantity, "ORDER_STATUS", status);
+                }
+            });
+        } else {
+            // 혹시 트랜잭션 외부에서 호출되면 즉시 발송
+            sse.sendOfferStatus(userId, offerId, type, stockName, quantity, "ORDER_STATUS", status);
+        }
     }
 }

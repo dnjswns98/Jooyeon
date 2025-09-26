@@ -2,15 +2,15 @@
   <div id="app-layout">
     <div class="block"></div>
     <Header v-if="!$route.meta.hideHeader" class="header" />
-    <main class="main-content" :class="{ 'main-content_sidebar':!$route.meta.hideSide && !uiStore.isRightPanelOpen, 'main-content_header': !$route.meta.hideHeader, 'panel-open': uiStore.isRightPanelOpen &&!$route.meta.hideSide  }">
+    <main class="main-content" :class="{ 'main-content_sidebar':!$route.meta.hideSide && !uiStore.isRightPanelOpen && auth.isLoggedIn, 'main-content_header': !$route.meta.hideHeader, 'panel-open': uiStore.isRightPanelOpen &&!$route.meta.hideSide  }">
       <router-view />
-      <SideBar v-if="!$route.meta.hideSide" class="sidebar"/>
+      <SideBar v-if="!$route.meta.hideSide&& auth.isLoggedIn" class="sidebar"/>
       <div class="right-panel-container" :class="{ 'panel-open': uiStore.isRightPanelOpen }">
-        <RightPanel v-if="!$route.meta.hideSide" />
+        <RightPanel v-if="!$route.meta.hideSide&& auth.isLoggedIn" />
       </div>
     </main>
     <Toast />
-    <ChatbotPanel v-if="chatbotStore.isOpen"/>
+    <ChatbotPanel v-if="chatbotStore.isOpen && auth.isLoggedIn"/>
   </div>
 </template>
 
@@ -132,6 +132,7 @@ onBeforeUnmount(() => {
   position: fixed;
   width: calc(100% - 75px);
   top: 0px;
+  z-index: 1000;
 }
 .main-content {
   flex-grow: 1;
@@ -160,7 +161,7 @@ onBeforeUnmount(() => {
   top: calc(68px + 0.5em);
   right: -320px; /* Start off-screen */
   width: 320px;
-  height: calc(100vh - 100px);
+  height: calc(100vh - calc(68px + 0.5em));
   transition: right 0.3s ease-out;
   z-index: 999;
 }

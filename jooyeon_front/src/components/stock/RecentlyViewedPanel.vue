@@ -98,9 +98,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.recently-viewed-panel {
-  padding: 0px 16px;
-}
 
 .no-stocks {
   text-align: center;

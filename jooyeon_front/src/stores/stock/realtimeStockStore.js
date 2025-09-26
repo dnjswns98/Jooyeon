@@ -1,35 +1,79 @@
 import { defineStore } from 'pinia';
-import { getStockList } from '@/api/stock/stockInfoApi';
+import { getStockList, getStock } from '@/api/stock/stockInfoApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
 import { client } from '@/lib/ws/wsClientManager';
 import { bus } from '@/lib/ws/ws.js';
+
+const MAX_DISPLAY_STOCKS = 50; // 최대 표시할 주식 수
 
 export const useRealtimeStockStore = defineStore('realtimeStock', {
   state: () => ({
     stocks: [],
     loading: false,
+    page: 0,
+    pageSize: 20, // Increased page size for better scroll experience
+    hasMore: true,
+    subscribedSymbols: new Set(),
   }),
   actions: {
-    async fetchRealtimeStocks(stockCodes = []) {
-      console.log('fetchRealtimeStocks started');
-      console.log('stockCodes argument:', stockCodes);
+    async fetchInitialStocks() {
+      this.page = 0;
+      this.hasMore = true;
+      this.stocks = []; // Clear existing stocks for initial fetch
+      await this.fetchStocksInternal();
+    },
+
+    async loadMoreStocks() {
+      if (this.loading || !this.hasMore) {
+        console.log('Already loading or no more stocks to load.');
+        return;
+      }
+      this.page++;
+      await this.fetchStocksInternal();
+    },
+
+    async fetchStocksInternal() {
       this.loading = true;
       try {
-        let fetchedStocks = [];
-        if (stockCodes.length > 0) {
-          console.log('Fetching individual stocks...');
-          const stockPromises = stockCodes.map(code => getStock(code));
-          const responses = await Promise.all(stockPromises);
-          fetchedStocks = responses.map(data => data.data); // Assuming getStock returns { data: stockObject }
-          console.log('Fetched individual stocks responses:', responses);
-        } else {
-          console.log('Fetching top 10 stocks...');
-          const response = await getStockList(0, 10);
-          fetchedStocks = response.data.content;
-          console.log('Fetched top 10 stocks response:', response);
-        }
+        console.log(`Fetching stocks for page ${this.page} with size ${this.pageSize}...`);
+        const response = await getStockList(this.page, this.pageSize);
+        const fetchedStocks = response.data.content;
+        const totalElements = response.data.totalElements;
 
-        console.log('Raw fetchedStocks:', fetchedStocks);
+        if (fetchedStocks && fetchedStocks.length > 0) {
+          const newStocks = fetchedStocks.map(stock => ({
+            ...stock,
+            price: stock.currentPrice || stock.price || null,
+            change: stock.change || 0,
+            changePercent: stock.changePercent || '0.00',
+            isPositive: (stock.change || 0) >= 0,
+            sparklineData: Array.from({ length: 20 }, () => 50),
+          }));
+          this.stocks.push(...newStocks);
+
+          // Keep only the latest MAX_DISPLAY_STOCKS
+          if (this.stocks.length > MAX_DISPLAY_STOCKS) {
+            this.stocks.splice(0, this.stocks.length - MAX_DISPLAY_STOCKS);
+          }
+
+          this.hasMore = (this.stocks.length < totalElements);
+        } else {
+          this.hasMore = false;
+        }
+      } catch (error) {
+        console.error('Error fetching stocks:', error);
+        this.hasMore = false;
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    async fetchSpecificStocks(stockCodes) {
+      this.loading = true;
+      try {
+        const stockPromises = stockCodes.map(code => getStock(code));
+        const responses = await Promise.all(stockPromises);
+        const fetchedStocks = responses.map(data => data.data);
 
         if (fetchedStocks && fetchedStocks.length > 0) {
           this.stocks = fetchedStocks.map(stock => ({
@@ -40,29 +84,31 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
             isPositive: (stock.change || 0) >= 0,
             sparklineData: Array.from({ length: 20 }, () => 50),
           }));
-          console.log('Updated this.stocks:', this.stocks);
         } else {
-          console.log('No stocks fetched or fetchedStocks is empty.');
+          this.stocks = [];
         }
       } catch (error) {
-        console.error('Error fetching realtime stocks:', error);
+        console.error('Error fetching specific stocks:', error);
+        this.stocks = [];
       } finally {
         this.loading = false;
-        console.log('fetchRealtimeStocks finished. Loading set to:', this.loading);
       }
     },
 
     subscribeToUpdates() {
-      const symbols = this.stocks.map(stock => stock.stockCode);
-      if (symbols.length > 0) {
-        client.subscribeRaw(['ticks'], symbols);
+      const symbolsToSubscribe = this.stocks.map(stock => stock.stockCode)
+                                  .filter(symbol => !this.subscribedSymbols.has(symbol));
+      if (symbolsToSubscribe.length > 0) {
+        client.subscribeRaw(['ticks'], symbolsToSubscribe);
+        symbolsToSubscribe.forEach(symbol => this.subscribedSymbols.add(symbol));
       }
     },
 
     unsubscribeFromUpdates() {
-      const symbols = this.stocks.map(stock => stock.stockCode);
-      if (symbols.length > 0) {
-        client.unsubscribeRaw(['ticks'], symbols);
+      const symbolsToUnsubscribe = Array.from(this.subscribedSymbols);
+      if (symbolsToUnsubscribe.length > 0) {
+        client.unsubscribeRaw(['ticks'], symbolsToUnsubscribe);
+        this.subscribedSymbols.clear();
       }
     },
     
