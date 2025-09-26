@@ -51,6 +51,9 @@ if ! echo "$TARGET" | grep -Eq '^(blue|green)$'; then
   echo "잘못된 TARGET: $TARGET"; exit 2
 fi
 
+log "이전 백엔드 컨테이너 down: backend_$PREV_COLOR"
+docker compose -f "$COMPOSE_FILE" down "backend_${PREV_COLOR}"
+
 log "Git 갱신: branch=$BRANCH"
 git fetch origin "$BRANCH"
 git reset --hard "origin/$BRANCH"
