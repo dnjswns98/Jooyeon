@@ -631,7 +631,7 @@ watch(
   gap: 10px;
 }
 .stock-container {
-  flex: 2;
+  flex: 3;
   display: flex;
   flex-direction: column;
 }

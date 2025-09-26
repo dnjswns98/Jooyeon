@@ -53,6 +53,7 @@ function onSelect(value) {
   margin-bottom: 10px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
   overflow: hidden;
+  min-height: 47px;
 }
 
 /* 개별 내비게이션 아이템 (버튼) 스타일 */
