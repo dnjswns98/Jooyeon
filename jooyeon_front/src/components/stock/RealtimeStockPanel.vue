@@ -13,7 +13,7 @@
           </div>
           <div class="item-details">
             <span class="price">{{ stock.price ? stock.price.toLocaleString() : '-' }}원</span>
-            <span :class="['change', stock.isPositive ? 'positive' : 'negative']">
+            <span :class="['change', stock.isPositive ? 'negative' : 'positive' ]">
               {{ stock.changePercent }}%
             </span>
           </div>
@@ -48,9 +48,7 @@ const { stocks, loading, hasMore } = storeToRefs(realtimeStockStore);
 // Removed handleScroll method
 
 onMounted(async () => {
-  await realtimeStockStore.fetchInitialStocks();
-  realtimeStockStore.subscribeToUpdates();
-  realtimeStockStore.setupListeners();
+
   
   // Removed scroll event listener attachment
 });

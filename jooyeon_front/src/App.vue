@@ -28,7 +28,7 @@ import { useToastStore } from "@/stores/toast";
 import { useWebSocketStore } from '@/stores/websocket';
 import { useChatbotStore } from "@/stores/chatbot";
 import { useStockListStore } from "@/stores/stockList";
-
+import { useRealtimeStockStore } from '@/stores/stock/realtimeStockStore';
 import { onMounted, onBeforeUnmount, watch } from "vue";
 import { connect as sseConnect, disconnect as sseDisconnect, on as onSse, isConnected as isSseConnected } from "@/lib/sse/sseClient";
 
@@ -38,6 +38,7 @@ const toast = useToastStore();
 const webSocketStore = useWebSocketStore();
 const chatbotStore = useChatbotStore();
 const stockListStore = useStockListStore();
+const realtimeStockStore = useRealtimeStockStore();
 const BASE = import.meta.env.VITE_API_BASE || '';
 //const BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8080';
 
@@ -100,6 +101,9 @@ onMounted(() => {
     stockListStore.resetAndFetch();
   }
   // Central WebSocket connection
+  realtimeStockStore.fetchInitialStocks();
+  realtimeStockStore.subscribeToUpdates();
+  realtimeStockStore.setupListeners();
   webSocketStore.connect();
 
   // Existing SSE logic
