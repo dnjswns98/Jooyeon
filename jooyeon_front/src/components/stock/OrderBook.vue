@@ -91,7 +91,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, onMounted, watch } from 'vue';
+import { getLatestOrderBook } from '@/api/stock/tickApi';
 
 const props = defineProps({
   isLoggedIn: {
@@ -105,6 +106,11 @@ const props = defineProps({
   currentTradePrice: {
     type: Number,
     default: 0,
+  },
+  symbol: {
+    type: String,
+    required: false,
+    default: '',
   }
 });
 
@@ -142,6 +148,25 @@ const isCurrentPrice = (price) => {
   if (!props.currentTradePrice || props.currentTradePrice <= 0) return false;
   return Math.abs(price - props.currentTradePrice) < 0.01; // 소수점 오차 고려
 };
+
+// 최신 OrderBook을 Redis에서 1회 초기 로드 (데이터가 없을 때만)
+async function loadInitialOrderBook() {
+  try {
+    if (!props.symbol) return;
+    if (props.data && props.data.asks && props.data.bids) return; // 이미 있음
+    const res = await getLatestOrderBook(props.symbol);
+    if (res?.status === 'success' && res.data) {
+      // res.data는 Redis HSET의 문자열 맵 형태 → 표시용 구조로 변환은 부모에서 담당
+      // 여기서는 이벤트로 부모에게 전달해 부모 상태를 업데이트하도록 함
+      emit('initial-orderbook', { symbol: props.symbol, raw: res.data });
+    }
+  } catch (e) {
+    // silent
+  }
+}
+
+onMounted(loadInitialOrderBook);
+watch(() => props.symbol, loadInitialOrderBook);
 
 </script>
 

@@ -222,12 +222,63 @@ function makeTickFormatter() {
       ? new Date(Date.UTC(time.year, time.month - 1, time.day))
       : new Date((Number(time) || 0) * 1000)
     const k = new Date(t.toLocaleString('en-US', { timeZone: KST }))
-    const hh = k.getHours(), mm = k.getMinutes()
-    if (hh === 8 && mm === 0) {
-      const m = k.getMonth() + 1
-      const d = k.getDate()
-      return k.getDate() === 1 ? `${m}월 ${d}일` : `${d}일`
+    
+    // 년 차트: 항상 년만 표시
+    if (props.timeframe === 'Y') {
+      return k.getFullYear().toString()
     }
+    
+    // 월 차트: 년이 넘어가면 년 표시, 월이 넘어가면 월 표시
+    if (props.timeframe === 'M') {
+      const hh = k.getHours(), mm = k.getMinutes()
+      if (hh === 8 && mm === 0) {
+        const m = k.getMonth() + 1
+        const d = k.getDate()
+        if (d === 1) {
+          return `${k.getFullYear()}-${m.toString().padStart(2, '0')}`
+        }
+        return `${m}월`
+      }
+      return `${k.getFullYear()}-${(k.getMonth() + 1).toString().padStart(2, '0')}`
+    }
+    
+    // 1분 차트: 하루가 넘어가면 일 표시
+    if (props.timeframe === '1m') {
+      const hh = k.getHours(), mm = k.getMinutes()
+      if (hh === 8 && mm === 0) {
+        const m = k.getMonth() + 1
+        const d = k.getDate()
+        return k.getDate() === 1 ? `${m}월 ${d}일` : `${d}일`
+      }
+      return (showSeconds
+        ? new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:KST})
+        : new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:KST})
+      ).format(k)
+    }
+    
+    // 일 차트: 기본적으로 일 표시, 월이 넘어가면 월, 년이 넘어가면 년 표시
+    if (props.timeframe === 'D') {
+      const hh = k.getHours(), mm = k.getMinutes()
+      if (hh === 9 && mm === 0) {
+        const m = k.getMonth() + 1
+        const d = k.getDate()
+        const y = k.getFullYear()
+        // 년이 넘어가면 년 표시
+        if (m === 1 && d === 1) {
+          return `${y}년`
+        }
+        // 월이 넘어가면 월 표시
+        if (d === 1) {
+          return `${m}월`
+        }
+        // 기본적으로 일 표시
+        return `${d}일`
+      }
+      // 평상시에는 표시하지 않음
+      return ''
+    }
+    
+    // 기타 시간대 (1초 등)
     return (showSeconds
       ? new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:KST})
       : new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:KST})
@@ -241,13 +292,46 @@ function makeTimeFormatter() {
       ? new Date(Date.UTC(time.year, time.month - 1, time.day))
       : new Date((Number(time) || 0) * 1000)
     const k = new Date(t.toLocaleString('en-US', { timeZone: KST }))
-    const dateStr = fmtYMD.format(k)
+    
+    // 년 차트: YYYY 형식
+    if (props.timeframe === 'Y') {
+      return k.getFullYear().toString()
+    }
+    
+    // 월 차트: YYYY-MM 형식
+    if (props.timeframe === 'M') {
+      const year = k.getFullYear()
+      const month = (k.getMonth() + 1).toString().padStart(2, '0')
+      return `${year}-${month}`
+    }
+    
+    // 일 차트: YYYY-MM-DD 형식
+    if (props.timeframe === 'D') {
+      const year = k.getFullYear()
+      const month = (k.getMonth() + 1).toString().padStart(2, '0')
+      const day = k.getDate().toString().padStart(2, '0')
+      return `${year}-${month}-${day}`
+    }
+    
+    // 1분 차트: YYYY-MM-DD HH:MM 형식
+    if (props.timeframe === '1m') {
+      const year = k.getFullYear()
+      const month = (k.getMonth() + 1).toString().padStart(2, '0')
+      const day = k.getDate().toString().padStart(2, '0')
+      const hour = k.getHours().toString().padStart(2, '0')
+      const minute = k.getMinutes().toString().padStart(2, '0')
+      return `${year}-${month}-${day} ${hour}:${minute}`
+    }
+    
+    // 기타 시간대: YYYY-MM-DD HH:MM:SS 형식
+    const year = k.getFullYear()
+    const month = (k.getMonth() + 1).toString().padStart(2, '0')
+    const day = k.getDate().toString().padStart(2, '0')
     const timeStr = (showSeconds
       ? new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:KST})
       : new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:KST})
     ).format(k)
-    const [yy, mm, dd] = dateStr.replace(/\./g,'').trim().split(' ')
-    return `${yy}-${mm}-${dd} ${timeStr}`
+    return `${year}-${month}-${day} ${timeStr}`
   }
 }
 // KST 기준 YYYY-MM-DD
@@ -457,11 +541,11 @@ defineExpose({
   width: 100%;
   height: 560px;
   background: #FFFFFF;
-  border: 1px solid #E4E5E7;
-  border-radius: 12px;
+  border: none;
+  border-radius: 0;
   padding: 24px;
   font-family: "Noto Sans KR", sans-serif;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  box-shadow: none;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -491,3 +575,4 @@ defineExpose({
 .right .action-btn:hover { background: #e9edf2; }
 .chart-area { flex: 1; width: 100%; height: 100%; }
 </style>
+

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { getStockList, searchStocks } from '@/api/stock/stockInfoApi';
+import { getAllLatestTicks } from '@/api/stock/tickApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
 import { client } from '@/lib/ws/wsClientManager'; // Import singleton
 import { bus } from '@/lib/ws/ws.js';
@@ -10,6 +11,7 @@ export const useStockListStore = defineStore('stockList', {
     page: 0,
     loading: false,
     hasMore: true,
+    tickDataCache: new Map(), // Redis에서 가져온 최신 tick 데이터 캐시
     // client is no longer needed here
   }),
   actions: {
@@ -27,16 +29,21 @@ export const useStockListStore = defineStore('stockList', {
 
         if (data.content && data.content.length > 0) {
           const augmentedStocks = data.content.map(stock => {
-            // API에서 실제 가격 데이터가 있으면 사용, 없으면 임시값 (웹소켓으로 업데이트 예정)
-            const price = stock.currentPrice || stock.price || null;
+            // Redis 캐시에서 최신 tick 데이터 확인
+            const cachedTick = this.tickDataCache.get(stock.stockCode);
+            
+            // Redis 데이터가 있으면 우선 사용, 없으면 API 데이터 사용
+            const price = cachedTick?.price || stock.currentPrice || stock.price || null;
+            const change = cachedTick?.change || stock.change || 0;
+            const changePercent = cachedTick?.changePercent || stock.changePercent || '0.00';
             
             return {
               ...stock,
-              price: price, // null이면 "데이터 로딩 중" 상태로 표시
-              change: stock.change || 0,
-              changePercent: stock.changePercent || '0.00',
-              isPositive: (stock.change || 0) >= 0,
-              sparklineData: Array.from({ length: 20 }, () => 50), // 기본 스파크라인 (웹소켓으로 업데이트됨)
+              price: price ? Number(price) : null,
+              change: Number(change),
+              changePercent: changePercent,
+              isPositive: Number(change) >= 0,
+              sparklineData: Array.from({ length: 20 }, () => price ? Number(price) / 1000 : 50),
             };
           });
           this.stocks.push(...augmentedStocks);
@@ -63,7 +70,30 @@ export const useStockListStore = defineStore('stockList', {
 
     async resetAndFetch(keyword = '') {
       this.$reset();
+      await this.loadLatestTicksFromRedis();
       await this.fetchStocks(keyword);
+    },
+
+    // Redis에서 최신 tick 데이터 로드
+    async loadLatestTicksFromRedis() {
+      try {
+        console.log('[StockListStore] Loading latest ticks from Redis...');
+        const response = await getAllLatestTicks();
+        
+        if (response.status === 'success' && response.data) {
+          // tick 데이터를 캐시에 저장
+          this.tickDataCache.clear();
+          Object.entries(response.data).forEach(([symbol, tickData]) => {
+            this.tickDataCache.set(symbol, tickData);
+          });
+          console.log(`[StockListStore] Loaded ${this.tickDataCache.size} tick records from Redis`);
+        } else {
+          console.warn('[StockListStore] No tick data available from Redis');
+        }
+      } catch (error) {
+        console.error('[StockListStore] Failed to load latest ticks from Redis:', error);
+        // Redis 로드 실패해도 계속 진행 (API 데이터 사용)
+      }
     },
 
     // New methods to manage subscriptions and listeners
@@ -93,23 +123,34 @@ export const useStockListStore = defineStore('stockList', {
       const trade = envelope.trade;
       if (!trade.symbol) return;
 
-      const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
-      if (stockIndex === -1) return;
-
       const price = Number(trade.price);
       if (!Number.isFinite(price)) return;
 
       const change = Number(trade.change || 0);
       const changePercent = trade.changePercent || '0.00';
 
-      this.stocks[stockIndex] = {
-        ...this.stocks[stockIndex],
-        price: price,
-        change: change,
+      // 캐시 업데이트
+      this.tickDataCache.set(trade.symbol, {
+        price: price.toString(),
+        change: change.toString(),
         changePercent: changePercent,
-        isPositive: change >= 0,
-        sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
-      };
+        volume: trade.volume?.toString() || '0',
+        side: trade.side || 'U',
+        ts: trade.ts?.toString() || Date.now().toString(),
+      });
+
+      // 현재 표시된 종목 목록에서 해당 종목 찾아서 업데이트
+      const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
+      if (stockIndex !== -1) {
+        this.stocks[stockIndex] = {
+          ...this.stocks[stockIndex],
+          price: price,
+          change: change,
+          changePercent: changePercent,
+          isPositive: change >= 0,
+          sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
+        };
+      }
     },
 
     $reset() {
@@ -118,6 +159,7 @@ export const useStockListStore = defineStore('stockList', {
       this.page = 0;
       this.loading = false;
       this.hasMore = true;
+      this.tickDataCache.clear();
     },
   },
 });

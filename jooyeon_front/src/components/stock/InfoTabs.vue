@@ -42,13 +42,17 @@ function onSelect(value) {
 </script>
 
 <style scoped>
-/* 전체 내비게이션 바 스타일 */
+/* 전체 내비게이션 바 스타일 - 차트/뉴스/종목정보와 통일된 디자인 */
 .stock-nav-bar {
   display: flex;
   align-items: center;
   background-color: #ffffff;
-  padding: 0 16px;
+  border: 1px solid #E4E5E7;
+  border-radius: 12px;
+  padding: 0;
   margin-bottom: 10px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  overflow: hidden;
 }
 
 /* 개별 내비게이션 아이템 (버튼) 스타일 */
@@ -58,24 +62,50 @@ function onSelect(value) {
   border: none;
   cursor: pointer;
 
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Noto Sans KR", sans-serif;
   font-size: 15px;
   font-weight: 500;
-  color: #a0a0a0; /* 비활성 탭 색상 */
+  color: #5E6165; /* 비활성 탭 색상 */
 
-  padding: 10px 16px;
+  padding: 12px 24px;
   text-align: center;
-  transition: color 0.2s ease-in-out;
+  transition: all 0.2s ease-in-out;
+  flex: 1;
+  position: relative;
 }
 
 /* 활성화된 탭 스타일 */
 .nav-item.active {
-  color: #000000; /* 활성 탭 색상 */
+  color: #2b3240; /* 활성 탭 색상 */
   font-weight: 600;
-  border-bottom: 2px solid #000000;
+  background-color: #f8f9fa;
 }
-/* 마우스 호버 시 효과 (선택사항) */
+
+/* 활성 탭 하단 보더 */
+.nav-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: #2b3240;
+}
+
+/* 마우스 호버 시 효과 */
 .nav-item:not(.active):hover {
-  color: #d0d0d0;
+  color: #2b3240;
+  background-color: #f8f9fa;
+}
+
+/* 첫 번째와 마지막 탭의 모서리 처리 */
+.nav-item:first-child {
+  border-top-left-radius: 12px;
+  border-bottom-left-radius: 12px;
+}
+
+.nav-item:last-child {
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
 }
 </style>

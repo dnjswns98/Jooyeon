@@ -49,17 +49,18 @@ watch(() => props.stockId, () => {
 
 <style scoped>
 .stock-info-details-panel {
-  padding: 20px;
-  border-radius: 8px;
-  background-color: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-  margin-top: 10px; /* Adjust as needed */
+  padding: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  margin-top: 0;
 }
 
 .sub-tabs {
   display: flex;
   margin-bottom: 20px;
   border-bottom: 1px solid #e9ecef;
+  padding: 0 20px;
 }
 
 .sub-tabs button {
@@ -84,6 +85,6 @@ watch(() => props.stockId, () => {
 }
 
 .sub-tab-content {
-  /* Styles for the content area below sub-tabs */
+  padding: 0 20px 20px 20px;
 }
 </style>
