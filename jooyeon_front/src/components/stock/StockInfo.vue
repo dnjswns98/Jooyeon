@@ -78,6 +78,13 @@ const formatCurrency = (value) => {
 
 // 등락 가격에 +, - 기호를 붙여주는 헬퍼 함수
 const formatChange = (value) => {
+  // prdyVrssSign이 있으면 그것을 우선 사용
+  if (props.stockData.prdyVrssSign) {
+    const sign = props.stockData.prdyVrssSign === '+' ? '+' : '-';
+    return `${sign}${Math.abs(value).toLocaleString('ko-KR')}원`;
+  }
+  
+  // prdyVrssSign이 없으면 기존 로직 사용
   if (value > 0) return `+${value.toLocaleString('ko-KR')}원`;
   if (value < 0) return `${value.toLocaleString('ko-KR')}원`; // 음수는 자동으로 -가 붙음
   return `${value}원`;
@@ -85,6 +92,12 @@ const formatChange = (value) => {
 
 // 등락에 따라 CSS 클래스를 동적으로 반환하는 함수
 const getChangeClass = (value) => {
+  // prdyVrssSign이 있으면 그것을 우선 사용
+  if (props.stockData.prdyVrssSign) {
+    return props.stockData.prdyVrssSign === '+' ? 'positive' : 'negative';
+  }
+  
+  // prdyVrssSign이 없으면 기존 로직 사용
   if (value > 0) return 'positive'; // 상승 (빨간색)
   if (value < 0) return 'negative'; // 하락 (파란색)
   return 'neutral'; // 보합 (회색)

@@ -112,6 +112,7 @@ const stockData = ref({
   price: 85000,
   changeAmount: -500,
   changePercent: "-0.59",
+  prdyVrssSign: "-", // 전일 대비 부호
   marketCap: "507조 5,821억",
   dailyLow: 84500,
   dailyHigh: 85500,
@@ -361,6 +362,11 @@ function handleTick(m) {
     stockData.value.changePercent = m.changePercent;
   }
 
+  // 전일대비 부호 갱신
+  if (m.prdyVrssSign != null) {
+    stockData.value.prdyVrssSign = m.prdyVrssSign;
+  }
+
   // 실시간 체결 내역 추가 (실제 거래만)
   if (m.side && m.side !== "mid" && m.volume && Number(m.volume) > 0) {
     addRealtimeTrade(m);
@@ -433,6 +439,7 @@ function onRaw(buf) {
         price: env.trade.price,
         volume: env.trade.volume,
         side: env.trade.side,
+        prdyVrssSign: env.trade.prdyVrssSign,
         change: env.trade.change,
         changePercent: env.trade.changePercent,
         acmlVol: env.trade.acmlVol,
