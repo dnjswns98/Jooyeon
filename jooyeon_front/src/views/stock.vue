@@ -10,7 +10,7 @@
 
           <div class="tab-content-wrapper">
             <InfoTabs v-model="selected" />
-            <div class="tab-content">
+            <div class="tab-content" :class="{ 'overflow': selected === 'news' }">
               <div v-if="selected == 'chart'" class="chart-tab-content">
                 <StockChart
                   ref="chartRef"
@@ -597,6 +597,9 @@ watch(
 </script>
 
 <style scoped>
+.overflow{
+  overflow-y: auto !important;
+}
 /* v-cloak: Vue 마운트 전 깜빡임 방지 */
 [v-cloak] {
   display: none;
