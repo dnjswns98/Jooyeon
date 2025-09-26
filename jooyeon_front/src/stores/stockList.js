@@ -7,16 +7,21 @@ import { bus } from '@/lib/ws/ws.js';
 
 export const useStockListStore = defineStore('stockList', {
   state: () => ({
-    stocks: [],
+    stocks: new Map(), // Array에서 Map으로 변경
     page: 0,
     loading: false,
     hasMore: true,
-    tickDataCache: new Map(), // Redis에서 가져온 최신 tick 데이터 캐시
+    tickDataCache: new Map(),
     isWebSocketConnected: true,
     fallbackIntervalId: null,
   }),
   actions: {
-    async fetchStocks(keyword = '') { // keyword를 인자로 받음
+    init() {
+      this.setupListeners();
+      this.subscribeToUpdates();
+    },
+    
+    async fetchStocks(keyword = '') {
       if (this.loading || !this.hasMore) return;
 
       this.loading = true;
@@ -29,16 +34,13 @@ export const useStockListStore = defineStore('stockList', {
         const data = response.data;
 
         if (data.content && data.content.length > 0) {
-          const augmentedStocks = data.content.map(stock => {
-            // Redis 캐시에서 최신 tick 데이터 확인
+          data.content.forEach(stock => {
             const cachedTick = this.tickDataCache.get(stock.stockCode);
-            
-            // Redis 데이터가 있으면 우선 사용, 없으면 API 데이터 사용
             const price = cachedTick?.price || stock.currentPrice || stock.price || null;
             const change = cachedTick?.change || stock.change || 0;
             const changePercent = cachedTick?.changePercent || stock.changePercent || '0.00';
             
-            return {
+            const augmentedStock = {
               ...stock,
               price: price ? Number(price) : null,
               change: Number(change),
@@ -46,8 +48,8 @@ export const useStockListStore = defineStore('stockList', {
               isPositive: Number(change) >= 0,
               sparklineData: Array.from({ length: 20 }, () => price ? Number(price) / 1000 : 50),
             };
+            this.stocks.set(stock.stockCode, augmentedStock); // .push 대신 .set 사용
           });
-          this.stocks.push(...augmentedStocks);
           this.page++;
         }
 
@@ -63,7 +65,7 @@ export const useStockListStore = defineStore('stockList', {
     },
 
     async searchStocks(keyword) {
-      this.stocks = []; // 기존 목록을 비움
+      this.stocks.clear(); // stocks = [] 대신 clear() 사용
       this.page = 0;
       this.hasMore = true;
       await this.fetchStocks(keyword);
@@ -75,46 +77,31 @@ export const useStockListStore = defineStore('stockList', {
       await this.fetchStocks(keyword);
     },
 
-    // Redis에서 최신 tick 데이터 로드
     async loadLatestTicksFromRedis() {
       try {
-        console.log('[StockListStore] Loading latest ticks from Redis...');
         const response = await getAllLatestTicks();
-        
         if (response.status === 'success' && response.data) {
-          // tick 데이터를 캐시에 저장
           this.tickDataCache.clear();
           Object.entries(response.data).forEach(([symbol, tickData]) => {
             this.tickDataCache.set(symbol, tickData);
           });
-          console.log(`[StockListStore] Loaded ${this.tickDataCache.size} tick records from Redis`);
-        } else {
-          console.warn('[StockListStore] No tick data available from Redis');
         }
       } catch (error) {
         console.error('[StockListStore] Failed to load latest ticks from Redis:', error);
-        // Redis 로드 실패해도 계속 진행 (API 데이터 사용)
       }
     },
 
-    // New methods to manage subscriptions and listeners
     subscribeToUpdates() {
-      // Subscribe to the raw trades channel using the singleton client
       client.subscribeRaw(['trades']);
     },
 
     unsubscribeFromUpdates() {
-      // Unsubscribe from the raw trades channel
       client.unsubscribeRaw(['trades']);
     },
     
     setupListeners() {
       this.isWebSocketConnected = client.connected;
-      if (!this.isWebSocketConnected) {
-        this.startFallback();
-      }
-
-      // The listener is now managed by this store, but the connection is global
+      if (!this.isWebSocketConnected) this.startFallback();
       bus.on('raw', this.handleRawMessage);
       bus.on('open', this.handleWsOpen);
       bus.on('close', this.handleWsClose);
@@ -128,106 +115,84 @@ export const useStockListStore = defineStore('stockList', {
     },
 
     handleRawMessage(buf) {
-      if (!this.isWebSocketConnected) {
-        this.handleWsOpen();
-      }
+      if (!this.isWebSocketConnected) this.handleWsOpen();
+      
       const envelope = tryDecodeEnvelope(buf);
       if (!envelope || !envelope.trade) return;
       
       const trade = envelope.trade;
       if (!trade.symbol) return;
 
-      const price = Number(trade.price);
-      if (!Number.isFinite(price)) return;
+      const existingStock = this.stocks.get(trade.symbol); // findIndex 대신 .get 사용 (O(1))
+      if (existingStock) {
+        const price = Number(trade.price);
+        if (!Number.isFinite(price)) return;
 
-      const change = Number(trade.change || 0);
-      const changePercent = trade.changePercent || '0.00';
+        const change = Number(trade.change || 0);
+        const changePercent = trade.changePercent || '0.00';
 
-      // 캐시 업데이트
-      this.tickDataCache.set(trade.symbol, {
-        price: price.toString(),
-        change: change.toString(),
-        changePercent: changePercent,
-        volume: trade.volume?.toString() || '0',
-        side: trade.side || 'U',
-        ts: trade.ts?.toString() || Date.now().toString(),
-      });
-
-      // 현재 표시된 종목 목록에서 해당 종목 찾아서 업데이트
-      const stockIndex = this.stocks.findIndex(s => s.stockCode === trade.symbol);
-      if (stockIndex !== -1) {
-        this.stocks[stockIndex] = {
-          ...this.stocks[stockIndex],
-          price: price,
-          change: change,
-          changePercent: changePercent,
-          isPositive: change >= 0,
-          sparklineData: [...this.stocks[stockIndex].sparklineData.slice(1), price / 1000],
-        };
+        // Map에서 직접 객체 업데이트 (반응성 유지)
+        existingStock.price = price;
+        existingStock.change = change;
+        existingStock.changePercent = changePercent;
+        existingStock.isPositive = change >= 0;
+        existingStock.sparklineData.push(price / 1000);
+        existingStock.sparklineData.shift();
       }
     },
 
     handleWsOpen() {
-      console.log('[StockListStore] WebSocket connected.');
       this.isWebSocketConnected = true;
       this.stopFallback();
     },
 
     handleWsClose() {
-      console.log('[StockListStore] WebSocket disconnected. Starting fallback.');
       this.isWebSocketConnected = false;
       this.startFallback();
     },
 
     startFallback() {
-      if (this.fallbackIntervalId) return; // 이미 실행 중
-      console.log('[StockListStore] Starting API polling fallback.');
+      if (this.fallbackIntervalId) return;
 
+      const stockArray = Array.from(this.stocks.values());
       let currentIndex = 0;
+
       this.fallbackIntervalId = setInterval(() => {
-        if (this.stocks.length === 0 || this.isWebSocketConnected) {
+        if (this.stocks.size === 0 || this.isWebSocketConnected) {
           this.stopFallback();
           return;
         }
 
         const batchSize = 18;
-        const endIndex = Math.min(currentIndex + batchSize, this.stocks.length);
-        const batch = this.stocks.slice(currentIndex, endIndex);
+        const endIndex = Math.min(currentIndex + batchSize, stockArray.length);
+        const batch = stockArray.slice(currentIndex, endIndex);
 
         batch.forEach(async (stock) => {
           try {
             const priceStr = await fetchCurrentPrice(stock.stockCode);
             const price = Number(priceStr);
             if (!Number.isNaN(price)) {
-              const stockIndex = this.stocks.findIndex(s => s.stockCode === stock.stockCode);
-              if (stockIndex !== -1) {
-                const oldPrice = this.stocks[stockIndex].price;
-                const change = price - oldPrice; // This is not accurate, but better than nothing
-                this.stocks[stockIndex].price = price;
-                this.stocks[stockIndex].change = change;
-                // changePercent would be hard to calculate without the previous day's close
+              const stockToUpdate = this.stocks.get(stock.stockCode);
+              if (stockToUpdate) {
+                stockToUpdate.price = price;
               }
             }
-          } catch (e) {
-            // console.error(`[Fallback] Failed to fetch price for ${stock.stockCode}:`, e);
-          }
+          } catch (e) {}
         });
 
-        currentIndex = (endIndex >= this.stocks.length) ? 0 : endIndex;
+        currentIndex = (endIndex >= stockArray.length) ? 0 : endIndex;
       }, 1000);
     },
 
     stopFallback() {
       if (this.fallbackIntervalId) {
-        console.log('[StockListStore] Stopping API polling fallback.');
         clearInterval(this.fallbackIntervalId);
         this.fallbackIntervalId = null;
       }
     },
 
     $reset() {
-      // No need to close websocket connection here
-      this.stocks = [];
+      this.stocks.clear(); // stocks = [] 대신 clear() 사용
       this.page = 0;
       this.loading = false;
       this.hasMore = true;
