@@ -61,9 +61,6 @@ const getChangeClass = (changePercent) => {
 </script>
 
 <style scoped>
-.my-investment-panel {
-  padding: 16px;
-}
 
 .panel-header h3 {
   margin: 0;
@@ -71,9 +68,6 @@ const getChangeClass = (changePercent) => {
   font-weight: 600;
 }
 
-.panel-content {
-  margin-top: 16px;
-}
 
 .no-holdings {
   text-align: center;

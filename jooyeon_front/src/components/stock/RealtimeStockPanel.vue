@@ -63,18 +63,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.realtime-stock-panel {
-  padding: 0px 16px;
-  /* Removed height and flex properties, let parent control */
-}
 
-.panel-content {
-  /* Removed flex properties, let parent control */
-}
-
-.panel-body {
-  /* Removed flex-grow and overflow-y, let parent control */
-}
 
 .panel-header h3 {
   margin: 0;

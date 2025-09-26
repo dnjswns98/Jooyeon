@@ -119,12 +119,7 @@ onMounted(() => gameStore.fetchNewsArchive());
 }
 
 .news-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-grow: 1;
 }
 
 .news-item {

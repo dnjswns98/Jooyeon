@@ -4,6 +4,8 @@ import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
 import { client } from '@/lib/ws/wsClientManager';
 import { bus } from '@/lib/ws/ws.js';
 
+const MAX_DISPLAY_STOCKS = 50; // 최대 표시할 주식 수
+
 export const useRealtimeStockStore = defineStore('realtimeStock', {
   state: () => ({
     stocks: [],
@@ -48,6 +50,12 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
             sparklineData: Array.from({ length: 20 }, () => 50),
           }));
           this.stocks.push(...newStocks);
+
+          // Keep only the latest MAX_DISPLAY_STOCKS
+          if (this.stocks.length > MAX_DISPLAY_STOCKS) {
+            this.stocks.splice(0, this.stocks.length - MAX_DISPLAY_STOCKS);
+          }
+
           this.hasMore = (this.stocks.length < totalElements);
         } else {
           this.hasMore = false;
