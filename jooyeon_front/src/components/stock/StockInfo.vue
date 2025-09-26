@@ -45,7 +45,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, onMounted } from 'vue';
+import { getLatestTick } from '@/api/stock/tickApi';
 
 const imgErr = ref(false)
 // props 정의: 부모 컴포넌트로부터 주식 데이터를 전달받습니다.
@@ -54,6 +55,10 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  symbol: {
+    type: String,
+    required: false,
+  }
 });
 
 // 하단 상세 정보를 배열로 정리하여 v-for로 쉽게 렌더링합니다.
@@ -86,6 +91,23 @@ const getChangeClass = (value) => {
 };
 
 // Vue의 반응성 시스템이 자동으로 처리하므로 별도 watcher 불필요
+// 초기 로드시 Redis 최신 tick이 있으면 현재가/등락을 업데이트 (부모 데이터 보강)
+async function loadInitialTick() {
+  try {
+    if (!props.symbol && !props.stockData?.stockCode) return;
+    const sym = props.symbol || props.stockData.stockCode;
+    const res = await getLatestTick(sym);
+    if (res?.status === 'success' && res.data) {
+      const d = res.data;
+      if (d.price) props.stockData.price = Number(d.price);
+      if (d.change) props.stockData.changeAmount = Number(d.change);
+      if (d.changePercent) props.stockData.changePercent = d.changePercent;
+    }
+  } catch {}
+}
+
+onMounted(loadInitialTick);
+watch(() => props.symbol, loadInitialTick);
 </script>
 
 <style scoped>

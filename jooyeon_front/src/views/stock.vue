@@ -37,8 +37,10 @@
       </div>
       <div class="order">
         <OrderBook
+          :symbol="symbol"
           :data="orderbookData"
           :current-trade-price="stockData.price"
+          @initial-orderbook="applyInitialOrderBook"
         />
        
       </div>
@@ -232,6 +234,35 @@ function handleOrderbook(m) {
     obFrame = null;
     orderbookData.value = normalizeOrderbook(m);
   });
+}
+
+// Redis 초기 로드 시 받은 원시 맵을 화면용 구조로 변환해 반영
+function applyInitialOrderBook(ev) {
+  try {
+    const raw = ev?.raw; if (!raw) return;
+    const sym = ev.symbol || raw.symbol;
+    // RedisBus 저장 형식에 맞춰 파싱
+    const parseArr = (s) => {
+      if (!s) return [];
+      try { return JSON.parse(s); } catch { return []; }
+    };
+    const asks = parseArr(raw.asks).map((p,i)=>({ price:Number(p||0), volume:Number(parseArr(raw.askSzs)[i]||0), changePercent:0 }));
+    const bids = parseArr(raw.bids).map((p,i)=>({ price:Number(p||0), volume:Number(parseArr(raw.bidSzs)[i]||0), changePercent:0 }));
+    const bestAsk = asks.length?asks[0].price:null;
+    const bestBid = bids.length?bids[0].price:null;
+    const mid = (Number.isFinite(bestAsk)&&Number.isFinite(bestBid))?Math.round((bestAsk+bestBid)/2):(bestBid??bestAsk??0);
+    orderbookData.value = {
+      symbol: sym,
+      currentPrice: { price: mid, changePercent: 0 },
+      asks: asks.slice(0,10),
+      bids: bids.slice(0,10),
+      totalAskVolume: asks.reduce((s,v)=>s+Number(v.volume||0),0),
+      totalBidVolume: bids.reduce((s,v)=>s+Number(v.volume||0),0),
+      tradingIntensity: 0,
+      recentTrades: [],
+      dailyStats: { start:0, high:0, low:0, volume:0, changeFromPrev:0 }
+    };
+  } catch {}
 }
 
 // 3) API 결과를 필요한 필드만 반영(없으면 유지)
