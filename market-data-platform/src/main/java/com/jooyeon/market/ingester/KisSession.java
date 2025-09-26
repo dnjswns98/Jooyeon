@@ -277,6 +277,7 @@ public class KisSession implements WebSocket.Listener {
 
     String side = mapSide(c[IDX_CCLD_DVSN]);
 
+    String prdyVrssSign = changeSign(c[3]);
     String changePercent = addChangePrefix(c[3], c[5]);
     long change = parseLongStrict(c[4]);
 
@@ -287,7 +288,7 @@ public class KisSession implements WebSocket.Listener {
 
     Trade trade = Trade.newBuilder()
         .setSymbol(symbol).setTs(ts).setPrice(price).setVolume(vol).setSide(side).
-        setChangePercent(changePercent).setChange(change).setAcmlVol(acmlVol)
+        setChangePercent(changePercent).setPrdyVrssSign(prdyVrssSign).setChange(change).setAcmlVol(acmlVol)
         .setAcmlTrPbmn(acmlTrPbmn).setCttr(cttr).build();
 
     Envelope env = Envelope.newBuilder()
@@ -366,6 +367,16 @@ public class KisSession implements WebSocket.Listener {
       return "+".concat(prdyCtrt);
     } else {
       return prdyCtrt;
+    }
+  }
+
+  private String changeSign(String prdyVrssSign) {
+    if (prdyVrssSign.equals("1") || prdyVrssSign.equals("2")) {
+      return "+";
+    } else if (prdyVrssSign.equals("4") || prdyVrssSign.equals("5")) {
+      return "-";
+    } else {
+      return "=";
     }
   }
 

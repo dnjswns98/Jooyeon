@@ -247,6 +247,7 @@ public class DbSession implements WebSocket.Listener {
 
       String symbol  = normalizeSymbol(code);
 
+      String prdyVrssSign = changeSign(get(body, "PrdyVrsssign"));
       long change = parseLong(get(body, "PrdyVrss"));
       String changePercent = addChangePrefix(get(body, "PrdyVrsssign"), get(body, "PrdyCtrt"));
 
@@ -266,6 +267,7 @@ public class DbSession implements WebSocket.Listener {
           .setPrice(price)
           .setVolume(vol)
           .setSide(side)
+          .setPrdyVrssSign(prdyVrssSign)
           .setChange(change)
           .setChangePercent(changePercent)
           .setAcmlVol(acmlVol)
@@ -410,6 +412,16 @@ public class DbSession implements WebSocket.Listener {
       return "+".concat(prdyCtrt);
     } else {
       return prdyCtrt;
+    }
+  }
+
+  private String changeSign(String prdyVrssSign) {
+    if (prdyVrssSign.equals("1") || prdyVrssSign.equals("2")) {
+      return "+";
+    } else if (prdyVrssSign.equals("4") || prdyVrssSign.equals("5")) {
+      return "-";
+    } else {
+      return "=";
     }
   }
 }
