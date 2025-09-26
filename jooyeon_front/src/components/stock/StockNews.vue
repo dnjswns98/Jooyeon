@@ -182,8 +182,8 @@ function getSentimentClass(sentiment) {
 
 <style scoped>
 .news-container {
-  padding: 20px;
-  background-color: #fff;
+  padding: 0;
+  background-color: transparent;
 }
 
 .toolbar {
@@ -191,6 +191,7 @@ function getSentimentClass(sentiment) {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 20px;
+  padding: 20px 20px 0 20px;
 }
 
 .tabs, .filters {
@@ -215,7 +216,7 @@ function getSentimentClass(sentiment) {
 
 .loading-message, .error-message, .no-results {
   text-align: center;
-  padding: 40px;
+  padding: 40px 20px;
   color: #888;
 }
 
@@ -223,6 +224,7 @@ function getSentimentClass(sentiment) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 20px;
+  padding: 0 20px 20px 20px;
 }
 
 .news-card {
@@ -294,6 +296,7 @@ function getSentimentClass(sentiment) {
 .disclosure-list {
   display: grid;
   gap: 12px;
+  padding: 0 20px 20px 20px;
 }
 
 .disclosure-item {

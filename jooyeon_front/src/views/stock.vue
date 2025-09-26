@@ -8,33 +8,39 @@
           <div v-if="loading" class="hint">불러오는 중…</div>
           <div v-else-if="error" class="hint error">에러: {{ error }}</div>
 
-          <InfoTabs v-model="selected" />
-          <div v-if="selected == 'chart'">
-            <StockChart
-              ref="chartRef"
-              :key="`c:${symbol}:${timeframe}`"
-              :symbol="symbol"
-              v-model:timeframe="timeframe"
-            />
-            <DailyPriceTable
-              :symbol="stockData.stockCode"
-              :realtime-trades="realtimeTrades"
-            />
-          </div>
+          <div class="tab-content-wrapper">
+            <InfoTabs v-model="selected" />
+            <div class="tab-content">
+              <div v-if="selected == 'chart'" class="chart-tab-content">
+                <StockChart
+                  ref="chartRef"
+                  :key="`c:${symbol}:${timeframe}`"
+                  :symbol="symbol"
+                  v-model:timeframe="timeframe"
+                />
+                <DailyPriceTable
+                  :symbol="stockData.stockCode"
+                  :realtime-trades="realtimeTrades"
+                />
+              </div>
 
-          <div v-else-if="selected === 'news'">
-            <StockNews :stockCode="stockData.stockCode" />
-          </div>
+              <div v-else-if="selected === 'news'" class="news-tab-content">
+                <StockNews :stockCode="stockData.stockCode" />
+              </div>
 
-          <div v-else-if="selected === 'info'">
-            <StockInfoDetails :stockId="stockData.stockCode" :stockData="stockData" />
+              <div v-else-if="selected === 'info'" class="info-tab-content">
+                <StockInfoDetails :stockId="stockData.stockCode" :stockData="stockData" />
+              </div>
+            </div>
           </div>
         </div>
       </div>
       <div class="order">
         <OrderBook
+          :symbol="symbol"
           :data="orderbookData"
           :current-trade-price="stockData.price"
+          @initial-orderbook="applyInitialOrderBook"
         />
        
       </div>
@@ -120,10 +126,7 @@ const error = computed(() => store.error);
 
 const ready = ref(false);
 
-const LS_WS = "krw.ws";
-const LS_TF = "krw.tf";
-
-const timeframe = ref(localStorage.getItem(LS_TF) || "1m");
+const timeframe = ref("1m");
 
 const symbolFromUrl = String(route.params.symbol ?? "").trim() || "005930";
 const symbolDraft = ref(symbolFromUrl);
@@ -231,6 +234,35 @@ function handleOrderbook(m) {
     obFrame = null;
     orderbookData.value = normalizeOrderbook(m);
   });
+}
+
+// Redis 초기 로드 시 받은 원시 맵을 화면용 구조로 변환해 반영
+function applyInitialOrderBook(ev) {
+  try {
+    const raw = ev?.raw; if (!raw) return;
+    const sym = ev.symbol || raw.symbol;
+    // RedisBus 저장 형식에 맞춰 파싱
+    const parseArr = (s) => {
+      if (!s) return [];
+      try { return JSON.parse(s); } catch { return []; }
+    };
+    const asks = parseArr(raw.asks).map((p,i)=>({ price:Number(p||0), volume:Number(parseArr(raw.askSzs)[i]||0), changePercent:0 }));
+    const bids = parseArr(raw.bids).map((p,i)=>({ price:Number(p||0), volume:Number(parseArr(raw.bidSzs)[i]||0), changePercent:0 }));
+    const bestAsk = asks.length?asks[0].price:null;
+    const bestBid = bids.length?bids[0].price:null;
+    const mid = (Number.isFinite(bestAsk)&&Number.isFinite(bestBid))?Math.round((bestAsk+bestBid)/2):(bestBid??bestAsk??0);
+    orderbookData.value = {
+      symbol: sym,
+      currentPrice: { price: mid, changePercent: 0 },
+      asks: asks.slice(0,10),
+      bids: bids.slice(0,10),
+      totalAskVolume: asks.reduce((s,v)=>s+Number(v.volume||0),0),
+      totalBidVolume: bids.reduce((s,v)=>s+Number(v.volume||0),0),
+      tradingIntensity: 0,
+      recentTrades: [],
+      dailyStats: { start:0, high:0, low:0, volume:0, changeFromPrev:0 }
+    };
+  } catch {}
 }
 
 // 3) API 결과를 필요한 필드만 반영(없으면 유지)
@@ -358,7 +390,7 @@ function addRealtimeTrade(tradeData) {
       price: Number(trade.price),
       volume: Number(trade.volume),
       changePercent: trade.changePercent || stockData.value.changePercent,
-      totalVolume: 0, // 누적 거래량은 별도 계산 필요
+      totalVolume: trade.acmlVol, // 누적 거래량은 별도 계산 필요
       time: timeStr,
       side:
         trade.side === "B" ? "buy" : trade.side === "S" ? "sell" : trade.side, // B=매수, S=매도
@@ -599,6 +631,33 @@ watch(
   display: flex;
   flex-direction: column;
 }
+
+.tab-content-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.tab-content {
+  background-color: #ffffff;
+  border: 1px solid #E4E5E7;
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+  overflow: hidden;
+}
+
+.chart-tab-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.news-tab-content,
+.info-tab-content {
+  min-height: 400px;
+}
+
 .order {
   display: flex;
   flex-direction: row;
