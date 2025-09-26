@@ -111,12 +111,31 @@ class KISTokenManager:
                 return None
 
             token_response = response.json()
-            if token_response.get("rt_cd") != "0":
-                logger.error(f"토큰 발급 오류: {token_response.get('msg1')}")
+            logger.debug(f"KIS 토큰 API 전체 응답: {token_response}")
+
+            # KIS API 공식 응답 구조에 따른 검증
+            if "access_token" not in token_response:
+                # 에러 메시지 추출 (다양한 필드 시도)
+                error_msg = (
+                    token_response.get("error_description") or
+                    token_response.get("error") or
+                    token_response.get("message") or
+                    f"토큰 발급 실패 - 응답에 access_token 없음"
+                )
+                logger.error(f"토큰 발급 오류: {error_msg}")
+                logger.error(f"전체 응답: {token_response}")
                 return None
 
-            access_token = token_response.get("access_token")
+            # KIS API 공식 응답 구조에서 토큰 정보 추출
+            access_token = token_response["access_token"]
             expires_in = token_response.get("expires_in", 86400)  # 기본 24시간
+            token_type = token_response.get("token_type", "Bearer")
+
+            logger.info(f"토큰 발급 성공 - 타입: {token_type}, 만료시간: {expires_in}초")
+
+            # access_token_token_expired 필드가 있으면 로깅
+            if "access_token_token_expired" in token_response:
+                logger.info(f"토큰 만료 일시: {token_response['access_token_token_expired']}")
 
             # 만료 시간 계산 (현재 시간 + expires_in 초)
             expires_at = datetime.now() + timedelta(seconds=expires_in)
