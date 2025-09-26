@@ -83,7 +83,7 @@ const handleNextTurn = async () => {
     display: flex;
     align-items: center;
     gap: 1.0em;
-    padding: 0.75em 2.5em;
+    padding: 0.75em 1.5em;
 }
 .label {
   color: #1E2939;
