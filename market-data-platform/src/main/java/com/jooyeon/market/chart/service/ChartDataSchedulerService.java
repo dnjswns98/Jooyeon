@@ -193,10 +193,10 @@ public class ChartDataSchedulerService {
         int errorCount = 0;
         
         for (String symbol : stockSymbols) {
-            // 임시 제한: 삼성전자(005930)만 처리
-            if (!"005930".equals(symbol)) {
-                continue;
-            }
+            // // 임시 제한: 삼성전자(005930)만 처리
+            // if (!"005930".equals(symbol)) {
+            //     continue;
+            // }
             try {
                 // 마지막 저장 시각 확인
                 LocalDateTime lastSavedTime = hdfsStorage.getLastSavedTime(symbol, config.type);
