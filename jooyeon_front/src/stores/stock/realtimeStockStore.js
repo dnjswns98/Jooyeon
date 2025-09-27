@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { getStockList, fetchCurrentPrice } from '@/api/stock/stockInfoApi';
+import { getStockList } from '@/api/stock/stockInfoApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
 import { client } from '@/lib/ws/wsClientManager';
 import { bus } from '@/lib/ws/ws.js';
@@ -12,7 +12,6 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
     pageSize: 20,
     hasMore: true,
     isWebSocketConnected: true,
-    fallbackIntervalId: null,
   }),
   actions: {
     init() {
@@ -74,7 +73,6 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
     
     setupListeners() {
       this.isWebSocketConnected = client.connected;
-      if (!this.isWebSocketConnected) this.startFallback();
       bus.on('raw', this.handleRawMessage);
       bus.on('open', this.handleWsOpen);
       bus.on('close', this.handleWsClose);
@@ -84,7 +82,6 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
       bus.off('raw', this.handleRawMessage);
       bus.off('open', this.handleWsOpen);
       bus.off('close', this.handleWsClose);
-      this.stopFallback();
     },
 
     handleRawMessage(buf) {
@@ -115,52 +112,10 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
 
     handleWsOpen() {
       this.isWebSocketConnected = true;
-      this.stopFallback();
     },
 
     handleWsClose() {
       this.isWebSocketConnected = false;
-      this.startFallback();
-    },
-
-    startFallback() {
-      if (this.fallbackIntervalId) return;
-
-      const stockArray = Array.from(this.stocks.values());
-      let currentIndex = 0;
-
-      this.fallbackIntervalId = setInterval(() => {
-        if (this.stocks.size === 0 || this.isWebSocketConnected) {
-          this.stopFallback();
-          return;
-        }
-
-        const batchSize = 18;
-        const endIndex = Math.min(currentIndex + batchSize, stockArray.length);
-        const batch = stockArray.slice(currentIndex, endIndex);
-
-        batch.forEach(async (stock) => {
-          try {
-            const priceStr = await fetchCurrentPrice(stock.stockCode);
-            const price = Number(priceStr);
-            if (!Number.isNaN(price)) {
-              const stockToUpdate = this.stocks.get(stock.stockCode);
-              if (stockToUpdate) {
-                stockToUpdate.price = price;
-              }
-            }
-          } catch (e) {}
-        });
-
-        currentIndex = (endIndex >= stockArray.length) ? 0 : endIndex;
-      }, 1000);
-    },
-
-    stopFallback() {
-      if (this.fallbackIntervalId) {
-        clearInterval(this.fallbackIntervalId);
-        this.fallbackIntervalId = null;
-      }
     },
 
     $reset() {
@@ -168,7 +123,6 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
       this.page = 0;
       this.loading = false;
       this.hasMore = true;
-      this.stopFallback();
     },
   },
 });
