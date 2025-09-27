@@ -164,6 +164,7 @@ function toRow(o, isCompleted) {
     notQty: n(o.notTraded ?? 0),
     price: n(o.price ?? 0), // 체결가(정보 없으면 주문가)
     status: st,
+    isMarket: o.isMarket,
     statusText: statusTextFrom(st),
   };
 }
