@@ -349,9 +349,10 @@ async function loadCandles() {
     candle.setData([]); vol.setData([])
     const seed = restorePending()
     const buf = []
-    // ✅ 마지막 미완성 캔들도 받기 위해 includePartial:true
+    // ✅ 진행형 표시(D/M/Y)만 부분 캔들 허용
+    const wantPartial = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y')
     const respA = await streamAllCandles(props.symbol, canonTf(props.timeframe), {
-      from: 0, includePartial: true, signal: abortCtrl.signal
+      from: 0, includePartial: wantPartial, signal: abortCtrl.signal
     })
     for await (const c of ndjsonStream(respA)) {
       const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
@@ -409,7 +410,8 @@ async function loadMorePast() {
     const d = new Date(oldestMs)
     const toYmd = d.toISOString().slice(0,10)
 
-    const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), toYmd, 2000, { signal: abortCtrl.signal })
+    const wantPartial2 = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y')
+    const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), toYmd, 2000, { includePartial: wantPartial2, signal: abortCtrl.signal })
     const more = []
     for await (const c of (await import('@/lib/ndjson/ndjson.js')).ndjsonStream(resp)) {
       const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)

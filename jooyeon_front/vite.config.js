@@ -26,6 +26,10 @@ export default defineConfig(({ mode }) => {
         '/stock/candles': {
           target: 'http://localhost:8085',
           changeOrigin: true,
+        },
+        '/chart': {
+          target: 'http://localhost:8085',
+          changeOrigin: true,
         }
       }
     },
