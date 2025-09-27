@@ -28,7 +28,10 @@
             <td><span :class="['chip-type', o.type]">{{ o.type }}</span></td>
             <td><span :class="['chip-status', o.status]">{{ o.status }}</span></td>
             <td class="mono">{{ o.quantity }}</td>
-            <td class="mono">{{ fmtKRW(o.price) }}</td>
+            <td class="mono">
+              <span v-if="o.isMarket">시장가</span>
+              <span v-else>{{ fmtKRW(o.price) }}</span>
+            </td>
             <td class="mono">{{ o.traded }}</td>
             <td class="mono">{{ o.notTraded }}</td>
             <td class="mono">{{ fmtDateTime(o.createdAt) }}</td>
