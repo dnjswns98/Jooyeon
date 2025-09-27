@@ -91,8 +91,8 @@ public class GameNextTurnService {
         });
 
         // 5) 맨 앞 날짜의 차트 → 턴 순서로 삭제
-        chartsRepo.deleteByUserIdAndDate(uid, drop);
-        turnsRepo.deleteByUserAndDate(user, drop);
+//        chartsRepo.deleteByUserIdAndDate(uid, drop);
+//        turnsRepo.deleteByUserAndDate(user, drop);
 
         // 6) 게임 nowDate +1
         game.nextDay();

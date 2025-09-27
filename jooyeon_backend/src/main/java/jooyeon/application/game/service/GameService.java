@@ -265,7 +265,7 @@ public class GameService {
             // 게임 시작 전이거나 턴 데이터가 없는 경우 빈 리스트 반환
             return List.of();
         }
-        LocalDate startDate = endDate.minusDays(9);
+        LocalDate startDate = endDate.minusDays(30);
 
         return gameChartsRepository.findChartData(userId, stockCode, startDate, endDate);
     }
