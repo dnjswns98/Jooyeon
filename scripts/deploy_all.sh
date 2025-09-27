@@ -110,4 +110,7 @@ if [ "$HTTP_CODE" != "200" ]; then
   exit 1
 fi
 
+log "이전 백엔드 컨테이너 down: backend_$PREV_COLOR"
+docker compose -f "$COMPOSE_FILE" down "backend_${PREV_COLOR}"
+
 log "✅ 완료: now=$TARGET (prev=$PREV_COLOR)"

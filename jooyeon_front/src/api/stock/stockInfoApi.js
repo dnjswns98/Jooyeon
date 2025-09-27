@@ -1,14 +1,5 @@
 import http from '../axios'
 
-export async function fetchCurrentPrice(stockCode) {
-  const { data } = await http.get('/api/v1/kis/current-price', {
-    params: {
-      stock_code: stockCode,
-    },
-  });
-  return data;
-}
-
 export async function getStock(stockCode) {
   const { data } = await http.get(`/api/v1/stock/${stockCode}`)
   return data

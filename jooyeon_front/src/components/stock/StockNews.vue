@@ -38,7 +38,7 @@
             <span class="item-date">{{ disclosure.rcept_dt }}</span>
           </div>
           <p class="item-corp">{{ disclosure.corp_name }}</p>
-          <a :href="`http://dart.fss.or.kr/dsaf001/main.do?rcpNo=${disclosure.rcept_no}`" target="_blank" class="view-link">
+          <a @click.prevent="openDisclosureModal(disclosure.rcept_no)" href="#" class="view-link">
             상세보기
           </a>
         </div>
@@ -49,6 +49,7 @@
     </div>
 
     <NewsModal :visible="isModalVisible" :url="selectedNewsUrl" @close="closeNewsModal" />
+    <DisclosureModal :visible="isDisclosureModalVisible" :url="selectedDisclosureUrl" @close="closeDisclosureModal" />
   </div>
 </template>
 
@@ -57,6 +58,7 @@ import { ref, watch } from 'vue';
 import { searchNews } from '@/api/stock/newsApi';
 import { fetchDisclosures } from '@/api/stock/disclosureApi'; // Import disclosure API
 import NewsModal from './NewsModal.vue';
+import DisclosureModal from './DisclosureModal.vue';
 
 const props = defineProps({
   stockCode: {
@@ -75,18 +77,31 @@ const error = ref(null);
 const isModalVisible = ref(false);
 const selectedNewsUrl = ref('');
 
+const isDisclosureModalVisible = ref(false);
+const selectedDisclosureUrl = ref('');
+
 // Disclosure specific state
 const disclosureCurrentPage = ref(1);
 const hasMoreDisclosures = ref(true);
 
 function openNewsModal(url) {
-  selectedNewsUrl.value = url;
+  selectedNewsUrl.value = url.replace("http://", "https://");
   isModalVisible.value = true;
 }
 
 function closeNewsModal() {
   isModalVisible.value = false;
   selectedNewsUrl.value = '';
+}
+
+function openDisclosureModal(rceptNo) {
+  selectedDisclosureUrl.value = `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${rceptNo}`;
+  isDisclosureModalVisible.value = true;
+}
+
+function closeDisclosureModal() {
+  isDisclosureModalVisible.value = false;
+  selectedDisclosureUrl.value = '';
 }
 
 async function fetchNews(code) {

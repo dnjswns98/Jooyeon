@@ -7,6 +7,8 @@
       </div>
       <ul v-else class="holding-list">
         <li v-for="holding in holdings" :key="holding.stockCode" class="holding-item" @click="goToStockDetail(holding)">
+          <div class="avatar-container">
+            <img class="avatar-image" :src="makeIconUrl(holding.stockCode)"/>
           <div class="item-info">
             <span class="stock-name">{{ holding.stockName }}</span>
             <span class="stock-code">{{ holding.stockCode }}</span>
@@ -15,10 +17,11 @@
               <span class="avg-price">평단 {{ holding.avgPrice.toLocaleString() }}원</span>
             </div>
           </div>
-          <div class="item-details" :class="getChangeClass(holding.changePercent)">
+          </div>
+          <div class="item-details" :class="getChangeClass(holding.avgPrice-holding.currentPrice)">
             <span class="current-price">{{ holding.currentPrice ? holding.currentPrice.toLocaleString() + '원' : '-' }}</span>
             <span class="change">
-              {{ holding.change ? holding.change.toLocaleString() : '' }} ({{ (holding.changePercent ? parseFloat(holding.changePercent) : 0).toFixed(2) }}%)
+              {{holding.currentPrice ? (holding.avgPrice-holding.currentPrice>0? "+" : "-") :""}}{{ holding.currentPrice ? holding.avgPrice-holding.currentPrice  : '' }}
             </span>
             <span class="rate-of-return">{{ holding.rateOfReturn.toFixed(2) }}%</span>
           </div>
@@ -58,10 +61,25 @@ const getChangeClass = (changePercent) => {
   if (changePercent < 0) return 'negative';
   return 'neutral';
 };
+
+function makeIconUrl(code, size = 64) {
+  if (!code) return "";
+  const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
+  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+}
 </script>
 
 <style scoped>
-
+.avatar-container {
+  display: flex;
+}
+.avatar-image {
+  margin-right: 10px;
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 12px;
+}
 .panel-header h3 {
   margin: 0;
   font-size: 18px;

@@ -2,18 +2,18 @@
   <div class="recently-viewed-panel">
     <div class="panel-content">
 
-      <!-- ✅ 최근 본 목록 기준으로 비어있음 판단 -->
-      <div v-if="loading && viewedStocks.length === 0">Loading...</div>
-      <div v-else-if="viewedStocks.length === 0" class="no-stocks">
+      <div v-if="viewedStocks.length === 0" class="no-stocks">
         <p>최근 본 주식이 없습니다.</p>
       </div>
 
-      <!-- ✅ 머지된 데이터로 렌더 -->
       <ul v-else class="stock-list">
         <li v-for="stock in mergedStocks" :key="stock.stockCode" class="stock-item" @click="goToStockDetail(stock)">
+          <div class="avatar-container">
+            <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/>
           <div class="item-info">
             <span class="stock-name">{{ stock.name }}</span>
             <span class="stock-code">{{ stock.stockCode }}</span>
+          </div>
           </div>
           <div class="item-details">
             <span class="price">
@@ -37,9 +37,9 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, watch, computed } from 'vue';
+import { onMounted, computed } from 'vue';
 import { useRecentlyViewedStore } from '@/stores/recentlyViewedStore';
-import { useRealtimeStockStore } from '@/stores/stock/realtimeStockStore';
+import { useStockListStore } from '@/stores/stockList';
 import { storeToRefs } from 'pinia';
 import { useRouter } from "vue-router";
 
@@ -50,55 +50,45 @@ function goToStockDetail(stock) {
 }
 
 const recentlyViewedStore = useRecentlyViewedStore();
-const realtimeStockStore = useRealtimeStockStore();
+const stockListStore = useStockListStore();
 
-// ✅ 각각에서 refs 뽑기
 const { stocks: viewedStocks } = storeToRefs(recentlyViewedStore);
-const { stocks: rtStocks, loading } = storeToRefs(realtimeStockStore);
+const { stocks: globalStockMap } = storeToRefs(stockListStore);
 
-// ✅ 최근 본 목록을 기준으로, 실시간 데이터를 머지해 렌더용 배열 생성
 const mergedStocks = computed(() => {
-  const map = new Map(rtStocks.value.map(s => [s.stockCode, s]));
-  return viewedStocks.value.map(v => ({
-    ...v,
-    ...map.get(v.stockCode), // rt 있으면 덮어씀
-  }));
+  return viewedStocks.value.map(viewedStock => {
+    const realtimeData = globalStockMap.value.get(viewedStock.stockCode);
+    return {
+      ...viewedStock,
+      price: realtimeData?.price,
+      change: realtimeData?.change,
+      changePercent: realtimeData?.changePercent,
+      isPositive: realtimeData?.isPositive,
+    };
+  });
 });
 
-onMounted(async () => {
-  realtimeStockStore.setupListeners();
-
-  // ✅ localStorage 로드 완료 후 코드 추출
-  const initial = await recentlyViewedStore.loadStocks();
-  const codes = initial.map(s => s.stockCode);
-
-  if (codes.length > 0) {
-    await realtimeStockStore.fetchRealtimeStocks(codes);
-    realtimeStockStore.subscribeToUpdates(codes);
-  }
+onMounted(() => {
+  recentlyViewedStore.loadStocks();
 });
-
-// ✅ 최근 본 목록이 바뀌면 구독 재설정
-watch(viewedStocks, (newStocks, oldStocks) => {
-  const oldCodes = (oldStocks || []).map(s => s.stockCode);
-  const newCodes = (newStocks || []).map(s => s.stockCode);
-
-  if (oldCodes.length) realtimeStockStore.unsubscribeFromUpdates(oldCodes);
-  if (newCodes.length) {
-    realtimeStockStore.subscribeToUpdates(newCodes);
-    realtimeStockStore.fetchRealtimeStocks(newCodes);
-  }
-}, { deep: true });
-
-onUnmounted(() => {
-  const codes = rtStocks.value.map(s => s.stockCode);
-  if (codes.length) realtimeStockStore.unsubscribeFromUpdates(codes);
-  realtimeStockStore.teardownListeners();
-});
+function makeIconUrl(code, size = 64) {
+  if (!code) return "";
+  const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
+  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+}
 </script>
 
 <style scoped>
-
+.avatar-container {
+  display: flex;
+}
+.avatar-image {
+  margin-right: 10px;
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 50%;
+}
 .no-stocks {
   text-align: center;
   color: #868e96;
