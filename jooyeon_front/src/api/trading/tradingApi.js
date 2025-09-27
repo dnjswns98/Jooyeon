@@ -1,7 +1,7 @@
 import http from '../axios';
 
 // 주식 매수 주문
-export const placeBuyOrder = (stockCode, quantity, price) => {
+export const placeBuyOrder = (stockCode, quantity, price,isMarket) => {
   return http.post('/api/v1/trading/buy', {
     stockCode,
     quantity,
@@ -11,7 +11,7 @@ export const placeBuyOrder = (stockCode, quantity, price) => {
 };
 
 // 주식 매도 주문
-export const placeSellOrder = (stockCode, quantity, price) => {
+export const placeSellOrder = (stockCode, quantity, price,isMarket) => {
   return http.post('/api/v1/trading/sell', {
     stockCode,
     quantity,
