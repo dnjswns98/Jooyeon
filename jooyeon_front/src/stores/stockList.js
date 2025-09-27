@@ -57,6 +57,8 @@ export const useStockListStore = defineStore('stockList', {
         }
       } catch (error) {
         console.error('Error fetching stocks:', error);
+      } finally {
+        this.loading = false;
       }
     },
 
