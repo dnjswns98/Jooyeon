@@ -68,7 +68,7 @@ const props = defineProps({
   symbol:     { type: String, required: true },
   timeframe:  { type: String, default: '1m' }, // '1m' | '1d' | '1M' | '1Y'
 })
-const emit = defineEmits(['update:timeframe'])
+const emit = defineEmits(['update:timeframe', 'candle-stats-updated'])
 
 function setTf(tf) {
   if (tf !== props.timeframe) emit('update:timeframe', tf)
@@ -198,6 +198,10 @@ function pushCandle(m) {
   curVol = volumeNum
   updateVolumeForCurrentBucket()
   savePendingThrottled()
+  
+  // 캔들 통계 업데이트 이벤트 발생
+  emitCandleStats()
+  
   const isFinal = m.isFinal === true || m.isFinal === 'true' || m.isFinal === 1 || m.isFinal === '1'
   if (isFinal) {
     curTimeSec = Math.floor(normTsMs(m.windowEnd ?? (startMs + tfMs)) / 1000)
@@ -334,6 +338,49 @@ function makeTimeFormatter() {
     return `${year}-${month}-${day} ${timeStr}`
   }
 }
+
+// 캔들 통계 계산 및 이벤트 발생
+function emitCandleStats() {
+  const data = candle?.data?.() ?? []
+  if (!data.length) return
+  
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const thisYear = now.getFullYear()
+  
+  let dailyLow = null, dailyHigh = null
+  let yearlyLow = null, yearlyHigh = null
+  
+  // 일간 통계 (오늘 캔들들)
+  const todayCandles = data.filter(c => {
+    const candleDate = new Date(c.time * 1000)
+    return candleDate >= today
+  })
+  
+  if (todayCandles.length > 0) {
+    dailyLow = Math.min(...todayCandles.map(c => c.low))
+    dailyHigh = Math.max(...todayCandles.map(c => c.high))
+  }
+  
+  // 연간 통계 (올해 캔들들)
+  const yearCandles = data.filter(c => {
+    const candleDate = new Date(c.time * 1000)
+    return candleDate.getFullYear() === thisYear
+  })
+  
+  if (yearCandles.length > 0) {
+    yearlyLow = Math.min(...yearCandles.map(c => c.low))
+    yearlyHigh = Math.max(...yearCandles.map(c => c.high))
+  }
+  
+  // 부모로 이벤트 전달
+  emit('candle-stats-updated', {
+    dailyLow,
+    dailyHigh,
+    yearlyLow,
+    yearlyHigh
+  })
+}
 // KST 기준 YYYY-MM-DD
 function toKstYmd(ms) {
   const k = new Date(new Date(ms).toLocaleString('en-US', { timeZone: KST }))
@@ -391,6 +438,9 @@ async function loadCandles() {
       curVol = 0
       savePendingThrottled()
     }
+    
+    // 초기 로드 후 캔들 통계 업데이트
+    emitCandleStats()
   } catch (e) {
     if (e?.name !== 'AbortError') console.error('stream error', e)
   }
