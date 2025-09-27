@@ -97,11 +97,11 @@ class NewsService:
     
     def _parse_news_results(self, results: Dict) -> List[Dict[str, Any]]:
         """
-        ChromaDB 쿼리 결과를 뉴스 리스트로 변환
-        
+        ChromaDB 쿼리 결과를 뉴스 리스트로 변환 (game_data.txt 구조에 맞게 수정)
+
         Args:
             results: ChromaDB 쿼리 결과
-            
+
         Returns:
             List[Dict]: 뉴스 리스트
         """
@@ -110,19 +110,26 @@ class NewsService:
         ids = results.get("ids", [[]])[0]
         documents = results.get("documents", [[]])[0]
         metadatas = results.get("metadatas", [[]])[0]
-        
+
         for i in range(len(ids)):
             doc = documents[i]
             meta = metadatas[i]
-            
+
             item_data = {
                 "id": ids[i],
+                "news_id": meta.get("news_id", ""),
                 "title": meta.get("title", ""),
-                "document": doc,
-                "summary": meta.get("summary", ""),
+                "content": doc,  # game_data.txt의 content 필드
+                "document": doc,  # 기존 호환성 유지
+                "review": meta.get("review", ""),  # game_data.txt의 review 필드
+                "summary": meta.get("review", ""),  # llm_adjustment.py 호환성을 위해 review를 summary로도 제공
+                "status": meta.get("status", ""),  # positive/negative/neutral
+                "group_id": meta.get("group_id", 0),
+                "price": meta.get("price", 0),
+                "sector": meta.get("sector", ""),  # game_data.txt의 새로운 sector 필드
+                # 기존 필드들 (빈 값으로 유지하여 호환성 보장)
                 "company": meta.get("company", ""),
-                "sector": meta.get("sector", ""),
             }
             news_items.append(item_data)
-        
+
         return news_items
