@@ -76,7 +76,8 @@
         <li v-for="order in pendingOrders" :key="order.offerId" class="order-item">
           <div class="order-info">
             <span :class="order.type === 'BUY' ? 'buy' : 'sell'">{{ order.type === 'BUY' ? '매수' : '매도' }}</span>
-            <span>{{ formatNumber(order.price) }}원</span>
+            <span v-if="!order.isMarket">{{ formatNumber(order.price) }}원</span>
+            <span v-if="order.isMarket">시장가</span>
             <span>{{ order.notTraded }}주</span>
           </div>
           <button @click="handleCancelOrder(order.offerId)" class="cancel-btn">취소</button>
@@ -206,14 +207,15 @@ const handleOrder = async () => {
     stockCode: props.stockCode,
     quantity: quantity.value,
     price: orderPrice.value, // Use computed orderPrice
+
   };
 
   try {
     if (activeTab.value === 'buy') {
-      await placeBuyOrder(orderData.stockCode, orderData.quantity, orderData.price);
+      await placeBuyOrder(orderData.stockCode, orderData.quantity, priceType.value === 'market' ?orderData.price :orderData.price*1.001 , priceType.value === 'market');
       toastStore.showToast('매수 주문이 접수되었습니다.', 'success');
     } else {
-      await placeSellOrder(orderData.stockCode, orderData.quantity, orderData.price);
+      await placeSellOrder(orderData.stockCode, orderData.quantity, priceType.value === 'market' ?orderData.price :orderData.price*0.999, priceType.value === 'market');
       toastStore.showToast('매도 주문이 접수되었습니다.', 'success');
     }
     quantity.value = null;
@@ -400,7 +402,7 @@ onMounted(() => {
   -moz-appearance: textfield;
 }
 .market-price-display {
-    padding: 12px 0;
+    padding: 8px 0;
     text-align: center;
     font-size: 17px;
     color: #343a40;

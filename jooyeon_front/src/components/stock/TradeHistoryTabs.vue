@@ -33,7 +33,7 @@
               <td class="center" :class="r.side === 'BUY' ? 'buy' : 'sell'">{{ r.sideText }}</td>
               <td class="right">{{ formatQty(r.notQty) }}주</td>
               <td class="right">
-                <template v-if="r.qty > 0">{{ formatKRW(r.price) }}</template>
+                <template v-if="r.qty > 0">{{ r.isMarket? "시장가":formatKRW(r.price) }}</template>
                 <template v-else>-</template>
               </td>
               <td class="center">
@@ -62,7 +62,7 @@
               <td class="center" :class="r.side === 'BUY' ? 'buy' : 'sell'">{{ r.sideText }}</td>
               <td class="right">{{ formatQty(r.qty) }}주</td>
               <td class="right">
-                <template v-if="r.qty > 0">{{ formatKRW(r.price) }}</template>
+                <template v-if="r.qty > 0">{{ r.isMarket? "시장가":formatKRW(r.price) }}</template>
                 <template v-else>-</template>
               </td>
               <td class="center">
