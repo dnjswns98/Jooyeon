@@ -85,7 +85,7 @@ async def chat_with_bot(
             # 일반 대화 또는 알 수 없는 의도
             return ChatbotResponse(
                 response_type="general",
-                message= "죄송합니다. 현재는 주식 주문, 종목 정보, 금융 용어 설명만 가능합니다. 예: '삼성전자 1주 매수해줘', '카카오 주식 어때?', 'YOY가 뭐야?'"
+                message= "죄송합니다. 현재는 주식 주문, 종목 정보, 금융 용어 설명만 가능합니다."
             )
 
         # 3. 도구 실행
