@@ -123,7 +123,7 @@ const tooltip = ref({
 })
 
 let tfMs = 60_000
-let synthFromTicks = true          // 1d 미만에서만 true
+let synthFromTicks = true          // 실시간 틱 데이터로 캔들 합성 여부
 let curTimeSec = null
 let curBar = null
 let curVol = 0
@@ -165,6 +165,51 @@ function clearPending(){ try { localStorage.removeItem(stateKey()) } catch {} }
 const KST = 'Asia/Seoul'
 const sec = (ms) => Math.floor(ms / 1000)
 
+// 캘린더 기반 시간대인지 확인
+function isCalendarTimeframe(tf) {
+  return tf === 'D' || tf === 'W' || tf === 'M' || tf === 'Y'
+}
+
+// 현재 기간인지 확인
+function isCurrentPeriod(tsMs, tf) {
+  const now = new Date()
+  const tickDate = new Date(tsMs)
+  
+  switch (tf) {
+    case 'D':
+      // 같은 날인지 확인
+      return now.getFullYear() === tickDate.getFullYear() &&
+             now.getMonth() === tickDate.getMonth() &&
+             now.getDate() === tickDate.getDate()
+    
+    case 'W':
+      // 같은 주인지 확인 (월요일 기준)
+      const nowWeekStart = getWeekStart(now)
+      const tickWeekStart = getWeekStart(tickDate)
+      return nowWeekStart.getTime() === tickWeekStart.getTime()
+    
+    case 'M':
+      // 같은 월인지 확인
+      return now.getFullYear() === tickDate.getFullYear() &&
+             now.getMonth() === tickDate.getMonth()
+    
+    case 'Y':
+      // 같은 년인지 확인
+      return now.getFullYear() === tickDate.getFullYear()
+    
+    default:
+      return true
+  }
+}
+
+// 주의 시작일(월요일) 구하기
+function getWeekStart(date) {
+  const d = new Date(date)
+  const day = d.getDay()
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1) // 월요일로 조정
+  return new Date(d.setDate(diff))
+}
+
 function parseTf(tf) {
   const t = String(tf).trim()
    // s, m, h, d/D, M, Y
@@ -202,6 +247,14 @@ function updateVolumeForCurrentBucket() {
 }
 function applyTick(tsMs, price, volInc) {
   if (!synthFromTicks) return
+  
+  // 캘린더 기반 차트(D, M, Y)에서 현재 기간인지 확인
+  if (isCalendarTimeframe(props.timeframe)) {
+    if (!isCurrentPeriod(tsMs, props.timeframe)) {
+      return // 현재 기간이 아니면 무시
+    }
+  }
+  
   const bSec = bucketStartSec(tsMs)
   if (curTimeSec === null || curTimeSec !== bSec) {
     curTimeSec = bSec
@@ -222,8 +275,17 @@ function pushCandle(m) {
   if (m.type !== 'candle') return
   if (m.symbol !== props.symbol) return
   if (m.tf && m.tf !== props.timeframe) return
+  
   const startMs  = normTsMs(m.windowStart ?? m.time ?? m.ts)
   const startSec = Math.floor(startMs / 1000)
+  
+  // 캘린더 기반 차트(D, M, Y)에서 현재 기간인지 확인
+  if (isCalendarTimeframe(props.timeframe)) {
+    if (!isCurrentPeriod(startMs, props.timeframe)) {
+      return // 현재 기간이 아니면 무시
+    }
+  }
+  
   const bar = { time: startSec, open:+m.open, high:+m.high, low:+m.low, close:+m.close }
   const volumeNum = Number(m.volume ?? 0)
   candle.update(bar)
@@ -629,7 +691,8 @@ function resize() {
 onMounted(() => {
   const parsed = parseTf(props.timeframe)
   tfMs = parsed.ms
-  synthFromTicks = !parsed.calendar && tfMs < 86_400_000
+  // 캘린더 기반 차트(D, M, Y)에서도 실시간 업데이트 허용
+  synthFromTicks = !parsed.calendar || isCalendarTimeframe(props.timeframe)
 
   chart = createChart(el.value, {
     layout: { background: { color:'#FFFFFF' }, textColor:'#5E6165', fontFamily: '"Noto Sans KR", sans-serif',
@@ -678,7 +741,8 @@ onBeforeUnmount(() => {
 watch(() => props.timeframe, (tf) => {
   const parsed = parseTf(tf)
   tfMs = parsed.ms
-  synthFromTicks = !parsed.calendar && tfMs < 86_400_000
+  // 캘린더 기반 차트(D, M, Y)에서도 실시간 업데이트 허용
+  synthFromTicks = !parsed.calendar || isCalendarTimeframe(tf)
   curTimeSec = null; curBar = null; curVol = 0; prevClose = null; lastDir='buy'
   candle?.setData?.([]); vol?.setData?.([]); clearPending()
   chart?.applyOptions?.({
