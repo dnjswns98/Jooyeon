@@ -16,5 +16,6 @@ public record OfferResponseDto(
         Integer traded,
         Integer notTraded,
         LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime updatedAt,
+        Boolean isMarket
 ) {}

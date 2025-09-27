@@ -22,7 +22,7 @@ import java.util.*;
 public class GameStartService {
 
     private static final int DAYS = 10;
-    private static final int finishedDays = 30;
+    private static final int finishedDays = 100;
     private static final long seedMoney = 50_000_000;
 
     private final GameNewsRepository gameNewsRepository;
@@ -63,8 +63,8 @@ public class GameStartService {
         groups = groups.subList(0, DAYS);
 
         // 2) 기간 계산 (오늘-9 ~ 오늘)
-        LocalDate endDate = LocalDate.now();
-        LocalDate startDate = endDate.minusDays(DAYS - 1);
+        LocalDate endDate = LocalDate.now().minusDays(20);
+        LocalDate startDate = endDate.minusDays(10 - 1);
 
         // 3) 새 게임 생성 (finishedAt=startDate.plusDays(DAYS))
         gamesRepository.save(new Games(user, endDate, seedMoney, finishedDays));

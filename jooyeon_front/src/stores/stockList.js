@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { getStockList, searchStocks, fetchCurrentPrice } from '@/api/stock/stockInfoApi';
+import { getStockList, searchStocks } from '@/api/stock/stockInfoApi';
 import { getAllLatestTicks } from '@/api/stock/tickApi';
 import { tryDecodeEnvelope } from '@/lib/ws/proto.js';
 import { client } from '@/lib/ws/wsClientManager'; // Import singleton
@@ -8,12 +8,12 @@ import { bus } from '@/lib/ws/ws.js';
 export const useStockListStore = defineStore('stockList', {
   state: () => ({
     stocks: new Map(), // Array에서 Map으로 변경
-    page: 0,
+    page: 1,
+      count : 0,
     loading: false,
     hasMore: true,
     tickDataCache: new Map(),
     isWebSocketConnected: true,
-    fallbackIntervalId: null,
   }),
   actions: {
     init() {
@@ -23,16 +23,15 @@ export const useStockListStore = defineStore('stockList', {
     
     async fetchStocks(keyword = '') {
       if (this.loading || !this.hasMore) return;
-
       this.loading = true;
       try {
-        const pageSize = this.page === 0 ? 40 : 20;
+        const pageSize = 20;
         const response = keyword
-          ? await searchStocks(keyword, this.page, pageSize)
-          : await getStockList(this.page, pageSize);
+          ? await searchStocks(keyword, this.page+1, pageSize)
+          : await getStockList(this.page+1, pageSize);
         
         const data = response.data;
-
+        console.log(data)
         if (data.content && data.content.length > 0) {
           data.content.forEach(stock => {
             const cachedTick = this.tickDataCache.get(stock.stockCode);
@@ -48,8 +47,11 @@ export const useStockListStore = defineStore('stockList', {
               isPositive: Number(change) >= 0,
               sparklineData: Array.from({ length: 20 }, () => price ? Number(price) / 1000 : 50),
             };
-            this.stocks.set(stock.stockCode, augmentedStock); // .push 대신 .set 사용
+
+            this.stocks.set(stock.stockCode, augmentedStock);
+
           });
+
           this.page++;
         }
 
@@ -58,7 +60,6 @@ export const useStockListStore = defineStore('stockList', {
         }
       } catch (error) {
         console.error('Error fetching stocks:', error);
-        this.hasMore = false;
       } finally {
         this.loading = false;
       }
@@ -101,7 +102,6 @@ export const useStockListStore = defineStore('stockList', {
     
     setupListeners() {
       this.isWebSocketConnected = client.connected;
-      if (!this.isWebSocketConnected) this.startFallback();
       bus.on('raw', this.handleRawMessage);
       bus.on('open', this.handleWsOpen);
       bus.on('close', this.handleWsClose);
@@ -111,7 +111,6 @@ export const useStockListStore = defineStore('stockList', {
       bus.off('raw', this.handleRawMessage);
       bus.off('open', this.handleWsOpen);
       bus.off('close', this.handleWsClose);
-      this.stopFallback();
     },
 
     handleRawMessage(buf) {
@@ -143,52 +142,10 @@ export const useStockListStore = defineStore('stockList', {
 
     handleWsOpen() {
       this.isWebSocketConnected = true;
-      this.stopFallback();
     },
 
     handleWsClose() {
       this.isWebSocketConnected = false;
-      this.startFallback();
-    },
-
-    startFallback() {
-      if (this.fallbackIntervalId) return;
-
-      const stockArray = Array.from(this.stocks.values());
-      let currentIndex = 0;
-
-      this.fallbackIntervalId = setInterval(() => {
-        if (this.stocks.size === 0 || this.isWebSocketConnected) {
-          this.stopFallback();
-          return;
-        }
-
-        const batchSize = 18;
-        const endIndex = Math.min(currentIndex + batchSize, stockArray.length);
-        const batch = stockArray.slice(currentIndex, endIndex);
-
-        batch.forEach(async (stock) => {
-          try {
-            const priceStr = await fetchCurrentPrice(stock.stockCode);
-            const price = Number(priceStr);
-            if (!Number.isNaN(price)) {
-              const stockToUpdate = this.stocks.get(stock.stockCode);
-              if (stockToUpdate) {
-                stockToUpdate.price = price;
-              }
-            }
-          } catch (e) {}
-        });
-
-        currentIndex = (endIndex >= stockArray.length) ? 0 : endIndex;
-      }, 1000);
-    },
-
-    stopFallback() {
-      if (this.fallbackIntervalId) {
-        clearInterval(this.fallbackIntervalId);
-        this.fallbackIntervalId = null;
-      }
     },
 
     $reset() {
@@ -197,7 +154,6 @@ export const useStockListStore = defineStore('stockList', {
       this.loading = false;
       this.hasMore = true;
       this.tickDataCache.clear();
-      this.stopFallback();
     },
   },
 });

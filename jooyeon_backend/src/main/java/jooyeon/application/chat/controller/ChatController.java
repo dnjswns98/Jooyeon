@@ -81,9 +81,11 @@ public class ChatController {
 
     private void handleOrder(CustomUserDetails user, ChatbotResponseDto.OrderDto orderDto) {
         Long price;
+        boolean isMarket = false;
         if (orderDto.getPrice() != null && orderDto.getPrice() > 0) {
             price = orderDto.getPrice().longValue();
         } else {
+            isMarket = true;
             Long currentPrice = kisQuoteClient.getCurrentPrice(orderDto.getStockCode());
             if (currentPrice == null) {
                 throw new IllegalStateException("주문 가격을 결정할 수 없습니다. (현재가 조회 실패)");
@@ -102,7 +104,8 @@ public class ChatController {
         OfferRequestDto offerRequest = new OfferRequestDto(
                 orderDto.getStockCode(),
                 orderDto.getQuantity(),
-                price
+                price,
+                isMarket
         );
 
         if (Objects.equals(orderDto.getOrderType(), "buy")) {

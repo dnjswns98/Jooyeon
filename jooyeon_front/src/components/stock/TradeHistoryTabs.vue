@@ -1,7 +1,5 @@
-<!-- src/components/stock/TradeHistoryTabs.vue -->
 <template>
   <div class="card">
-    <!-- 작은 제목 -->
     <div class="card-header">
       <h4>주문내역</h4>
     </div>
@@ -24,7 +22,7 @@
             <tr>
               <th class="left">일시</th>
               <th class="center">구분</th>
-              <th class="right">체결수량</th>
+              <th class="right">대기수량</th>
               <th class="right">체결가</th>
               <th class="center">상태</th>
             </tr>
@@ -33,7 +31,7 @@
             <tr v-for="r in openRows" :key="r.id">
               <td class="left">{{ r.time }}</td>
               <td class="center" :class="r.side === 'BUY' ? 'buy' : 'sell'">{{ r.sideText }}</td>
-              <td class="right">{{ formatQty(r.qty) }}주</td>
+              <td class="right">{{ formatQty(r.notQty) }}주</td>
               <td class="right">
                 <template v-if="r.qty > 0">{{ formatKRW(r.price) }}</template>
                 <template v-else>-</template>
@@ -142,6 +140,7 @@ async function fetchCompleted() {
     completedRows.value = (data || [])
       .filter(d => DONE_SET.has(String(d.status).toUpperCase()))
       .map(d => toRow(d, true));
+    console.log(completedRows.value)
   } catch (e) {
     console.error(e);
     completedError.value = e?.response?.data?.message || '완료 주문을 불러오지 못했습니다.';
@@ -162,6 +161,7 @@ function toRow(o, isCompleted) {
     side,
     sideText: side === 'BUY' ? '매수' : '매도',
     qty: n(o.traded ?? 0),  // 체결수량
+    notQty: n(o.notTraded ?? 0),
     price: n(o.price ?? 0), // 체결가(정보 없으면 주문가)
     status: st,
     statusText: statusTextFrom(st),
@@ -170,8 +170,7 @@ function toRow(o, isCompleted) {
 
 function statusTextFrom(st) {
   switch (st) {
-    case 'OPEN':
-    case 'PENDING': return '대기';
+    case 'OPEN': return '대기';
     case 'PARTIAL': return '부분체결';
     case 'FILLED': return '체결완료';
     case 'CANCELED': return '취소';

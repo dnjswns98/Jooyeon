@@ -7,9 +7,11 @@ import jooyeon.application.stock.repository.StockRepository;
 import jooyeon.application.trading.dto.request.OfferRequestDto;
 import jooyeon.application.trading.dto.response.OfferResponseDto;
 import jooyeon.application.trading.dto.response.TradeResponseDto;
+import jooyeon.application.trading.entity.IsMarket;
 import jooyeon.application.trading.entity.Offer;
 import jooyeon.application.trading.entity.Offer.OfferType;
 import jooyeon.application.trading.entity.Offer.OfferStatus;
+import jooyeon.application.trading.repository.IsMarketRepository;
 import jooyeon.application.trading.repository.OfferRepository;
 import jooyeon.application.trading.repository.TradeRepository;
 import jooyeon.application.user.repository.UserRepository;
@@ -32,6 +34,7 @@ public class TradingService {
     private final TradeRepository tradeRepository;
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
+    private final IsMarketRepository isMarketRepository;
 
     @Transactional
     public void placeBuy(Long userId, OfferRequestDto req) {
@@ -58,6 +61,12 @@ public class TradingService {
                 .build();
 
         offerRepository.save(offer);
+
+        IsMarket im = IsMarket.builder()
+                .offer(offer)
+                .isMarket(req.isMarket())
+                .build();
+        isMarketRepository.save(im);
     }
 
     @Transactional
@@ -84,6 +93,12 @@ public class TradingService {
                 .build();
 
         offerRepository.save(offer);
+
+        IsMarket im = IsMarket.builder()
+                .offer(offer)
+                .isMarket(req.isMarket())
+                .build();
+        isMarketRepository.save(im);
     }
 
     @Transactional
