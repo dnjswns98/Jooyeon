@@ -17,6 +17,17 @@
       <button
         type="button"
         class="acc-nav__item"
+        :class="{ active: modelValue === 'invest' }"
+        role="tab"
+        :aria-selected="modelValue === 'invest'"
+        @click="update('invest')"
+      >
+        내 투자
+      </button>
+
+      <button
+        type="button"
+        class="acc-nav__item"
         :class="{ active: modelValue === 'trades' }"
         role="tab"
         :aria-selected="modelValue === 'trades'"
@@ -52,7 +63,7 @@
 
 <script setup>
 const props = defineProps({
-  modelValue: { type: String, default: "asset" }, // 'asset' | 'trades' | 'orders' | 'returns'
+  modelValue: { type: String, default: "asset" }, // 'asset' | 'invest' | 'trades' | 'orders' | 'returns'
 });
 const emit = defineEmits(["update:modelValue"]);
 const update = (val) => emit("update:modelValue", val);

@@ -7,6 +7,7 @@
       <!-- 우측 본문: 선택된 탭 렌더링 -->
       <section class="acc-body">
         <AssetTab   v-if="selected==='asset'" />
+        <MyInvestmentTab v-else-if="selected==='invest'"/>
         <TradesTab  v-else-if="selected==='trades'" />
         <OrdersTab  v-else-if="selected==='orders'" />
         <SettingsTab v-else-if="selected==='settings'" />
@@ -24,6 +25,7 @@ import AssetTab   from '@/components/account/AssetTab.vue';
 import TradesTab  from '@/components/account/TradesTab.vue';
 import OrdersTab  from '@/components/account/OrdersTab.vue';
 import SettingsTab from '@/components/account/SettingsTab.vue';
+import MyInvestmentTab from '@/components/account/MyInvestmentTab.vue';
 
 const selected = ref('asset');
 </script>
