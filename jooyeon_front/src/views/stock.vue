@@ -17,6 +17,7 @@
                   :key="`c:${symbol}:${timeframe}`"
                   :symbol="symbol"
                   v-model:timeframe="timeframe"
+                  @candle-stats-updated="handleCandleStats"
                 />
                 <DailyPriceTable
                   :symbol="stockData.stockCode"
@@ -382,6 +383,27 @@ function handleTick(m) {
   // 실시간 체결 내역 추가 (실제 거래만)
   if (m.side && m.side !== "mid" && m.volume && Number(m.volume) > 0) {
     addRealtimeTrade(m);
+  }
+}
+
+// 캔들 통계 업데이트 핸들러
+function handleCandleStats(stats) {
+  if (!stats) return;
+  
+  // 일간 고/저 업데이트
+  if (stats.dailyLow != null) {
+    stockData.value.dailyLow = stats.dailyLow;
+  }
+  if (stats.dailyHigh != null) {
+    stockData.value.dailyHigh = stats.dailyHigh;
+  }
+  
+  // 연간 고/저 업데이트
+  if (stats.yearlyLow != null) {
+    stockData.value.yearlyLow = stats.yearlyLow;
+  }
+  if (stats.yearlyHigh != null) {
+    stockData.value.yearlyHigh = stats.yearlyHigh;
   }
 }
 
