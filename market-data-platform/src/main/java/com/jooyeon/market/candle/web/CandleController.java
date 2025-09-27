@@ -31,24 +31,20 @@ public class CandleController {
     
     /**
      * flink 실시간 캔들과 @chart/ 과거 캔들을 병합
-     * 우선순위: flink 실시간 캔들 > @chart/ 과거 캔들
+     * 우선순위: @chart/ DB API 데이터 > flink 실시간 캔들
      * 
-     * 현재는 같은 HDFS 경로에 저장되므로, 시간 기반으로 구분:
-     * - 최근 1시간: flink 실시간 캔들 우선
-     * - 그 이전: @chart/ 과거 캔들 사용
+     * DB API 데이터가 있으면 우선 사용, 없으면 Flink 데이터 사용
      */
     private List<ChartDataDto.StandardCandle> mergeCandleData(String symbol, String chartType, LocalDate fromDate, LocalDate toDate) {
         // 모든 캔들 데이터 조회 (flink + @chart/ 혼합)
         List<ChartDataDto.StandardCandle> allCandles = hdfsStorage.getChartData(symbol, chartType, fromDate, toDate);
         
-        // 시간 기반 우선순위 적용 + 중복 시간 캔들 중 최신만 선택
+        // DB API 데이터 우선, 없으면 Flink 데이터 사용
         Map<Long, ChartDataDto.StandardCandle> mergedCandles = new LinkedHashMap<>();
         ZoneId zone = ZoneId.of("Asia/Seoul");
-        LocalDateTime cutoffTime = LocalDateTime.now(zone).minusHours(1); // 1시간 전 기준
         
         for (ChartDataDto.StandardCandle candle : allCandles) {
             long timestamp = candle.getTimestamp().atZone(zone).toInstant().toEpochMilli();
-            LocalDateTime candleTime = candle.getTimestamp();
             
             // 같은 시간대의 캔들이 이미 있는지 확인
             ChartDataDto.StandardCandle existingCandle = mergedCandles.get(timestamp);
@@ -57,32 +53,40 @@ public class CandleController {
                 // 해당 시간대의 첫 번째 캔들
                 mergedCandles.put(timestamp, candle);
             } else {
-                // 같은 시간대의 캔들이 이미 있음 - 우선순위 결정
+                // 같은 시간대의 캔들이 이미 있음 - DB API 데이터 우선
                 boolean shouldReplace = false;
                 
-                if (candleTime.isAfter(cutoffTime)) {
-                    // 최근 데이터 (1시간 이내): flink 캔들 우선
-                    // wm(워터마크) 값이 더 큰 것이 최신 (flink는 windowStart를 wm에 저장)
-                    if (candle.getWm() != null && existingCandle.getWm() != null) {
-                        shouldReplace = candle.getWm() > existingCandle.getWm();
-                    } else {
-                        // wm이 없는 경우 기존 캔들 유지
+                // DB API 데이터 우선순위 판단
+                // DB API 데이터는 일반적으로 isFinal=true이고 wm이 없거나 작음
+                // Flink 데이터는 isFinal=false이고 wm이 큼
+                
+                if (candle.getIsFinal() != null && existingCandle.getIsFinal() != null) {
+                    if (candle.getIsFinal() && !existingCandle.getIsFinal()) {
+                        // 새 캔들이 완성된 DB API 데이터, 기존이 Flink 데이터
+                        shouldReplace = true;
+                    } else if (!candle.getIsFinal() && existingCandle.getIsFinal()) {
+                        // 새 캔들이 Flink 데이터, 기존이 완성된 DB API 데이터
                         shouldReplace = false;
+                    } else {
+                        // 둘 다 같은 isFinal 상태면 wm 값으로 판단 (더 최신 데이터)
+                        if (candle.getWm() != null && existingCandle.getWm() != null) {
+                            shouldReplace = candle.getWm() > existingCandle.getWm();
+                        } else if (candle.getWm() != null && existingCandle.getWm() == null) {
+                            // 새 캔들에 wm이 있고 기존에 없으면 교체 (Flink 데이터)
+                            shouldReplace = true;
+                        } else if (candle.getWm() == null && existingCandle.getWm() != null) {
+                            // 새 캔들에 wm이 없고 기존에 있으면 유지 (DB API 데이터)
+                            shouldReplace = false;
+                        }
                     }
                 } else {
-                    // 과거 데이터 (1시간 이전): @chart/ 캔들 우선 (isFinal=true인 완성 캔들)
-                    // flink 캔들(isFinal=false)보다 @chart/ 캔들(isFinal=true) 우선
-                    if (candle.getIsFinal() != null && existingCandle.getIsFinal() != null) {
-                        if (candle.getIsFinal() && !existingCandle.getIsFinal()) {
-                            shouldReplace = true; // @chart/ 완성 캔들로 교체
-                        } else if (!candle.getIsFinal() && existingCandle.getIsFinal()) {
-                            shouldReplace = false; // 기존 @chart/ 완성 캔들 유지
-                        } else {
-                            // 둘 다 같은 isFinal 상태인 경우 wm 비교
-                            if (candle.getWm() != null && existingCandle.getWm() != null) {
-                                shouldReplace = candle.getWm() > existingCandle.getWm();
-                            }
-                        }
+                    // isFinal 정보가 없는 경우 wm 값으로 판단
+                    if (candle.getWm() != null && existingCandle.getWm() != null) {
+                        shouldReplace = candle.getWm() > existingCandle.getWm();
+                    } else if (candle.getWm() != null && existingCandle.getWm() == null) {
+                        shouldReplace = true; // Flink 데이터로 교체
+                    } else if (candle.getWm() == null && existingCandle.getWm() != null) {
+                        shouldReplace = false; // DB API 데이터 유지
                     }
                 }
                 
