@@ -416,10 +416,14 @@ async function loadCandles() {
       else merged[merged.length-1] = buf[i]
     }
 
-    candle.setData(merged.map(({time, open, high, low, close}) => ({ time, open, high, low, close })))
-    vol.setData(merged.map(({time, volume, open, close}) => ({
+    // 시간 순서대로 정렬하여 차트에 설정
+    const sortedCandles = merged.map(({time, open, high, low, close}) => ({ time, open, high, low, close }))
+    const sortedVolumes = merged.map(({time, volume, open, close}) => ({
       time, value: volume, color: (close >= open) ? '#D64545' : '#4575D6',
-    })))
+    }))
+    
+    candle.setData(sortedCandles)
+    vol.setData(sortedVolumes)
 
     // ✅ 로컬에 저장된 "진행 중" 바 복원 (서버 partial이 없어도 보이게)
     if (seed && Number.isFinite(seed.time) && seed.bar) {
@@ -496,6 +500,9 @@ async function loadMorePast() {
       value: Number(volByTime.get(time) ?? 0),
       color: (close >= open) ? '#D64545' : '#4575D6',
     })))
+    
+    // 페이징 로드 후 캔들 통계 업데이트
+    emitCandleStats()
   } catch (e) {
     if (e?.name !== 'AbortError') console.error('loadMorePast error', e)
   } finally {
@@ -506,14 +513,17 @@ async function loadMorePast() {
 function attachPagingEvents() {
   const ts = chart?.timeScale?.()
   if (!ts) return
+  
   // 뷰포트가 왼쪽 경계에 근접하면 추가 로드
   ts.subscribeVisibleTimeRangeChange(() => {
     const range = ts.getVisibleLogicalRange?.()
-    const barRange = ts.getVisibleRange?.()
-    if (!range && !barRange) return
-    // 간단 기준: 가장 왼쪽 바 인덱스가 시작 근처이면 로드
-    const leftEdge = ts.getVisibleLogicalRange?.()?.from
-    if (leftEdge != null && leftEdge < 5) {
+    if (!range) return
+    
+    const leftEdge = range.from
+    const dataLength = candle?.data?.()?.length ?? 0
+    
+    // 왼쪽이 비어있거나 시작 근처에 있으면 더 불러오기
+    if (leftEdge != null && (leftEdge < 10 || leftEdge < dataLength * 0.1)) {
       loadMorePast()
     }
   })
@@ -553,6 +563,7 @@ onMounted(() => {
   ro.observe(wrap.value); chart._ro = ro; resize()
 
   loadCandles()
+  attachPagingEvents()
 })
 
 onBeforeUnmount(() => {
