@@ -363,7 +363,7 @@ function makeIconUrl(code, size = 64) {
   align-items: center;
   gap: 16px;
 }
-.avatar-container {
+
 .avatar-container {
   width: 38px;
   height: 38px;
