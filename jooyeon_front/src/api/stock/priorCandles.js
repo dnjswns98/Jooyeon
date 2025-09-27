@@ -30,13 +30,13 @@ export async function streamAllCandles(symbol, tf, { from = 0, includePartial = 
 }
 
 // 추가 페이지 요청 (왼쪽 스크롤 시 과거 더 불러오기)
-export async function fetchPageNdjson(symbol, tf, toYmd, count = 2000, { signal } = {}) {
+export async function fetchPageNdjson(symbol, tf, toYmd, count = 2000, { includePartial = false, signal } = {}) {
   const qs = new URLSearchParams({
     symbol,
     tf: canonTf(tf),
     to: toYmd,
     count: String(count),
-    includePartial: 'false',
+    includePartial: String(includePartial),
   });
   const url = `${API_BASE}/stock/candles/page-ndjson?${qs}`;
   return fetch(url, { signal, headers: { Accept: 'application/x-ndjson' } });
