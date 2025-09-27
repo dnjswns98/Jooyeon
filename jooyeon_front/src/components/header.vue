@@ -78,7 +78,7 @@ const selectStock = (stock) => {
     <nav>
       <div class="logo">
         <div class="logo_icon">
-          <img src="/chartIcon.png" alt="chart icon" class="logo-img" />
+          <img src="../../public/chartIcon.png" alt="chart icon" class="logo-img" />
         </div>
         <h1>주연증권</h1>
       </div>
