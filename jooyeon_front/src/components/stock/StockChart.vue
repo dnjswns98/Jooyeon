@@ -40,6 +40,29 @@
     </div>
 
     <div class="chart-area" ref="el"></div>
+    
+    <!-- OHLC 툴팁 -->
+    <div v-if="tooltip.visible" class="ohlc-tooltip" :style="tooltip.style">
+      <div class="tooltip-header">{{ tooltip.date }}</div>
+      <div class="tooltip-content">
+        <div class="tooltip-row">
+          <span class="label">시작</span>
+          <span class="value open">{{ formatPrice(tooltip.open) }}원</span>
+        </div>
+        <div class="tooltip-row">
+          <span class="label">고가</span>
+          <span class="value high">{{ formatPrice(tooltip.high) }}원</span>
+        </div>
+        <div class="tooltip-row">
+          <span class="label">저가</span>
+          <span class="value low">{{ formatPrice(tooltip.low) }}원</span>
+        </div>
+        <div class="tooltip-row">
+          <span class="label">종가</span>
+          <span class="value close">{{ formatPrice(tooltip.close) }}원</span>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -87,6 +110,17 @@ let abortCtrl
 const wrap = ref(null)
 const el   = ref(null)
 let chart, candle, vol
+
+// ===== 툴팁 상태 =====
+const tooltip = ref({
+  visible: false,
+  style: {},
+  date: '',
+  open: 0,
+  high: 0,
+  low: 0,
+  close: 0
+})
 
 let tfMs = 60_000
 let synthFromTicks = true          // 1d 미만에서만 true
@@ -381,6 +415,52 @@ function emitCandleStats() {
     yearlyHigh
   })
 }
+
+// 가격 포맷팅
+function formatPrice(price) {
+  return new Intl.NumberFormat('ko-KR').format(Math.round(price))
+}
+
+// 툴팁 업데이트
+function updateTooltip(param) {
+  if (!param || !param.time || !param.seriesData) {
+    tooltip.value.visible = false
+    return
+  }
+  
+  const candleData = param.seriesData.get(candle)
+  if (!candleData) {
+    tooltip.value.visible = false
+    return
+  }
+  
+  // 캔들 데이터에서 OHLC 정보 추출
+  const { open, high, low, close } = candleData
+  
+  // 시간 포맷팅
+  const timeStr = makeTimeFormatter()(param.time)
+  
+  // 툴팁 위치 계산 (왼쪽 위)
+  const rect = wrap.value.getBoundingClientRect()
+  const x = rect.left + 20
+  const y = rect.top + 20
+  
+  tooltip.value = {
+    visible: true,
+    style: {
+      position: 'fixed',
+      left: `${x}px`,
+      top: `${y}px`,
+      zIndex: 1000
+    },
+    date: timeStr,
+    open,
+    high,
+    low,
+    close
+  }
+}
+
 // KST 기준 YYYY-MM-DD
 function toKstYmd(ms) {
   const k = new Date(new Date(ms).toLocaleString('en-US', { timeZone: KST }))
@@ -416,10 +496,14 @@ async function loadCandles() {
       else merged[merged.length-1] = buf[i]
     }
 
-    candle.setData(merged.map(({time, open, high, low, close}) => ({ time, open, high, low, close })))
-    vol.setData(merged.map(({time, volume, open, close}) => ({
+    // 시간 순서대로 정렬하여 차트에 설정
+    const sortedCandles = merged.map(({time, open, high, low, close}) => ({ time, open, high, low, close }))
+    const sortedVolumes = merged.map(({time, volume, open, close}) => ({
       time, value: volume, color: (close >= open) ? '#D64545' : '#4575D6',
-    })))
+    }))
+    
+    candle.setData(sortedCandles)
+    vol.setData(sortedVolumes)
 
     // ✅ 로컬에 저장된 "진행 중" 바 복원 (서버 partial이 없어도 보이게)
     if (seed && Number.isFinite(seed.time) && seed.bar) {
@@ -496,6 +580,9 @@ async function loadMorePast() {
       value: Number(volByTime.get(time) ?? 0),
       color: (close >= open) ? '#D64545' : '#4575D6',
     })))
+    
+    // 페이징 로드 후 캔들 통계 업데이트
+    emitCandleStats()
   } catch (e) {
     if (e?.name !== 'AbortError') console.error('loadMorePast error', e)
   } finally {
@@ -506,16 +593,28 @@ async function loadMorePast() {
 function attachPagingEvents() {
   const ts = chart?.timeScale?.()
   if (!ts) return
+  
   // 뷰포트가 왼쪽 경계에 근접하면 추가 로드
   ts.subscribeVisibleTimeRangeChange(() => {
     const range = ts.getVisibleLogicalRange?.()
-    const barRange = ts.getVisibleRange?.()
-    if (!range && !barRange) return
-    // 간단 기준: 가장 왼쪽 바 인덱스가 시작 근처이면 로드
-    const leftEdge = ts.getVisibleLogicalRange?.()?.from
-    if (leftEdge != null && leftEdge < 5) {
+    if (!range) return
+    
+    const leftEdge = range.from
+    const dataLength = candle?.data?.()?.length ?? 0
+    
+    // 왼쪽이 비어있거나 시작 근처에 있으면 더 불러오기
+    if (leftEdge != null && (leftEdge < 10 || leftEdge < dataLength * 0.1)) {
       loadMorePast()
     }
+  })
+}
+
+// 툴팁 이벤트 연결
+function attachTooltipEvents() {
+  if (!chart) return
+  
+  chart.subscribeCrosshairMove((param) => {
+    updateTooltip(param)
   })
 }
 
@@ -539,12 +638,24 @@ onMounted(() => {
     timeScale: { borderColor:'#E4E5E7', timeVisible:true, secondsVisible: tfMs < 60_000, tickMarkFormatter: makeTickFormatter() },
     rightPriceScale: { borderColor:'#E4E5E7' }, leftPriceScale: { visible:false },
     alignLabels:false,
-    crosshair:{ mode:0, vertLine:{ visible:true, labelVisible:true }, horzLine:{ visible:true, labelVisible:true } },
+    crosshair:{ 
+      mode: 1, 
+      vertLine:{ visible:true, labelVisible:true, labelBackgroundColor:'rgba(0,0,0,0.8)', labelTextColor:'#fff' }, 
+      horzLine:{ visible:true, labelVisible:true, labelBackgroundColor:'rgba(0,0,0,0.8)', labelTextColor:'#fff' } 
+    },
     localization:{ locale:'ko-KR', dateFormat:'MM월 dd일', timeFormatter: makeTimeFormatter() },
   })
   candle = chart.addSeries(CandlestickSeries,
-    { upColor:'#D64545', downColor:'#4575D6', borderVisible:false, wickUpColor:'#D64545', wickDownColor:'#4575D6',
-      priceFormat:{ type:'price', precision:0, minMove:1 } }, 0)
+    { 
+      upColor:'#D64545', 
+      downColor:'#4575D6', 
+      borderVisible:false, 
+      wickUpColor:'#D64545', 
+      wickDownColor:'#4575D6',
+      priceFormat:{ type:'price', precision:0, minMove:1 },
+      lastValueVisible: false,
+      priceLineVisible: false
+    }, 0)
   vol = chart.addSeries(HistogramSeries, { priceFormat:{ type:'volume' } }, 1)
 
   const panes = chart.panes(); if (panes[1]) panes[1].setHeight(60)
@@ -553,6 +664,8 @@ onMounted(() => {
   ro.observe(wrap.value); chart._ro = ro; resize()
 
   loadCandles()
+  attachPagingEvents()
+  attachTooltipEvents()
 })
 
 onBeforeUnmount(() => {
@@ -626,5 +739,57 @@ defineExpose({
 }
 .right .action-btn:hover { background: #e9edf2; }
 .chart-area { flex: 1; width: 100%; height: 100%; }
+
+/* OHLC 툴팁 스타일 */
+.ohlc-tooltip {
+  background: rgba(0, 0, 0, 0.9);
+  color: white;
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+  font-family: "Noto Sans KR", sans-serif;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  min-width: 200px;
+}
+
+.tooltip-header {
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #fff;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+  padding-bottom: 4px;
+}
+
+.tooltip-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.tooltip-row .label {
+  color: #ccc;
+  font-size: 11px;
+  min-width: 30px;
+}
+
+.tooltip-row .value {
+  font-weight: 600;
+  font-size: 12px;
+  flex: 1;
+  text-align: right;
+}
+
+.tooltip-row .value.open { color: #4A90E2; }
+.tooltip-row .value.high { color: #D64545; }
+.tooltip-row .value.low { color: #4575D6; }
+.tooltip-row .value.close { color: #F5A623; }
 </style>
 
