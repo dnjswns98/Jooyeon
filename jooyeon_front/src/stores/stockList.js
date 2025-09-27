@@ -8,7 +8,8 @@ import { bus } from '@/lib/ws/ws.js';
 export const useStockListStore = defineStore('stockList', {
   state: () => ({
     stocks: new Map(), // Array에서 Map으로 변경
-    page: 0,
+    page: 1,
+      count : 0,
     loading: false,
     hasMore: true,
     tickDataCache: new Map(),
@@ -22,16 +23,15 @@ export const useStockListStore = defineStore('stockList', {
     
     async fetchStocks(keyword = '') {
       if (this.loading || !this.hasMore) return;
-
       this.loading = true;
       try {
-        const pageSize = this.page === 0 ? 40 : 20;
+        const pageSize = 20;
         const response = keyword
-          ? await searchStocks(keyword, this.page, pageSize)
-          : await getStockList(this.page, pageSize);
+          ? await searchStocks(keyword, this.page+1, pageSize)
+          : await getStockList(this.page+1, pageSize);
         
         const data = response.data;
-
+        console.log(data)
         if (data.content && data.content.length > 0) {
           data.content.forEach(stock => {
             const cachedTick = this.tickDataCache.get(stock.stockCode);
@@ -47,8 +47,11 @@ export const useStockListStore = defineStore('stockList', {
               isPositive: Number(change) >= 0,
               sparklineData: Array.from({ length: 20 }, () => price ? Number(price) / 1000 : 50),
             };
-            this.stocks.set(stock.stockCode, augmentedStock); // .push 대신 .set 사용
+
+            this.stocks.set(stock.stockCode, augmentedStock);
+
           });
+
           this.page++;
         }
 

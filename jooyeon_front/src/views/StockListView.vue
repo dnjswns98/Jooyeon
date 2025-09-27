@@ -169,12 +169,6 @@ function makeIconUrl(code, size = 64) {
   return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
 }
 
-function makeIconUrl(code, size = 64) {
-  if (!code) return "";
-  const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
-  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
-}
-
 </script>
 
 <style scoped>
@@ -363,8 +357,6 @@ function makeIconUrl(code, size = 64) {
   align-items: center;
   gap: 16px;
 }
-
-.avatar-container {
 .avatar-container {
   width: 38px;
   height: 38px;

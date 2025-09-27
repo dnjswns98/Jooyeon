@@ -8,7 +8,7 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
   state: () => ({
     stocks: new Map(),
     loading: false,
-    page: 0,
+    page: 1,
     pageSize: 20,
     hasMore: true,
     isWebSocketConnected: true,
