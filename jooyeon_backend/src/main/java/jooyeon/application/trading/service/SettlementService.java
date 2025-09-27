@@ -121,6 +121,11 @@ public class SettlementService {
             // 매도: 예약/보유 수량 감소 + 매각대금 입금
             holding.applySellFill(execQty);
             account.deposit(actualCost);
+
+            // 보유량/매수 예약량이 모두 0이면 보유종목 삭제
+            if (holding.getQuantity() <= 0 && holding.getReservedQuantity() <= 0) {
+                holdingRepository.delete(holding);
+            }
         }
 
         // 주문 누적/상태 갱신
