@@ -2,7 +2,7 @@
   <div class="order-book-card">
     <div class="card-header">
       <h2>호가</h2>
-      <button class="quick-order-btn">빠른 주문</button>
+<!--      <button class="quick-order-btn">빠른 주문</button>-->
     </div>
 
     <div v-if="isLoggedIn && data" class="card-body">
