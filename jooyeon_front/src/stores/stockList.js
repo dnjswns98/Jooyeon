@@ -27,7 +27,7 @@ export const useStockListStore = defineStore('stockList', {
       try {
         const pageSize = 20;
         const response = keyword
-          ? await searchStocks(keyword, this.page+1, pageSize)
+          ? await searchStocks(keyword, this.page, pageSize)
           : await getStockList(this.page+1, pageSize);
         
         const data = response.data;
