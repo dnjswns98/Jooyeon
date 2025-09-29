@@ -692,6 +692,7 @@ watch(
   border-radius: 0 0 12px 12px;
   box-shadow: 0 4px 12px rgba(0,0,0,0.05);
   overflow: hidden;
+  min-height: 640px;
 }
 
 .chart-tab-content {
