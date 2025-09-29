@@ -11,7 +11,7 @@ export const getStockList = async (page = 0, size = 20) => {
             params: {
                 page,
                 size,
-                sort: 'marketCap,desc',
+                sort: 'stockCode,asc',
             },
         });
 };
