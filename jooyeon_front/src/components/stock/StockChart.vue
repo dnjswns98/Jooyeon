@@ -123,7 +123,7 @@ const tooltip = ref({
 })
 
 let tfMs = 60_000
-let synthFromTicks = true          // 1d 미만에서만 true
+let synthFromTicks = true          // 실시간 틱 데이터로 캔들 합성 여부
 let curTimeSec = null
 let curBar = null
 let curVol = 0
@@ -132,8 +132,16 @@ let lastDir = 'buy'
 
 const STORAGE_PREFIX = 'candlestate:'
 const stateKey = () => `${STORAGE_PREFIX}${props.symbol}:${canonTf(props.timeframe)}`
+
+// 1초봉인지 확인
+function isOneSecondTimeframe() {
+  return props.timeframe === '1s'
+}
+
 function savePendingNow() {
-  if (!curBar || curTimeSec == null) return
+  // 1초봉이 아니면 저장하지 않음
+  if (!isOneSecondTimeframe() || !curBar || curTimeSec == null) return
+  
   const payload = {
     time: curTimeSec,       // 초
     bar: curBar,            // {time, open, high, low, close}
@@ -141,29 +149,112 @@ function savePendingNow() {
     tfMs,
     ts: Date.now(),
   }
-  try { localStorage.setItem(stateKey(), JSON.stringify(payload)) } catch {}
+  
+  try {
+    // 기존 캔들 데이터 로드
+    const existingData = getStoredCandles()
+    
+    // 새 캔들 추가
+    existingData.push(payload)
+    
+    // 최대 120개로 제한 (Queue 구조)
+    if (existingData.length > 120) {
+      existingData.splice(0, existingData.length - 120)
+    }
+    
+    localStorage.setItem(stateKey(), JSON.stringify(existingData))
+  } catch {}
 }
 function savePendingThrottled() {
+  // 1초봉이 아니면 저장하지 않음
+  if (!isOneSecondTimeframe()) return
+  
   if (savePendingThrottled._t) return
   savePendingThrottled._t = setTimeout(() => {
     savePendingThrottled._t = null
     savePendingNow()
   }, 300)
 }
-function restorePending() {
+function getStoredCandles() {
+  // 1초봉이 아니면 빈 배열 반환
+  if (!isOneSecondTimeframe()) return []
+  
   try {
     const raw = localStorage.getItem(stateKey())
-    if (!raw) return null
-    const s = JSON.parse(raw)
-    if (!s || typeof s.time !== 'number') return null
-    if (s.tfMs !== tfMs) return null
-    return s                // { time, bar, vol, tfMs, ts }
+    if (!raw) return []
+    const data = JSON.parse(raw)
+    return Array.isArray(data) ? data : []
+  } catch { return [] }
+}
+
+function restorePending() {
+  // 1초봉이 아니면 복원하지 않음
+  if (!isOneSecondTimeframe()) return null
+  
+  try {
+    const candles = getStoredCandles()
+    if (candles.length === 0) return null
+    
+    // 가장 최근 캔들 반환
+    const latest = candles[candles.length - 1]
+    if (!latest || typeof latest.time !== 'number') return null
+    if (latest.tfMs !== tfMs) return null
+    return latest                // { time, bar, vol, tfMs, ts }
   } catch { return null }
 }
-function clearPending(){ try { localStorage.removeItem(stateKey()) } catch {} }
+function clearPending(){ 
+  // 1초봉이 아니면 삭제하지 않음
+  if (!isOneSecondTimeframe()) return
+  try { localStorage.removeItem(stateKey()) } catch {} 
+}
 
 const KST = 'Asia/Seoul'
 const sec = (ms) => Math.floor(ms / 1000)
+
+// 캘린더 기반 시간대인지 확인
+function isCalendarTimeframe(tf) {
+  return tf === 'D' || tf === 'W' || tf === 'M' || tf === 'Y'
+}
+
+// 현재 기간인지 확인
+function isCurrentPeriod(tsMs, tf) {
+  const now = new Date()
+  const tickDate = new Date(tsMs)
+  
+  switch (tf) {
+    case 'D':
+      // 같은 날인지 확인
+      return now.getFullYear() === tickDate.getFullYear() &&
+             now.getMonth() === tickDate.getMonth() &&
+             now.getDate() === tickDate.getDate()
+    
+    case 'W':
+      // 같은 주인지 확인 (월요일 기준)
+      const nowWeekStart = getWeekStart(now)
+      const tickWeekStart = getWeekStart(tickDate)
+      return nowWeekStart.getTime() === tickWeekStart.getTime()
+    
+    case 'M':
+      // 같은 월인지 확인
+      return now.getFullYear() === tickDate.getFullYear() &&
+             now.getMonth() === tickDate.getMonth()
+    
+    case 'Y':
+      // 같은 년인지 확인
+      return now.getFullYear() === tickDate.getFullYear()
+    
+    default:
+      return true
+  }
+}
+
+// 주의 시작일(월요일) 구하기
+function getWeekStart(date) {
+  const d = new Date(date)
+  const day = d.getDay()
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1) // 월요일로 조정
+  return new Date(d.setDate(diff))
+}
 
 function parseTf(tf) {
   const t = String(tf).trim()
@@ -198,10 +289,21 @@ function updateVolumeForCurrentBucket() {
   if (!curBar) return
   const color = candleDir() === 'buy' ? '#D64545' : '#4575D6'
   vol.update({ time: curTimeSec, value: curVol, color })
-  savePendingThrottled()
+  // 1초봉일 때만 저장
+  if (isOneSecondTimeframe()) {
+    savePendingThrottled()
+  }
 }
 function applyTick(tsMs, price, volInc) {
   if (!synthFromTicks) return
+  
+  // 캘린더 기반 차트(D, M, Y)에서 현재 기간인지 확인
+  if (isCalendarTimeframe(props.timeframe)) {
+    if (!isCurrentPeriod(tsMs, props.timeframe)) {
+      return // 현재 기간이 아니면 무시
+    }
+  }
+  
   const bSec = bucketStartSec(tsMs)
   if (curTimeSec === null || curTimeSec !== bSec) {
     curTimeSec = bSec
@@ -222,8 +324,17 @@ function pushCandle(m) {
   if (m.type !== 'candle') return
   if (m.symbol !== props.symbol) return
   if (m.tf && m.tf !== props.timeframe) return
+  
   const startMs  = normTsMs(m.windowStart ?? m.time ?? m.ts)
   const startSec = Math.floor(startMs / 1000)
+  
+  // 캘린더 기반 차트(D, M, Y)에서 현재 기간인지 확인
+  if (isCalendarTimeframe(props.timeframe)) {
+    if (!isCurrentPeriod(startMs, props.timeframe)) {
+      return // 현재 기간이 아니면 무시
+    }
+  }
+  
   const bar = { time: startSec, open:+m.open, high:+m.high, low:+m.low, close:+m.close }
   const volumeNum = Number(m.volume ?? 0)
   candle.update(bar)
@@ -231,7 +342,10 @@ function pushCandle(m) {
   curBar = bar
   curVol = volumeNum
   updateVolumeForCurrentBucket()
-  savePendingThrottled()
+  // 1초봉일 때만 저장
+  if (isOneSecondTimeframe()) {
+    savePendingThrottled()
+  }
   
   // 캔들 통계 업데이트 이벤트 발생
   emitCandleStats()
@@ -476,15 +590,48 @@ async function loadCandles() {
     candle.setData([]); vol.setData([])
     const seed = restorePending()
     const buf = []
-    // ✅ 진행형 표시(D/M/Y)만 부분 캔들 허용
-    const wantPartial = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y')
-    const respA = await streamAllCandles(props.symbol, canonTf(props.timeframe), {
-      from: 0, includePartial: wantPartial, signal: abortCtrl.signal
-    })
-    for await (const c of ndjsonStream(respA)) {
-      const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
-      if (!Number.isFinite(tSec)) continue
-      buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
+    
+    // 1초봉의 경우 localStorage에서 캔들 데이터 로드
+    if (props.timeframe === '1s') {
+      const storedCandles = getStoredCandles()
+      
+      // 저장된 캔들들을 차트 데이터로 변환
+      for (const stored of storedCandles) {
+        if (stored.bar && typeof stored.time === 'number') {
+          buf.push({
+            time: stored.time,
+            open: stored.bar.open,
+            high: stored.bar.high,
+            low: stored.bar.low,
+            close: stored.bar.close,
+            volume: stored.vol || 0
+          })
+        }
+      }
+      
+      // 저장된 데이터가 부족하면 서버에서 추가 로드
+      if (storedCandles.length < 60) {
+        const now = new Date()
+        const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), 
+          now.toISOString().slice(0, 10), 120, { includePartial: true, signal: abortCtrl.signal })
+        
+        for await (const c of ndjsonStream(resp)) {
+          const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
+          if (!Number.isFinite(tSec)) continue
+          buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
+        }
+      }
+    } else {
+      // 다른 차트는 기존 방식 사용
+      const wantPartial = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y')
+      const respA = await streamAllCandles(props.symbol, canonTf(props.timeframe), {
+        from: 0, includePartial: wantPartial, signal: abortCtrl.signal
+      })
+      for await (const c of ndjsonStream(respA)) {
+        const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
+        if (!Number.isFinite(tSec)) continue
+        buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
+      }
     }
 
     buf.sort((a,b)=>a.time-b.time)
@@ -505,8 +652,8 @@ async function loadCandles() {
     candle.setData(sortedCandles)
     vol.setData(sortedVolumes)
 
-    // ✅ 로컬에 저장된 "진행 중" 바 복원 (서버 partial이 없어도 보이게)
-    if (seed && Number.isFinite(seed.time) && seed.bar) {
+    // ✅ 1초봉일 때만 로컬에 저장된 "진행 중" 바 복원 (서버 partial이 없어도 보이게)
+    if (isOneSecondTimeframe() && seed && Number.isFinite(seed.time) && seed.bar) {
       curTimeSec = seed.time
       curBar = seed.bar
       curVol = seed.vol ?? 0
@@ -520,7 +667,10 @@ async function loadCandles() {
       curTimeSec = last.time
       curBar = { time:last.time, open:last.open, high:last.high, low:last.low, close:last.close }
       curVol = 0
-      savePendingThrottled()
+      // 1초봉일 때만 저장
+      if (isOneSecondTimeframe()) {
+        savePendingThrottled()
+      }
     }
     
     // 초기 로드 후 캔들 통계 업데이트
@@ -629,7 +779,8 @@ function resize() {
 onMounted(() => {
   const parsed = parseTf(props.timeframe)
   tfMs = parsed.ms
-  synthFromTicks = !parsed.calendar && tfMs < 86_400_000
+  // 캘린더 기반 차트(D, M, Y)에서도 실시간 업데이트 허용
+  synthFromTicks = !parsed.calendar || isCalendarTimeframe(props.timeframe)
 
   chart = createChart(el.value, {
     layout: { background: { color:'#FFFFFF' }, textColor:'#5E6165', fontFamily: '"Noto Sans KR", sans-serif',
@@ -672,15 +823,23 @@ onBeforeUnmount(() => {
   chart?._ro?.disconnect?.()
   chart?.remove?.()
   chart = candle = vol = null
-  try { savePendingNow() } catch {}
+  // 1초봉일 때만 저장
+  if (isOneSecondTimeframe()) {
+    try { savePendingNow() } catch {}
+  }
 })
 
 watch(() => props.timeframe, (tf) => {
   const parsed = parseTf(tf)
   tfMs = parsed.ms
-  synthFromTicks = !parsed.calendar && tfMs < 86_400_000
+  // 캘린더 기반 차트(D, M, Y)에서도 실시간 업데이트 허용
+  synthFromTicks = !parsed.calendar || isCalendarTimeframe(tf)
   curTimeSec = null; curBar = null; curVol = 0; prevClose = null; lastDir='buy'
-  candle?.setData?.([]); vol?.setData?.([]); clearPending()
+  candle?.setData?.([]); vol?.setData?.([]); 
+  // 1초봉이 아닌 다른 차트로 바뀔 때만 localStorage 정리
+  if (!isOneSecondTimeframe()) {
+    clearPending()
+  }
   chart?.applyOptions?.({
     timeScale: { secondsVisible: tfMs < 60_000, tickMarkFormatter: makeTickFormatter() },
     localization: { locale:'ko-KR', dateFormat:'MM월 dd일', timeFormatter: makeTimeFormatter() },
@@ -690,7 +849,11 @@ watch(() => props.timeframe, (tf) => {
 
 watch(() => props.symbol, () => {
   curTimeSec = null; curBar = null; curVol = 0; prevClose = null; lastDir='buy'
-  candle?.setData?.([]); vol?.setData?.([]); clearPending()
+  candle?.setData?.([]); vol?.setData?.([]); 
+  // 1초봉이 아닌 다른 차트로 바뀔 때만 localStorage 정리
+  if (!isOneSecondTimeframe()) {
+    clearPending()
+  }
   loadCandles()
 })
 
