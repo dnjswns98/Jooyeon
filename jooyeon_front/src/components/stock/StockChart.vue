@@ -70,7 +70,7 @@
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { createChart, CandlestickSeries, HistogramSeries } from 'lightweight-charts'
 import { ndjsonStream } from '@/lib/ndjson/ndjson.js'
-import { streamAllCandles, fetchPageNdjson  } from '@/api/stock/priorCandles.js'
+import { fetchPageNdjson  } from '@/api/stock/priorCandles.js'
 
 // TF 정규화: 서버/클라 혼용 대비 (1d/1D -> 1D, 1y/Y -> 1Y, 1m -> 1m, 1M -> 1M)
 function canonTf(tf) {
@@ -622,12 +622,36 @@ async function loadCandles() {
         }
       }
     } else {
-      // 다른 차트는 기존 방식 사용
+      // 다른 차트는 fetchPageNdjson 사용
       const wantPartial = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y')
-      const respA = await streamAllCandles(props.symbol, canonTf(props.timeframe), {
-        from: 0, includePartial: wantPartial, signal: abortCtrl.signal
-      })
-      for await (const c of ndjsonStream(respA)) {
+      const now = new Date()
+      
+      // 과거 데이터를 위해 더 이전 날짜로 요청
+      let toDate
+      if (props.timeframe === '1m') {
+        // 1분봉: 7일 전부터
+        const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
+        toDate = weekAgo.toISOString().slice(0, 10)
+      } else if (props.timeframe === 'D') {
+        // 일봉: 6개월 전부터
+        const sixMonthsAgo = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000)
+        toDate = sixMonthsAgo.toISOString().slice(0, 10)
+      } else if (props.timeframe === 'M') {
+        // 월봉: 5년 전부터
+        const fiveYearsAgo = new Date(now.getTime() - 5 * 365 * 24 * 60 * 60 * 1000)
+        toDate = fiveYearsAgo.toISOString().slice(0, 10)
+      } else if (props.timeframe === 'Y') {
+        // 년봉: 30년 전부터
+        const thirtyYearsAgo = new Date(now.getTime() - 30 * 365 * 24 * 60 * 60 * 1000)
+        toDate = thirtyYearsAgo.toISOString().slice(0, 10)
+      } else {
+        toDate = now.toISOString().slice(0, 10)
+      }
+      
+      const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), 
+        toDate, 200, { includePartial: wantPartial, signal: abortCtrl.signal })
+      
+      for await (const c of ndjsonStream(resp)) {
         const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
         if (!Number.isFinite(tSec)) continue
         buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
