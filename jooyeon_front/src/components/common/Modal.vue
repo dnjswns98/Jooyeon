@@ -44,10 +44,10 @@ const close = () => {
   border-radius: 12px;
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
   width: 90%;
-  max-width: 800px;
+  max-width: 1000px;
   display: flex;
   flex-direction: column;
-  max-height: 90vh;
+  max-height: 95vh;
 }
 
 .modal-header {

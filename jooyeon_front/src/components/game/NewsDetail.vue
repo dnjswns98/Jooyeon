@@ -94,7 +94,7 @@ watch(() => props.newsId, (newId) => {
 }
 
 .news-content {
-  font-size: 17px;
+  font-size: 21px;
   line-height: 1.9;
   color: #1F2937;
   white-space: pre-wrap; 
@@ -132,7 +132,7 @@ watch(() => props.newsId, (newId) => {
 }
 
 .news-review {
-  font-size: 16px;
+  font-size: 20px;
   line-height: 1.8;
   color: #374151;
   margin: 0;

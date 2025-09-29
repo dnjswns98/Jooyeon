@@ -103,7 +103,7 @@ const getTagInfo = (status) => {
 }
 
 .modal-subtitle {
-  font-size: 15px;
+  font-size: 25px;
   color: #5e6165;
   margin-top: -12px;
   margin-bottom: 24px;
@@ -112,7 +112,7 @@ const getTagInfo = (status) => {
 
 .news-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
     gap: 20px;
     margin-bottom: 24px;
 }
@@ -125,7 +125,7 @@ const getTagInfo = (status) => {
 }
 
 .news-grid.single-mode .news-card {
-    max-width: 380px;
+    max-width: 450px;
     width: 100%;
 }
 
@@ -165,14 +165,14 @@ const getTagInfo = (status) => {
 .tag-neutral { background-color: #ECEFF1; color: #5E6165; }
 
 .news-title { 
-  font-size: 16px; 
+  font-size: 20px; 
   font-weight: 700; 
   color: #242930; 
   margin: 0 0 8px 0; 
   line-height: 1.4; 
 }
 .news-content { 
-  font-size: 14px; 
+  font-size: 18px; 
   color: #5e6165; 
   margin: 0; 
   line-height: 1.6; 
