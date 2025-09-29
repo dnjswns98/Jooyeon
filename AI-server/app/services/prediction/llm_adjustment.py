@@ -1,4 +1,5 @@
 import json
+import random
 from typing import List, Dict, Any
 
 import asyncio
@@ -87,11 +88,13 @@ class LLMAdjustmentService:
         for news_item in news_items:
             status = news_item.get("status", "neutral").lower()
             # status를 sentiment_score로 변환
-            sentiment_score = {
-                "positive": 0.7,
-                "negative": -0.7,
-                "neutral": 0.0
-            }.get(status, 0.0)
+            if status == "neutral":
+                sentiment_score = random.uniform(-0.2, 0.2)
+            else:
+                sentiment_score = {
+                    "positive": 0.7,
+                    "negative": -0.7
+                }.get(status, 0.0)
 
             structured_news.append({
                 "title": news_item.get("title", ""),
@@ -148,7 +151,7 @@ class LLMAdjustmentService:
             "계산_예시": {
                 "예시1": "긍정뉴스(0.7) × 직접관련(1.0) × 0.08 = 0.056",
                 "예시2": "부정뉴스(-0.7) × 섹터관련(0.6) × 0.08 = -0.034",
-                "예시3": "중립뉴스(0.0) × 간접관련(0.3) × 0.08 = 0.0"
+                "예시3": "중립뉴스(랜덤 -0.2~+0.2) × 간접관련(0.3) × 0.08 = 랜덤값"
             },
             "조정_범위_검증": "모든 adjustment_ratio는 -0.08 ~ +0.08 범위 준수",
             "출력_형식": {
@@ -171,7 +174,7 @@ class LLMAdjustmentService:
         return (
             "뉴스 데이터를 체계적으로 분석하여 주식 예측값을 조정하세요.\n\n"
             "핵심 지침:\n"
-            "• sentiment_score는 이미 제공됨 (positive: 0.7, negative: -0.7, neutral: 0.0)\n"
+            "• sentiment_score는 이미 제공됨 (positive: 0.7, negative: -0.7, neutral: 랜덤 -0.2~+0.2)\n"
             "• 관련성 레벨을 정확히 분류하고 가중치 적용\n"
             "• 수학적 공식을 엄격히 준수: sentiment_score × 관련성_가중치 × 0.08\n"
             "• 모든 조정값은 -0.08 ~ +0.08 범위 내 유지\n\n"
