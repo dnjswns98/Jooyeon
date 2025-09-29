@@ -69,28 +69,40 @@ class LLMAdjustmentService:
         stock_codes: List[str]
     ) -> str:
         """
-        LLM 분석을 위한 프롬프트 생성 (group_id로 조회된 뉴스 활용)
-        
+        개선된 LLM 분석 프롬프트 생성 (status 필드 활용)
+
         Args:
             predictions: 예측 데이터
-            news_data: 그룹 ID로 조회된 뉴스 데이터
+            news_data: 그룹 ID로 조회된 뉴스 데이터 (status 필드 포함)
             stock_codes: 종목 코드
-            
+
         Returns:
-            str: LLM 프롬프트
+            str: 구조화된 LLM 프롬프트
         """
         news_items = news_data.get("news", [])
         group_id = news_data.get("group_id", 0)
 
-        condensed_news = []
+        # 뉴스 데이터 구조화 (status를 sentiment_score로 변환)
+        structured_news = []
         for news_item in news_items:
-            condensed_news.append({
+            status = news_item.get("status", "neutral").lower()
+            # status를 sentiment_score로 변환
+            sentiment_score = {
+                "positive": 0.7,
+                "negative": -0.7,
+                "neutral": 0.0
+            }.get(status, 0.0)
+
+            structured_news.append({
                 "title": news_item.get("title", ""),
                 "summary": news_item.get("summary", ""),
                 "company": news_item.get("company", ""),
-                "sector": news_item.get("sector", "")
+                "sector": news_item.get("sector", ""),
+                "status": status,
+                "sentiment_score": sentiment_score
             })
 
+        # 종목 정보 압축
         compact_predictions = []
         for pred, code in zip(predictions, stock_codes):
             pred_data = pred.get("prediction", {})
@@ -102,41 +114,75 @@ class LLMAdjustmentService:
                 "close": round(float(pred_data.get("close", 0.0)), 4),
             })
 
-        instruction = {
-            "task": "뉴스 1개당 가장 관련있는 종목 또는 섹터 4~8개만 조정하세요.",
-            "rules": [
-                "생각하고 진행",
-                "뉴스와 직접 관련된 종목 또는 섹터들만 조정 (4~8개 조정, -0.08 ~ +0.08 범위)",
-                "관련없는 종목은 0.03으로 설정",
-                "각 종목별로 서로 다른 일중 변동폭을 설정하여 high-low 스프레드를 다양화",
-                "일부 종목은 큰 변동폭(high-low 차이 8~10%), 일부는 작은 변동폭(4~5%)으로 차별화",
-                "뉴스 민감도가 높은 종목은 변동폭을 크게, 안정적인 종목은 변동폭을 작게 설정"
+        # 구조화된 분석 지침
+        analysis_guide = {
+            "분석_절차": [
+                "1단계: 각 뉴스의 sentiment_score 확인 (이미 제공됨)",
+                "2단계: 뉴스-종목 관련성 레벨 분류 (1~4단계)",
+                "3단계: 공식 적용하여 조정값 계산",
+                "4단계: -0.08~+0.08 범위 내 최종 값 결정"
             ],
-            "response_format": {
+            "관련성_분류_기준": {
+                "레벨1_직접관련": {
+                    "조건": "뉴스에서 기업명/브랜드 직접 언급",
+                    "가중치": 1.0,
+                    "예시": "삼성전자 신제품 출시 → 삼성전자(005930)"
+                },
+                "레벨2_섹터관련": {
+                    "조건": "동일 업종/섹터 정책/트렌드 변화",
+                    "가중치": 0.6,
+                    "예시": "반도체 규제 → 반도체 관련 모든 종목"
+                },
+                "레벨3_간접관련": {
+                    "조건": "공급망/경쟁사/거시경제 영향",
+                    "가중치": 0.3,
+                    "예시": "원자재 가격 상승 → 제조업 종목들"
+                },
+                "레벨4_무관": {
+                    "조건": "뉴스와 관련성 낮음",
+                    "가중치": 0.1,
+                    "예시": "부동산 뉴스 → IT 종목"
+                }
+            },
+            "계산_공식": "최종조정값 = sentiment_score × 관련성_가중치 × 기준값(0.08)",
+            "계산_예시": {
+                "예시1": "긍정뉴스(0.7) × 직접관련(1.0) × 0.08 = 0.056",
+                "예시2": "부정뉴스(-0.7) × 섹터관련(0.6) × 0.08 = -0.034",
+                "예시3": "중립뉴스(0.0) × 간접관련(0.3) × 0.08 = 0.0"
+            },
+            "조정_범위_검증": "모든 adjustment_ratio는 -0.08 ~ +0.08 범위 준수",
+            "출력_형식": {
                 "adjustments": [
                     {
                         "stock_code": "종목코드",
-                        "adjustment_ratio": "조정비율 (관련없으면 0.0)"
+                        "adjustment_ratio": "계산된_조정값"
                     }
                 ]
             }
         }
 
-        prompt_payload = {
+        prompt_data = {
             "group_id": group_id,
-            "news": condensed_news,
+            "news": structured_news,
             "predictions": compact_predictions,
-            "instruction": instruction
+            "analysis_guide": analysis_guide
         }
 
         return (
-            "뉴스 내용을 분석하여 종목 또는 섹터 4~8개 조정하세요.\n"
-            "긍정 뉴스면 +0.05~+0.08, 부정 뉴스면 -0.05~-0.08, 관련없으면 +0.03 or - 0.03\n"
-            "중요: 각 종목마다 서로 다른 일중 변동폭을 가지도록 high-low 스프레드를 차별화하세요.\n"
-            "변동성이 큰 종목은 8-10% 변동폭, 안정적인 종목은 4-5% 변동폭으로 설정\n"
-            "다음 형식으로만 응답하세요:\n"
-            '{"adjustments": [{"stock_code": "종목코드", "adjustment_ratio": 조정값}]}\n\n'
-            f"분석할 데이터:\n{json.dumps(prompt_payload, ensure_ascii=False)}"
+            "뉴스 데이터를 체계적으로 분석하여 주식 예측값을 조정하세요.\n\n"
+            "핵심 지침:\n"
+            "• sentiment_score는 이미 제공됨 (positive: 0.7, negative: -0.7, neutral: 0.0)\n"
+            "• 관련성 레벨을 정확히 분류하고 가중치 적용\n"
+            "• 수학적 공식을 엄격히 준수: sentiment_score × 관련성_가중치 × 0.08\n"
+            "• 모든 조정값은 -0.08 ~ +0.08 범위 내 유지\n\n"
+            "분석 단계:\n"
+            "1. 각 뉴스의 sentiment_score 확인\n"
+            "2. 종목별 관련성 레벨 분류 (1=직접, 2=섹터, 3=간접, 4=무관)\n"
+            "3. 공식 적용: sentiment × 가중치 × 0.08\n"
+            "4. 최종 조정값 결정 및 범위 검증\n\n"
+            f"분석 데이터:\n{json.dumps(prompt_data, ensure_ascii=False, indent=2)}\n\n"
+            "반드시 다음 JSON 형식으로만 응답하세요:\n"
+            '{"adjustments": [{"stock_code": "종목코드", "adjustment_ratio": 조정값}]}'
         )
     
     async def _call_llm_async(self, prompt: str) -> str:
