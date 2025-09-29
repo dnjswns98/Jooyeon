@@ -28,10 +28,6 @@ public class App {
       Thread kafkaThread = new Thread(loop, "kafka-loop");
       kafkaThread.start();
 
-          + " | candles=" + topicCandles
-          + " | trades=" + topicTrades
-          + " | quotes=" + topicQuotes);
-
       // 종료 시그널 처리
       Runtime.getRuntime().addShutdownHook(new Thread(() -> {
         shutdown();
