@@ -39,9 +39,6 @@ public class MarketDataPlatformApplication implements CommandLineRunner {
       }
     }).start();
     
-    System.out.println("🚀 Market Data Platform이 시작되었습니다!");
-    System.out.println("📊 Candle API: http://localhost:8085/stock/candles/");
-    System.out.println("📈 Data Ingester: 백그라운드에서 실행 중...");
   }
 
   public static class KisApiKey {

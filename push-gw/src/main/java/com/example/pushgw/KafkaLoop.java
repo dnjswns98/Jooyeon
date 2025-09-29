@@ -54,7 +54,6 @@ public class KafkaLoop implements Runnable {
       topics.add(tradesTopic);
       topics.add(quotesTopic);
       c.subscribe(topics);
-      System.out.println("[KafkaLoop] Started consuming from topics: " + topics);
 
       while (true) {
         try {

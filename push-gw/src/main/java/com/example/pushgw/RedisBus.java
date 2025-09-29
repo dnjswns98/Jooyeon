@@ -57,7 +57,6 @@ public class RedisBus {
       // 연결 테스트
       cmd.ping();
       this.isConnected = true;
-      System.out.println("[RedisBus] Connected to Redis at " + host + ":" + port);
       
     } catch (Exception e) {
       System.err.println("[RedisBus] Failed to connect to Redis: " + e.getMessage());
@@ -69,7 +68,6 @@ public class RedisBus {
 
   private void checkAndReconnect() {
     if (!isConnected) {
-      System.out.println("[RedisBus] Attempting to reconnect to Redis...");
       initializeConnection();
       return;
     }
@@ -234,7 +232,6 @@ public class RedisBus {
       if (client != null) {
         client.shutdown();
       }
-      System.out.println("[RedisBus] Redis connection shutdown completed");
     } catch (Exception e) {
       System.err.println("[RedisBus] Error during shutdown: " + e.getMessage());
     }

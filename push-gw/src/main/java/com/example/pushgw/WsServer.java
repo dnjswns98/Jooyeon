@@ -47,7 +47,6 @@ public class WsServer {
     HttpServer http = vertx.createHttpServer();
     http.webSocketHandler(this::onWebSocket).listen(port, result -> {
       if (result.succeeded()) {
-        System.out.println("[WsServer] WebSocket server started on port " + port);
       } else {
         System.err.println("[WsServer] Failed to start WebSocket server: " + result.cause().getMessage());
       }
@@ -126,7 +125,8 @@ public class WsServer {
             List<String> tfs = (List<String>) m.getOrDefault("timeframes", List.of("1s","1m"));
             boolean wantTicks = Boolean.parseBoolean(String.valueOf(m.getOrDefault("ticks", "false")));
             boolean wantOb    = Boolean.parseBoolean(String.valueOf(m.getOrDefault("orderbook","false")));
-            System.out.println("[WsServer] Client " + ws.remoteAddress() + " subscribed to symbol=" + symbol + ", tfs=" + tfs + ", ticks=" + wantTicks + ", ob=" + wantOb);
+            // 구독 로그 제거 (성능 최적화)
+            // System.out.println("[WsServer] Client " + ws.remoteAddress() + " subscribed to symbol=" + symbol + ", tfs=" + tfs + ", ticks=" + wantTicks + ", ob=" + wantOb);
             subs.get(ws).put(symbol, new Sub(new HashSet<>(tfs), wantTicks, wantOb));
 
             // 와일드카드는 스냅샷 생략
@@ -144,13 +144,15 @@ public class WsServer {
             @SuppressWarnings("unchecked")
             List<String> chs = (List<String>) m.getOrDefault("channels", List.of());
             rawChannels.get(ws).addAll(chs);
-            System.out.println("[WsServer] Client " + ws.remoteAddress() + " subscribed RAW channels=" + chs);
+            // RAW 구독 로그 제거 (성능 최적화)
+            // System.out.println("[WsServer] Client " + ws.remoteAddress() + " subscribed RAW channels=" + chs);
           }
           case "unsubscribe_raw" -> {
             @SuppressWarnings("unchecked")
             List<String> chs = (List<String>) m.getOrDefault("channels", List.of());
             rawChannels.get(ws).removeAll(chs);
-            System.out.println("[WsServer] Client " + ws.remoteAddress() + " unsubscribed RAW channels=" + chs);
+            // RAW 구독 해제 로그 제거 (성능 최적화)
+            // System.out.println("[WsServer] Client " + ws.remoteAddress() + " unsubscribed RAW channels=" + chs);
           }
           default -> {
             System.err.println("[WsServer] Unknown operation: " + op);
@@ -315,7 +317,6 @@ public class WsServer {
 
   // ★ 즉시 write 금지: 무조건 큐에만 넣는다
   private void enqueue(ServerWebSocket ws, String json) {
-    System.out.println("[WsServer] Enqueuing for " + ws.remoteAddress() + ": " + json);
     var q = outBuf.get(ws);
     if (q != null) {
       // 큐 크기 제한 (메모리 보호)
@@ -383,7 +384,6 @@ public class WsServer {
       outBin.remove(ws);
       rawChannels.remove(ws);
       lastActivity.remove(ws);
-      System.out.println("[WsServer] Cleaned up WebSocket connection");
     } catch (Exception e) {
       System.err.println("[WsServer] Error during connection cleanup: " + e.getMessage());
     }
@@ -401,7 +401,6 @@ public class WsServer {
     });
     
     for (ServerWebSocket ws : toRemove) {
-      System.out.println("[WsServer] Removing inactive WebSocket connection");
       try {
         ws.close();
       } catch (Exception e) {
@@ -418,7 +417,6 @@ public class WsServer {
       if (!cleanupExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
         cleanupExecutor.shutdownNow();
       }
-      System.out.println("[WsServer] WebSocket server shutdown completed");
     } catch (InterruptedException e) {
       cleanupExecutor.shutdownNow();
       Thread.currentThread().interrupt();

@@ -28,14 +28,12 @@ public class App {
       Thread kafkaThread = new Thread(loop, "kafka-loop");
       kafkaThread.start();
 
-      System.out.println("[push-gw] started : http ws port=" + httpPort
           + " | candles=" + topicCandles
           + " | trades=" + topicTrades
           + " | quotes=" + topicQuotes);
 
       // 종료 시그널 처리
       Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-        System.out.println("[push-gw] Shutting down...");
         shutdown();
       }));
 
@@ -61,7 +59,6 @@ public class App {
       if (vertx != null) {
         vertx.close();
       }
-      System.out.println("[push-gw] Shutdown completed");
     } catch (Exception e) {
       System.err.println("[push-gw] Error during shutdown: " + e.getMessage());
       e.printStackTrace();

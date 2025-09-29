@@ -203,7 +203,7 @@ public class KisSession implements WebSocket.Listener {
       b.put("tr_id", TR_ORDERBOOK);     // �?��주식 ?�시�??��?
       b.put("tr_key", symbol);        // 종목코드
       String payload = M.writeValueAsString(obj);
-      System.out.println("[SUB][OB] " + payload);  // 구독 ?�이로드 로그
+  // 구독 ?�이로드 로그
       ws.sendText(payload, true);
       // (?�하�? 별도 ?�으�?관�?
       subQuotes.add(symbol); 
