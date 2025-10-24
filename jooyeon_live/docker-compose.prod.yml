@@ -1,0 +1,208 @@
+services:
+  kafka:
+    image: bitnami/kafka:4.0
+    container_name: kafka
+    hostname: kafka
+    expose: ["${KAFKA_CONTAINER_PORT}"]
+    environment:
+      - KAFKA_ENABLE_KRAFT=${KAFKA_ENABLE_KRAFT}
+      - KAFKA_CFG_NODE_ID=${KAFKA_CFG_NODE_ID}
+      - KAFKA_CFG_PROCESS_ROLES=${KAFKA_CFG_PROCESS_ROLES}
+      - KAFKA_CFG_LISTENERS=${KAFKA_CFG_LISTENERS}
+      - KAFKA_CFG_ADVERTISED_LISTENERS=${KAFKA_CFG_ADVERTISED_LISTENERS}
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=${KAFKA_CFG_CONTROLLER_LISTENER_NAMES}
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=${KAFKA_CFG_CONTROLLER_QUORUM_VOTERS}
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=${KAFKA_CFG_INTER_BROKER_LISTENER_NAME}
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=${KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE}
+      # (선택) 아래가 없어서 문제되는 경우가 있어 추가 권장
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=${KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP}
+      
+      # === 단일 브로커 안전값(꼭 1로) ===
+      - KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR=1
+      - KAFKA_CFG_DEFAULT_REPLICATION_FACTOR=1
+
+      # === 성능/보관 (원하는대로 튜닝)
+      - KAFKA_CFG_LOG_RETENTION_HOURS=24           # 1일
+      - KAFKA_CFG_LOG_SEGMENT_BYTES=536870912     # 512MB
+      - KAFKA_CFG_MESSAGE_MAX_BYTES=10485760       # 10MB
+      - KAFKA_CFG_REPLICA_FETCH_MAX_BYTES=10485760
+      - KAFKA_CFG_SOCKET_REQUEST_MAX_BYTES=104857600
+    networks: [app-network]
+    healthcheck:
+      test: ['CMD-SHELL','/opt/bitnami/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  topic-init:
+    image: bitnami/kafka:4.0
+    container_name: topic-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./kafka/init:/init:ro
+    entrypoint:
+      - /bin/bash
+      - /init/create-topics.sh
+    environment:
+      - KAFKA_BOOTSTRAP=${KAFKA_BOOTSTRAP}
+    networks: [app-network]
+    restart: "no"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    expose: ["${KAFKA_UI_CONTAINER_PORT}"]
+    environment:
+      - SERVER_PORT=${SERVER_PORT}
+      - KAFKA_CLUSTERS_0_NAME=${KAFKA_CLUSTER_O_NAME}
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=${KAFKA_UI_BOOTSTRAP_SERVERS}
+      - AUTH_TYPE=LOGIN_FORM
+      - SPRING_SECURITY_USER_NAME=${SPRING_SECURITY_USER_NAME}
+      - SPRING_SECURITY_USER_PASSWORD=${SPRING_SECURITY_USER_PASSWORD}
+      - SERVER_SERVLET_CONTEXT_PATH=${SERVER_SERVLET_CONTEXT_PATH}
+    depends_on: [kafka]
+    networks: [app-network]
+
+  redis:
+    image: redis:8
+    container_name: redis
+    expose: ["${REDIS_CONTAINER_PORT}"]
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    networks: [app-network]
+
+  hdfs-name:
+    image: apache/hadoop:3.4.1
+    container_name: hdfs-name
+    hostname: hdfs-name
+    user: "0:0"
+    expose: ["${HDFS_WEB_CONTAINER_PORT}","${HDFS_CONTAINER_PORT}"]
+    volumes:
+      - hdfs-name:/hadoop/dfs/name
+      - ./hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ./hdfs/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ./hdfs/format-and-start-namenode.sh:/opt/start.sh
+    entrypoint: ["bash","/opt/start.sh"]
+    networks: [app-network]
+
+  hdfs-data:
+    image: apache/hadoop:3.4.1
+    container_name: hdfs-data
+    hostname: hdfs-data
+    user: "0:0"
+    depends_on: [hdfs-name]
+    expose: ["${HDFS_DATA_CONTAINER_PORT}"]
+    volumes:
+      - hdfs-data:/hadoop/dfs/data
+      - ./hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ./hdfs/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ./hdfs/start-datanode.sh:/opt/start.sh
+    entrypoint: ["bash","/opt/start.sh"]
+    networks: [app-network]
+    
+  flink-jobmanager:
+    image: flink:2.0.0-scala_2.12-java17
+    container_name: flink-jobmanager
+    command: jobmanager
+    expose: ["${FLINK_WEB_CONTAINER_PORT}"]
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=flink-jobmanager
+      - HADOOP_CLASSPATH=/opt/flink/hadoop-lib/*
+    networks: [app-network, flink-net]
+    volumes:
+      - hadoop_client_jars:/opt/flink/hadoop-lib:ro
+
+  flink-taskmanager:
+    image: flink:2.0.0-scala_2.12-java17
+    container_name: flink-taskmanager
+    command: taskmanager
+    depends_on: [flink-jobmanager]
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=flink-jobmanager
+      - HADOOP_CLASSPATH=/opt/flink/hadoop-lib/*
+    networks: [app-network, flink-net]
+    volumes:
+      - hadoop_client_jars:/opt/flink/hadoop-lib:ro
+
+  candle-job:
+    build: flink-candle-job
+    container_name: candle-job
+    depends_on:
+      kafka:
+        condition: service_healthy
+      hdfs-name:
+        condition: service_started
+      topic-init:
+        condition: service_completed_successfully 
+    environment:
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - EARLY_FIRING_MS=100
+      - ALLOWED_LATENESS_MS=2000
+      - HADOOP_CONF_DIR=/opt/conf
+      - WAIT_TOPICS=ticks.trades.krw,candles.krw
+    volumes:
+      - ./hdfs:/opt/conf:ro
+    networks: [app-network]
+
+  ingester:
+    build: ingester-java
+    container_name: ingester
+    environment:
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KIS_KEYS_JSON=/run/secrets/kis_keys.json
+      - KIS_SYMBOLS_FILE=/run/secrets/kis.txt
+      - DB_KEYS_JSON=/run/secrets/db_keys.json
+      - DB_SYMBOLS_FILE=/run/secrets/db.txt
+    volumes:
+      - ./secrets/kis_keys.json:/run/secrets/kis_keys.json:ro
+      - ./secrets/db_keys.json:/run/secrets/db_keys.json:ro
+      - ./secrets/kis.txt:/run/secrets/kis.txt:ro
+      - ./secrets/db.txt:/run/secrets/db.txt:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+      hdfs-name:
+        condition: service_started
+      topic-init:
+        condition: service_completed_successfully 
+    networks: [app-network]
+
+  push-gw:
+    build: push-gw
+    container_name: push-gw
+    environment:
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - REDIS_HOST=redis
+      - HTTP_PORT=9001
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    expose: ["${PUSH_GW_CONTAINER_PORT}"]
+    depends_on: [kafka, redis, hdfs-name]
+    networks: [app-network]
+
+networks:
+  app-network:
+    external: true
+    name: app-network
+  flink-net: {}
+
+volumes:
+  hdfs-name: {}
+  hdfs-data: {}
+  hadoop_client_jars: {}
+
+secrets:
+  kis_keys:
+    file: secrets/kis_keys.json
