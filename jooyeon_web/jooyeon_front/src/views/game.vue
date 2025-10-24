@@ -1,0 +1,140 @@
+<script setup>
+import { ref, onMounted, computed } from 'vue';
+import { checkGameExists, startGame } from '@/api/game/gameApi';
+import { useGameStore } from '@/stores/game';
+import TurnBox from '@/components/game/TurnBox.vue';
+import StockListPanel from '@/components/game/StockListPanel.vue';
+import News from '@/components/game/news.vue';
+import OrderPanel from '@/components/game/OrderPanel.vue';
+import PortfolioSummary from '@/components/game/PortfolioSummary.vue';
+import StockChartPanel from '@/components/game/StockChartPanel.vue';
+import NextTurnNewsModal from '@/components/game/NextTurnNewsModal.vue';
+import GameLoading from "@/components/game/GameLoading.vue";
+import GameStartPage from "@/components/game/GameStartPage.vue";
+
+const hasGameStarted = ref(false);
+const gameStore = useGameStore();
+const isLoading = computed(() => gameStore.isLoading);
+
+const checkStatus = async () => {
+  try {
+    gameStore.startLoading();
+    const response = await checkGameExists();
+    if (response.data) { // Check if date data actually exists
+      gameStore.setCurrentTurnDate(response.data);
+      hasGameStarted.value = true;
+      await gameStore.fetchPortfolioData();
+    } else {
+      hasGameStarted.value = false;
+    }
+  } catch (error) {
+    if (error.response && error.response.status === 404) {
+      hasGameStarted.value = false;
+    } else {
+      console.error("Failed to check game status:", error);
+      hasGameStarted.value = false; // Assume no game on error
+    }
+  } finally {
+    gameStore.finishLoading();
+  }
+};
+
+const handleStartGame = async () => {
+  try {
+    gameStore.startLoading();
+    await startGame();
+    await checkStatus();
+  } catch (error) {
+    console.error("Failed to start game:", error);
+    // Optionally show a toast message here
+  } finally {
+    gameStore.finishLoading();
+  }
+};
+
+onMounted(checkStatus);
+</script>
+
+<template>
+  <NextTurnNewsModal />
+  <GameLoading v-if="isLoading" />
+
+  <div v-else class="game-view-wrapper">
+    <div v-if="hasGameStarted" class="game-layout">
+      <div class="left-column">
+        <TurnBox />
+        <StockListPanel class="stock-list-panel" />
+      </div>
+      <div class="center-column">
+        <div class="placeholder-panel chart-panel">
+          <StockChartPanel />
+        </div>
+        <div class="news-panel">
+          <News />
+        </div>
+      </div>
+      <div class="right-column">
+        <div class="placeholder-panel order-panel">
+          <OrderPanel />
+        </div>
+        <div class="placeholder-panel summary-panel">
+          <PortfolioSummary />
+        </div>
+      </div>
+    </div>
+    <GameStartPage v-else @startGame="handleStartGame" />
+  </div>
+</template>
+
+<style scoped>
+.game-view-wrapper, .loading-container {
+
+  padding: 0px 10px 0px 10px;
+}
+
+.game-layout {
+  display: grid;
+  grid-template-columns: 380px 1fr 380px;
+  gap: 24px;
+  height: 100%;
+}
+
+.left-column, .center-column, .right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+  max-height: calc(100vh - 120px);
+}
+.stock-list-panel {
+  flex-grow: 1;
+  overflow-y: auto;
+}
+
+.chart-panel {
+  flex: 1 1;
+}
+
+.news-panel {
+  flex: 1 1;
+  overflow-y: auto;
+  background-color: #FFFFFF;
+  border: 1px solid #E4E5E7;
+  border-radius: 12px;
+  display: flex;
+}
+.placeholder-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #F7F8FA;
+  border-radius: 12px;
+  color: #9CA3AF;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.summary-panel {
+  min-height: 200px;
+}
+</style>
