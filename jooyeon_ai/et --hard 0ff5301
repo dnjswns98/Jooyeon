@@ -1,0 +1,83 @@
+[33m2dbd868[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mAI[m[33m, [m[1;31morigin/AI[m[33m)[m move AI_folder
+[33m0ff5301[m add: exec doc
+[33m8b380ae[m fix: llm netrural
+[33m6cb9002[m fix: llm 프롬프트 뉴스 적용 구체화
+[33m9c0be16[m fix: chatbot error message
+[33m90861f7[m fix: game data 수정 및 llm 프롬프트 수정
+[33m162ce19[m fix:stock insight error
+[33m15028a3[m fix: json format
+[33m6371fe7[m fix: token manager
+[33madcb547[m feat: 주식 인사이트 제공시 투자 의견 반영
+[33m0e807ac[m fix: pre close to next open and llm adjustment max 0.08
+[33m068f162[m fix: naver image search
+[33mc543c21[m fix: llm propt changing trends
+[33me3d2ff9[m fix: llm 프롬프팅
+[33m15c826e[m fix:llm 프롬프트
+[33mc89192e[m feat: 주식 인사이트 제공시 한국투자증권 api 를 사용하여 추가 데이터 제공
+[33m9f0c7d2[m fix: chatbot error message response fix
+[33m2216e56[m Merge branch 'feat/19' into 'AI'
+[33ma3cbb3c[m feat(S13P21D205-19): 챗봇 사용자 매매, 매도 요청 분기 처리 - news 기본 이미지 url 변경
+[33m51e77c3[m fix: 용어 설명 langchain 모델 gpt-4.1로 설정
+[33meae639a[m feat: LLM 모델 조정 및 종목 인사이트 제공시 최신 뉴스에 가중치 추가
+[33mce57117[m feat: news 최신 뉴스 파싱, chromadb  저장 데이터 변경으로 이한 파싱 방법 변경
+[33mbe5db98[m fix: LLM 모델 오타 수정
+[33m70be8d3[m feat:GRU 출력 스케일링 조절 및 LLM 모델 변경
+[33mf534429[m fix: llm prompt
+[33m498784a[m fix: 주식 차트 llm 프롬프트 수정
+[33mfc6e9dd[m fix: LLM 프롬프트 수정
+[33m100bcbf[m Merge branch 'feat/219' into 'AI'
+[33m2967de5[m feat(S13P21D205-219): 네이버 이미지 요청 지연 추가
+[33m8d08214[m Merge branch 'feat/219' into 'AI'
+[33me2d47b7[m feat(S13P21D205-219): 뉴스 검색 이미지 url 추가 - url 검색이 안될 시 기존 테스트 이미지 url 적용
+[33me57fffa[m Merge branch 'feat/135' into 'AI'
+[33m518f700[m feat(S13P21D205-135): 뉴스 감정 모델 적용 - 뉴스 감정 모델 적용 2상태(positive, negative)
+[33m87e3fb2[m fix: news image staric url & pubdate
+[33m54a26fa[m fix: LLM 모델 변경 gpt-5 to gpt-4.1
+[33m4ab7001[m fix: 로그 정리
+[33m121ca79[m Merge branch 'feat/7' into 'AI'
+[33mdd47cb7[m feat(S13P21D205-7): 주식 용어 전달 분기 처리 - 로그 정리
+[33m28bd656[m Merge branch 'feat/27' into 'AI'
+[33m0aee402[m feat(S13P21D205-27): 챗봇 자연어 처리 분기 - 자연어 분기 처리 이후 db 뉴스를 이용하여 종목 인사이트 제공
+[33m1886b8c[m feat/196: add news router
+[33mcf718e3[m Merge branch 'feat/196' into 'AI'
+[33m2c2ff64[m feat: 특정 종목 뉴스 저장및 전달
+[33m409b991[m fix: Dockerfile uv 추가  및 ohlc 규칙 강화
+[33m205cb81[m fix: OHLC 규칙 강제 적용 L < OC < H
+[33m99a92b6[m fix: OHLC 규칙 강화
+[33mf7acec4[m fix: 중복 코드 제거 및 GRU 동작시 OHLC 규칙 강화
+[33mee401c0[m feat: uvicorn to hypercorn for 422 error http version
+[33me13c82e[m fix: add 422 err debugging log & remove open api key
+[33m4f5ef3a[m fix: add 422 error debuging logging
+[33me04ae81[m fix: add request logging
+[33mbb8451f[m fix: input long type convert to int type
+[33mdb0e7e2[m fix: uvicorn error, ai/predict input value solve
+[33m2cf4084[m Merge branch 'feat/171' into 'AI'
+[33m2935acb[m feat(S13P21D205-171) : 주식 차트 예측 LLM 적용 - GMS API 적용
+[33m39e4df9[m fetch: change LLM Model Gemini to GPT-5
+[33me006a8d[m fix: chromadb port error
+[33m8ec7d63[m fix: chroma db docker compose confict
+[33mb6e0bad[m fix: docker-compose chromadb set only read mode
+[33mb424590[m fix: chromadb conflict
+[33m2edd48f[m[33m ([m[1;31morigin/feat/145[m[33m)[m Merge branch 'feat/135' into 'AI'
+[33mfc8da9c[m feat(S13P21D205-135): 네이버 뉴스 크롤링
+[33m7d08d3f[m Merge branch 'feat/102' into 'AI'
+[33mcc7be14[m feat(S13P21D205-102 ): response  십의자리 이하 반올림
+[33ma7b8917[m Merge branch 'feat/102' into 'AI'
+[33mb3f712f[m S13P21D205-102   feat: 게임 주식 차트 추론 모델 제작
+[33m0df4d1f[m[33m ([m[1;31morigin/feat/111[m[33m)[m Merge branch 'feat/107' into 'AI'
+[33m079aa40[m feat(S13P21D205-107): FastAPI 개발환경 구성
+[33mbfc3c36[m Merge branch 'live_stock' into 'AI'
+[33mca18591[m Merge branch 'feat/108' into 'live_stock'
+[33m3091317[m feat:108
+[33m0e6d096[m Merge branch 'feat/103' into 'live_stock'
+[33med12647[m feat:103 docker-compose 모듈화
+[33m01fa73e[m Merge branch 'test-webhook' into 'live_stock'
+[33mcc77cdb[m add simple webhook-test
+[33mbab82b9[m Merge branch 'feat/100' into 'live_stock'
+[33mdb00fc4[m feat: jenkins 기본 파일 업로드
+[33m4cb23cb[m Merge branch 'feat/24' into 'live_stock'
+[33m0def38f[m feat: mysql image 추가
+[33md6da6f8[m fix: gitignore .idea 파일 untrack
+[33m70a0ef9[m fix: gitignore
+[33m5123575[m first init
+[33m3325f55[m[33m ([m[1;31morigin/master[m[33m, [m[1;31morigin/HEAD[m[33m, [m[1;32mmaster[m[33m)[m add README
