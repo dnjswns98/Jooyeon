@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<configuration>
+  <!-- 네임노드/데이터노드 디렉토리(컨테이너 내부 경로는 compose에서 볼륨으로 매핑됨) -->
+  <property>
+    <name>dfs.namenode.name.dir</name>
+    <value>file:///hadoop/dfs/name</value>
+  </property>
+  <property>
+    <name>dfs.datanode.data.dir</name>
+    <value>file:///hadoop/dfs/data</value>
+  </property>
+
+  <!-- 단일 노드 테스트 용도: 안전모드/복제 관련 완화 -->
+  <property>
+    <name>dfs.replication</name>
+    <value>1</value>
+  </property>
+  <property>
+    <name>dfs.permissions.enabled</name>
+    <value>false</value>
+  </property>
+
+  <!-- WebUI 바인딩(옵션) -->
+  <property>
+    <name>dfs.namenode.http-address</name>
+    <value>0.0.0.0:9870</value>
+  </property>
+  <property>
+    <name>dfs.datanode.http.address</name>
+    <value>0.0.0.0:9864</value>
+  </property>
+</configuration>

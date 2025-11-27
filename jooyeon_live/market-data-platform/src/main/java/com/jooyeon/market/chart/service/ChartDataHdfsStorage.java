@@ -1,0 +1,410 @@
+package com.jooyeon.market.chart.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jooyeon.market.candle.config.CandleProps;
+import com.jooyeon.market.chart.dto.ChartDataDto;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.FileSystem;
+import org.apache.hadoop.fs.Path;
+import org.springframework.stereotype.Service;
+
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 차트 데이터 HDFS 저장 서비스
+ */
+@Slf4j
+@Service
+public class ChartDataHdfsStorage {
+    
+    private final FileSystem hdfs;
+    private final ObjectMapper objectMapper;
+    private final CandleProps candleProps;
+    
+    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter DATETIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    
+    public ChartDataHdfsStorage(CandleProps candleProps) throws Exception {
+        this.candleProps = candleProps;
+        this.objectMapper = new ObjectMapper();
+        this.objectMapper.registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+        
+        // HDFS 설정
+        Configuration conf = new Configuration();
+        conf.set("fs.defaultFS", candleProps.hdfs.uri);
+        // Hadoop 클라이언트 보안 비활성화
+        conf.set("hadoop.security.authentication", "simple");
+        conf.set("hadoop.security.authorization", "false");
+        
+        this.hdfs = FileSystem.get(conf);
+        log.info("HDFS 연결 성공: {}", candleProps.hdfs.uri);
+    }
+    
+    /**
+     * 차트 데이터 HDFS 저장
+     */
+    public void saveChartData(String symbol, String chartType, List<ChartDataDto.StandardCandle> candles) {
+        try {
+            // 응답 캔들의 시간 기준으로 파티셔닝하여 저장
+            // 경로 변경: /lake/candles.krw/charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/{HH}/part-*.jsonl
+
+            // 그룹핑: yyyy/MM/dd/HH → 같은 파일에 기록
+            Map<String, List<ChartDataDto.StandardCandle>> partitionToCandles = new java.util.HashMap<>();
+            for (ChartDataDto.StandardCandle candle : candles) {
+                LocalDateTime ts = candle.getTimestamp();
+                String year = String.valueOf(ts.getYear());
+                String month = String.format("%02d", ts.getMonthValue());
+                String day = String.format("%02d", ts.getDayOfMonth());
+                // 일/주/월/년 차트는 Hour 정보가 없으므로 00시로 고정 저장
+                String hour;
+                if ("D".equals(chartType) || "W".equals(chartType) || "M".equals(chartType) || "Y".equals(chartType)) {
+                    hour = "00";
+                } else {
+                    hour = String.format("%02d", ts.getHour());
+                }
+                String key = String.join("/", year, month, day, hour);
+                partitionToCandles.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(candle);
+            }
+
+            int total = 0;
+            for (Map.Entry<String, List<ChartDataDto.StandardCandle>> entry : partitionToCandles.entrySet()) {
+                String ymdh = entry.getKey();
+                List<ChartDataDto.StandardCandle> group = entry.getValue();
+
+                // 디렉토리: /charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/{HH}/
+                String dirPath = String.format("%s/charts/%s/%s/%s/",
+                        candleProps.hdfs.root, chartType, symbol, ymdh);
+                Path dir = new Path(dirPath);
+
+                if (!hdfs.exists(dir)) {
+                    hdfs.mkdirs(dir);
+                    log.info("HDFS 디렉토리 생성: {}", dir);
+                }
+
+                // Flink sink 스타일 part 파일명
+                String fileName = String.format("part-%d-%s.jsonl",
+                        System.currentTimeMillis(), java.util.UUID.randomUUID().toString().substring(0, 8));
+                Path path = new Path(dir, fileName);
+
+                // JSON Lines 형태로 저장 (새 파일 생성)
+                try (BufferedWriter writer = new BufferedWriter(
+                        new OutputStreamWriter(hdfs.create(path, false)), 256 * 1024)) {
+                    for (ChartDataDto.StandardCandle c : group) {
+                        long windowStart = c.getTimestamp().atZone(java.time.ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli();
+                        // Flink CandleUpdate 스키마에 맞춰 저장
+                        java.util.Map<String, Object> line = new java.util.LinkedHashMap<>();
+                        line.put("symbol", c.getSymbol());
+                        line.put("timeframe", chartType);
+                        line.put("windowStart", windowStart);
+                        line.put("windowEnd", windowStart); // 고정(조회 시 서버가 windowMs 계산)
+                        line.put("open", c.getOpen());
+                        line.put("high", c.getHigh());
+                        line.put("low", c.getLow());
+                        line.put("close", c.getClose());
+                        line.put("volume", c.getVolume());
+                        line.put("isFinal", true);
+                        line.put("wm", windowStart);
+                        writer.write(objectMapper.writeValueAsString(line));
+                        writer.newLine();
+                    }
+                }
+
+                total += group.size();
+                log.info("차트 데이터 HDFS 저장 완료: dir={}, file={}, count={}", dirPath, fileName, group.size());
+            }
+
+            if (partitionToCandles.isEmpty()) {
+                log.warn("차트 데이터가 없어 저장할 파티션이 없습니다: symbol={}, chartType={}", symbol, chartType);
+            } else {
+                log.info("차트 데이터 HDFS 저장 총계: symbol={}, chartType={}, totalCount={}, partitions={}",
+                        symbol, chartType, total, partitionToCandles.size());
+            }
+
+        } catch (Exception e) {
+            log.error("차트 데이터 HDFS 저장 실패: symbol={}, chartType={}", symbol, chartType, e);
+            throw new RuntimeException("HDFS 저장 실패", e);
+        }
+    }
+    
+    /**
+     * 마지막 저장 시각 조회
+     */
+    public LocalDateTime getLastSavedTime(String symbol, String chartType) {
+        try {
+            // 타임스탬프 파일 경로: /lake/candles.krw/charts/timestamps/{chartType}/{symbol}.txt
+            String timestampPath = String.format("%s/charts/timestamps/%s/%s.txt", 
+                candleProps.hdfs.root, chartType, symbol);
+            
+            Path path = new Path(timestampPath);
+            
+            if (!hdfs.exists(path)) {
+                log.info("타임스탬프 파일이 없음, 첫 실행으로 간주: {}", timestampPath);
+                return null; // 첫 실행
+            }
+            
+            // 파일에서 타임스탬프 읽기
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(hdfs.open(path)))) {
+                
+                String timestampStr = reader.readLine();
+                if (timestampStr != null && !timestampStr.trim().isEmpty()) {
+                    return LocalDateTime.parse(timestampStr.trim(), DATETIME_FORMAT);
+                }
+            }
+            
+            return null;
+            
+        } catch (Exception e) {
+            log.error("마지막 저장 시각 조회 실패: symbol={}, chartType={}", symbol, chartType, e);
+            return null;
+        }
+    }
+    
+    /**
+     * 마지막 저장 시각 기록
+     */
+    public void saveLastSavedTime(String symbol, String chartType, LocalDateTime timestamp) {
+        try {
+            // 타임스탬프 파일 경로: /lake/candles.krw/charts/timestamps/{chartType}/{symbol}.txt
+            String timestampPath = String.format("%s/charts/timestamps/%s/%s.txt", 
+                candleProps.hdfs.root, chartType, symbol);
+            
+            Path path = new Path(timestampPath);
+            
+            // 디렉토리 생성
+            Path parentDir = path.getParent();
+            if (!hdfs.exists(parentDir)) {
+                hdfs.mkdirs(parentDir);
+            }
+            
+            // 타임스탬프 저장
+            try (BufferedWriter writer = new BufferedWriter(
+                    new OutputStreamWriter(hdfs.create(path, true)))) {
+                
+                writer.write(timestamp.format(DATETIME_FORMAT));
+                
+                log.info("마지막 저장 시각 기록: symbol={}, chartType={}, timestamp={}", 
+                    symbol, chartType, timestamp.format(DATETIME_FORMAT));
+            }
+            
+        } catch (Exception e) {
+            log.error("마지막 저장 시각 기록 실패: symbol={}, chartType={}", symbol, chartType, e);
+            throw new RuntimeException("타임스탬프 저장 실패", e);
+        }
+    }
+    
+    /**
+     * 특정 기간의 차트 데이터 존재 여부 확인
+     */
+    public boolean existsChartData(String symbol, String chartType, LocalDate date) {
+        try {
+            // 시간별 분산 저장된 파일들 중 해당 날짜의 파일이 있는지 확인
+            String year = String.valueOf(date.getYear());
+            String month = String.format("%02d", date.getMonthValue());
+            String day = String.format("%02d", date.getDayOfMonth());
+            
+            // 해당 날짜의 모든 시간대 파일 확인
+            for (int hour = 0; hour < 24; hour++) {
+                String hourStr = String.format("%02d", hour);
+                String hdfsPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s.jsonl", 
+                    candleProps.hdfs.root, chartType, year, month, day, hourStr, symbol);
+                
+                Path path = new Path(hdfsPath);
+                if (hdfs.exists(path)) {
+                    return true;
+                }
+            }
+            
+            return false;
+            
+        } catch (Exception e) {
+            log.error("차트 데이터 존재 여부 확인 실패: symbol={}, chartType={}, date={}", 
+                symbol, chartType, date, e);
+            return false;
+        }
+    }
+    
+    /**
+     * 특정 기간의 차트 데이터 조회 (시간별 분산 저장 고려)
+     */
+    public List<ChartDataDto.StandardCandle> getChartData(String symbol, String chartType, 
+                                                         LocalDate fromDate, LocalDate toDate) {
+        List<ChartDataDto.StandardCandle> allCandles = new ArrayList<>();
+        
+        try {
+            LocalDate currentDate = fromDate;
+            while (!currentDate.isAfter(toDate)) {
+                String year = String.valueOf(currentDate.getYear());
+                String month = String.format("%02d", currentDate.getMonthValue());
+                String day = String.format("%02d", currentDate.getDayOfMonth());
+                
+                // 해당 날짜의 모든 시간대 파일 조회
+                for (int hour = 0; hour < 24; hour++) {
+                    String hourStr = String.format("%02d", hour);
+                    String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s/", 
+                        candleProps.hdfs.root, chartType, symbol, year, month, day, hourStr);
+                    Path dir = new Path(dirPath);
+                    if (hdfs.exists(dir)) {
+                        // 디렉토리 내 파일들 읽기
+                        org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+                        if (files != null) {
+                            // @chart/ 서비스 파일들 (.jsonl)
+                            List<ChartDataDto.StandardCandle> chartServiceCandles = new ArrayList<>();
+                            // @flink-candle-job/ 서비스 파일들 (Flink Sink)
+                            List<ChartDataDto.StandardCandle> flinkCandles = new ArrayList<>();
+                            
+                            for (org.apache.hadoop.fs.FileStatus f : files) {
+                                if (!f.isDirectory() && f.getPath().getName().startsWith("part-")) {
+                                    String fileName = f.getPath().getName();
+                                    
+                                    if (fileName.endsWith(".jsonl")) {
+                                        // @chart/ 서비스 파일 (.jsonl)
+                                        List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
+                                        chartServiceCandles.addAll(dayCandles);
+                                    } else if (fileName.contains(".inprogress.")) {
+                                        // @flink-candle-job/ 서비스 파일 (Flink Sink)
+                                        List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
+                                        flinkCandles.addAll(dayCandles);
+                                    }
+                                }
+                            }
+                            
+                            // @chart/ 서비스 데이터 추가 (과거 데이터)
+                            allCandles.addAll(chartServiceCandles);
+                            
+                            // @flink-candle-job/ 서비스 데이터 필터링 (실시간 데이터)
+                            if (!flinkCandles.isEmpty()) {
+                                List<ChartDataDto.StandardCandle> filteredFlinkCandles = filterFlinkCandles(flinkCandles, chartType);
+                                allCandles.addAll(filteredFlinkCandles);
+                            }
+                        }
+                    }
+                }
+                
+                currentDate = currentDate.plusDays(1);
+            }
+            
+            // 시간순으로 정렬
+            allCandles.sort((c1, c2) -> c1.getTimestamp().compareTo(c2.getTimestamp()));
+            
+            log.info("차트 데이터 조회 완료: symbol={}, chartType={}, from={}, to={}, count={}", 
+                symbol, chartType, fromDate, toDate, allCandles.size());
+            
+            return allCandles;
+            
+        } catch (Exception e) {
+            log.error("차트 데이터 조회 실패: symbol={}, chartType={}, from={}, to={}", 
+                symbol, chartType, fromDate, toDate, e);
+            throw new RuntimeException("차트 데이터 조회 실패", e);
+        }
+    }
+    
+    /**
+     * Flink 캔들 데이터 필터링 (windowEnd가 분 차트 간격의 마지막 것만 선택)
+     */
+    private List<ChartDataDto.StandardCandle> filterFlinkCandles(List<ChartDataDto.StandardCandle> flinkCandles, String chartType) {
+        if (flinkCandles.isEmpty()) {
+            return flinkCandles;
+        }
+        
+        // 분 차트 간격 계산 (밀리초)
+        long intervalMs = getIntervalMs(chartType);
+        
+        // windowEnd 기준으로 그룹화하여 각 간격의 마지막 캔들만 선택
+        Map<Long, ChartDataDto.StandardCandle> latestCandles = new HashMap<>();
+        
+        for (ChartDataDto.StandardCandle candle : flinkCandles) {
+            if (candle.getWindowEnd() != null) {
+                // windowEnd를 간격으로 나누어 그룹 키 생성
+                long groupKey = candle.getWindowEnd() / intervalMs;
+                
+                // 같은 그룹의 캔들 중 windowEnd가 가장 큰 것만 선택
+                ChartDataDto.StandardCandle existing = latestCandles.get(groupKey);
+                if (existing == null || candle.getWindowEnd() > existing.getWindowEnd()) {
+                    latestCandles.put(groupKey, candle);
+                }
+            }
+        }
+        
+        return new ArrayList<>(latestCandles.values());
+    }
+    
+    /**
+     * 차트 타입별 간격 계산 (밀리초)
+     */
+    private long getIntervalMs(String chartType) {
+        return switch (chartType) {
+            case "1m" -> 60_000L;           // 1분
+            case "5m" -> 5 * 60_000L;      // 5분
+            case "15m" -> 15 * 60_000L;    // 15분
+            case "30m" -> 30 * 60_000L;    // 30분
+            case "60m" -> 60 * 60_000L;    // 1시간
+            case "1s" -> 1_000L;            // 1초
+            case "D" -> 24 * 60 * 60_000L; // 1일
+            case "W" -> 7 * 24 * 60 * 60_000L; // 1주
+            case "M" -> 30L * 24 * 60 * 60_000L; // 1개월
+            case "Y" -> 365L * 24 * 60 * 60_000L; // 1년
+            default -> 60_000L; // 기본 1분
+        };
+    }
+    
+    /**
+     * 단일 파일에서 차트 데이터 읽기
+     */
+    private List<ChartDataDto.StandardCandle> readChartDataFromFile(Path path) {
+        List<ChartDataDto.StandardCandle> candles = new ArrayList<>();
+        
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(hdfs.open(path)))) {
+            
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.trim().isEmpty()) {
+                    ChartDataDto.StandardCandle candle = objectMapper.readValue(line, ChartDataDto.StandardCandle.class);
+                    
+                    // windowStart에서 timestamp 생성
+                    if (candle.getWindowStart() != null && candle.getTimestamp() == null) {
+                        LocalDateTime timestamp = LocalDateTime.ofInstant(
+                            Instant.ofEpochMilli(candle.getWindowStart()),
+                            ZoneId.of("Asia/Seoul")
+                        );
+                        candle.setTimestamp(timestamp);
+                    }
+                    
+                    candles.add(candle);
+                }
+            }
+            
+        } catch (Exception e) {
+            log.error("파일에서 차트 데이터 읽기 실패: path={}", path, e);
+        }
+        
+        return candles;
+    }
+    
+    /**
+     * HDFS 연결 종료
+     */
+    public void close() {
+        try {
+            if (hdfs != null) {
+                hdfs.close();
+            }
+        } catch (Exception e) {
+            log.error("HDFS 연결 종료 실패", e);
+        }
+    }
+}

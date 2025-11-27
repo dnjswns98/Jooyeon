@@ -1,0 +1,44 @@
+
+
+services:
+  order-book-job:
+    build: ./order-book-job
+    container_name: order-book-job
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: new-orders
+      KAFKA_GROUP_ID: order-book-consumer
+      REDIS_HOST: order_redis
+      REDIS_PORT: ${ORDER_BOOK_REDIS_PORT}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [app-network]
+    restart: unless-stopped
+
+  order-matcher:
+    build: ./order-matcher
+    container_name: order-matcher
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TRADE_TOPIC: ticks.trades.krw
+      KAFKA_EXECUTE_TOPIC: order-executed
+      KAFKA_GROUP_ID: order-matcher-consumer
+      REDIS_HOST: order_redis
+      REDIS_PORT: ${ORDER_BOOK_REDIS_PORT}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [app-network]
+    restart: unless-stopped
+
+  order_redis:
+    image: redis:7-alpine
+    container_name: order_redis
+    expose:
+      - "${ORDER_BOOK_REDIS_PORT}"
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: redis-server --requirepass ${REDIS_PASSWORD} --appendonly yes
+    networks: [app-network]
+
+networks:
+  app-network:
+    external: true
+    name: app-network
