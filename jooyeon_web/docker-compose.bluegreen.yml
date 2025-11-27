@@ -1,0 +1,138 @@
+networks:
+  appnet:
+
+x-backend-base: &backend-base
+  image: jooyeon-backend:latest
+  build:
+    context: ./jooyeon_backend
+    dockerfile: Dockerfile
+  expose: ["8080"]
+  environment: &env-backend
+    SPRING_PROFILES_ACTIVE: prod
+    MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+    TZ: Asia/Seoul
+    JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul
+    SPRING_DATA_REDIS_HOST: redis
+    SPRING_DATA_REDIS_PORT: 6379
+    SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
+  env_file:
+    - ./jooyeon_backend/.env
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:8080/manage/health"]
+    start_period: 30s
+    interval: 10s
+    timeout: 3s
+    retries: 6
+  networks: [appnet]
+  depends_on:
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: ["redis-server","--appendonly","yes","--requirepass","${REDIS_PASSWORD}"]
+    networks: [appnet]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - redis_data:/data
+
+  redis-init:
+    image: redis:7-alpine
+    container_name: redis_init
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [appnet]
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+    command: >
+      sh -lc '
+        until redis-cli -h redis -a "$REDIS_PASSWORD" ping | grep -q PONG; do sleep 1; done;
+        redis-cli -h redis -a "$REDIS_PASSWORD" SETNX active:color blue;
+      '
+    restart: "no"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - backend_blue
+      - prometheus
+      - grafana
+    networks: [appnet]
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./certs:/etc/letsencrypt
+      - ./certs/www:/var/www/certbot
+      - ./webroot:/usr/share/nginx/html:ro
+
+  backend_blue:
+    <<: *backend-base
+    container_name: backend_blue
+    environment:
+      <<: *env-backend
+      APP_COLOR: blue
+
+  backend_green:
+    <<: *backend-base
+    container_name: backend_green
+    profiles: ["green"]
+    environment:
+      <<: *env-backend
+      APP_COLOR: green
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    expose:
+      - "9090"
+    networks: [appnet]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.external-url=/prometheus/'
+      - '--web.route-prefix=/prometheus/'
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    expose:
+      - "3000"
+    networks: [appnet]
+    depends_on:
+      - prometheus
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SERVER_ROOT_URL=%(protocol)s://%(domain)s/grafana/
+      - GF_SERVER_SERVE_FROM_SUB_PATH=true
+    volumes:
+      - ./grafana/data:/var/lib/grafana
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: certbot
+    depends_on:
+      - nginx
+    volumes:
+      - ./certs:/etc/letsencrypt
+      - ./certs/www:/var/www/certbot
+    networks: [appnet]
+    profiles: ["ops"]
+
+volumes:
+  redis_data:
