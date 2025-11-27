@@ -1,0 +1,250 @@
+services:
+  kafka:
+    image: bitnami/kafka:4.0
+    container_name: kafka
+    hostname: kafka
+    ports: ["${KAFKA_HOST_PORT}:${KAFKA_CONTAINER_PORT}"]
+    environment:
+      - KAFKA_ENABLE_KRAFT=${KAFKA_ENABLE_KRAFT}
+      - KAFKA_CFG_NODE_ID=${KAFKA_CFG_NODE_ID}
+      - KAFKA_CFG_PROCESS_ROLES=${KAFKA_CFG_PROCESS_ROLES}
+      - KAFKA_CFG_LISTENERS=${KAFKA_CFG_LISTENERS}
+      - KAFKA_CFG_ADVERTISED_LISTENERS=${KAFKA_CFG_ADVERTISED_LISTENERS}
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=${KAFKA_CFG_CONTROLLER_LISTENER_NAMES}
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=${KAFKA_CFG_CONTROLLER_QUORUM_VOTERS}
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=${KAFKA_CFG_INTER_BROKER_LISTENER_NAME}
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=${KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE}
+      # (선택) 아래가 없어서 문제되는 경우가 있어 추가 권장
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=${KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP}
+
+      # === 단일 브로커 안전값(꼭 1로) ===
+      - KAFKA_CFG_OFFSETS_TOPIC_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
+      - KAFKA_CFG_TRANSACTION_STATE_LOG_MIN_ISR=1
+      - KAFKA_CFG_DEFAULT_REPLICATION_FACTOR=1
+
+      # === 성능/보관 (원하는대로 튜닝)
+      - KAFKA_CFG_LOG_RETENTION_HOURS=1           # 1시간
+      - KAFKA_CFG_LOG_SEGMENT_BYTES=536870912     # 512MB
+      - KAFKA_CFG_MESSAGE_MAX_BYTES=10485760       # 10MB
+      - KAFKA_CFG_REPLICA_FETCH_MAX_BYTES=10485760
+      - KAFKA_CFG_SOCKET_REQUEST_MAX_BYTES=104857600
+    healthcheck:
+      test: ['CMD-SHELL','/opt/bitnami/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  topic-init:
+    image: bitnami/kafka:4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./kafka/init:/init:ro
+    entrypoint:
+      - /bin/bash
+      - /init/create-topics.sh
+    environment:
+      - KAFKA_BOOTSTRAP=${KAFKA_BOOTSTRAP}
+    restart: "no"
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    ports: ["${KAFKA_UI_HOST_PORT}:${KAFKA_UI_CONTAINER_PORT}"]
+    environment:
+      - SERVER_PORT=${SERVER_PORT}
+      - KAFKA_CLUSTERS_0_NAME=${KAFKA_CLUSTER_O_NAME}
+      - KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS=${KAFKA_UI_BOOTSTRAP_SERVERS}
+    depends_on: [kafka]
+
+  redis:
+    image: redis:8
+    ports: ["${REDIS_HOST_PORT}:${REDIS_CONTAINER_PORT}"]
+
+  hdfs-name:
+    image: apache/hadoop:3.4.1
+    hostname: hdfs-name
+    user: "0:0"
+    ports: ["${HDFS_WEB_HOST_PORT}:${HDFS_WEB_CONTAINER_PORT}","${HDFS_HOST_PORT}:${HDFS_CONTAINER_PORT}"]
+    volumes:
+      - hdfs-name:/hadoop/dfs/name
+      - ./hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ./hdfs/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ./hdfs/format-and-start-namenode.sh:/opt/start.sh
+    entrypoint: ["bash","/opt/start.sh"]
+
+  hdfs-data:
+    image: apache/hadoop:3.4.1
+    hostname: hdfs-data
+    user: "0:0"
+    depends_on: [hdfs-name]
+    ports: ["${HDFS_DATA_HOST_PORT}:${HDFS_DATA_CONTAINER_PORT}"]
+    volumes:
+      - hdfs-data:/hadoop/dfs/data
+      - ./hdfs/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ./hdfs/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ./hdfs/start-datanode.sh:/opt/start.sh
+    entrypoint: ["bash","/opt/start.sh"]
+    
+  flink-jobmanager:
+    image: flink:2.0.0-scala_2.12-java17
+    command: jobmanager
+    ports: ["${FLINK_WEB_HOST_PORT}:${FLINK_WEB_CONTAINER_PORT}"]
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=flink-jobmanager
+      - HADOOP_CLASSPATH=/opt/flink/hadoop-lib/*
+    networks: [flink-net, default]
+    volumes:
+      - hadoop_client_jars:/opt/flink/hadoop-lib:ro
+
+  flink-taskmanager:
+    image: flink:2.0.0-scala_2.12-java17
+    command: taskmanager
+    depends_on: [flink-jobmanager]
+    environment:
+      - JOB_MANAGER_RPC_ADDRESS=flink-jobmanager
+      - HADOOP_CLASSPATH=/opt/flink/hadoop-lib/*
+    networks: [flink-net, default]
+    volumes:
+      - hadoop_client_jars:/opt/flink/hadoop-lib:ro
+
+  candle-job:
+    build: flink-candle-job
+    depends_on:
+      kafka:
+        condition: service_healthy
+      hdfs-name:
+        condition: service_started
+      topic-init:
+        condition: service_completed_successfully 
+    environment:
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - EARLY_FIRING_MS=100
+      - ALLOWED_LATENESS_MS=2000
+      - HADOOP_CONF_DIR=/opt/conf
+      - WAIT_TOPICS=ticks.trades.krw,candles.krw
+    volumes:
+      - ./hdfs:/opt/conf:ro
+
+  market-data-platform:
+    build: market-data-platform
+    container_name: market-data-platform
+    hostname: market-data-platform
+    environment:
+      # Timezone Configuration
+      - TZ=Asia/Seoul
+      # Kafka Configuration
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_TOPIC_TRADES=ticks.trades.krw
+      - KAFKA_TOPIC_QUOTES=ticks.quotes.krw
+      
+      # Ingester Configuration (KIS/DB)
+      - KIS_KEYS_JSON=/run/secrets/kis_keys.json
+      - KIS_SYMBOLS_FILE=/run/secrets/kis.txt
+      - DB_KEYS_JSON=/run/secrets/db_keys.json
+      - DB_SYMBOLS_FILE=/run/secrets/db.txt
+      
+      # Candle API Configuration
+      - CANDLES_HDFS_URI=hdfs://hdfs-name:8020
+      - CANDLES_HDFS_ROOT=/lake/candles.krw
+      - CANDLES_TIMEZONE=Asia/Seoul
+      - CANDLES_DEFAULT_LOOKBACKDAYS=5
+      - CANDLES_DEFAULT_LIMIT=2000
+      
+      # Hadoop Configuration
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+    volumes:
+      # Secrets for ingester
+      - ./secrets/kis_keys.json:/run/secrets/kis_keys.json:ro
+      - ./secrets/db_keys.json:/run/secrets/db_keys.json:ro
+      - ./secrets/kis.txt:/run/secrets/kis.txt:ro
+      - ./secrets/db.txt:/run/secrets/db.txt:ro
+      # Hadoop configuration for candle API
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    ports:
+      - "${CANDLE_API_HOST_PORT}:${CANDLE_API_CONTAINER_PORT}"  # Candle API port
+    depends_on:
+      kafka:
+        condition: service_healthy
+      hdfs-name:
+        condition: service_started
+      topic-init:
+        condition: service_completed_successfully 
+
+  # 외부 노출 1대 (포트 바인딩 O)
+  push-gw-public:
+    build: push-gw
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+      - WS_MAX_DRAIN=100
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    ports:
+      - "${PUSH_GW_HOST_PORT}:${PUSH_GW_CONTAINER_PORT}"  # 예: 9001:9001
+    depends_on: [kafka, redis, hdfs-name]
+
+  # 공통 워커 템플릿(앵커)
+  pushgw-worker-template: &pushgw-worker
+    build: push-gw
+    environment:
+      - KAFKA_GROUP_ID=consumer-push-gw-workers
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_MAX_POLL_RECORDS=3000
+      - KAFKA_FETCH_MAX_BYTES=67108864
+      - KAFKA_MAX_PARTITION_FETCH_BYTES=67108864
+      - KAFKA_MAX_POLL_INTERVAL_MS=300000
+      - KAFKA_ASSIGNMENT_STRATEGY=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+      - BROADCAST_BATCH_MS=33
+      - COMMIT_INTERVAL_MS=250
+      - REDIS_HOST=redis
+      - HTTP_PORT=9001
+      - HDFS_URI=hdfs://hdfs-name:8020
+      - HADOOP_CONF_DIR=/opt/conf
+      - HADOOP_CLASSPATH=/opt/hadoop-lib/*
+      - WS_MAX_DRAIN=100
+    volumes:
+      - ./hdfs:/opt/conf:ro
+      - hadoop_client_jars:/opt/hadoop-lib:ro
+    depends_on: [kafka, redis, hdfs-name]
+    # ❗ ports 없음 (내부 전용)
+
+  # 워커 6대 고정
+  push-gw-worker-1: { <<: *pushgw-worker }
+  push-gw-worker-2: { <<: *pushgw-worker }
+  push-gw-worker-3: { <<: *pushgw-worker }
+  push-gw-worker-4: { <<: *pushgw-worker }
+  push-gw-worker-5: { <<: *pushgw-worker }
+  push-gw-worker-6: { <<: *pushgw-worker }
+
+
+networks:
+  flink-net: {}
+  default: {}
+
+volumes:
+  hdfs-name: {}
+  hdfs-data: {}
+  hadoop_client_jars: {}
+
+secrets:
+  kis_keys:
+    file: secrets/kis_keys.json

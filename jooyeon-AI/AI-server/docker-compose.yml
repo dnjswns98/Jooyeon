@@ -1,0 +1,71 @@
+
+
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT}:${PORT}"
+    environment:
+      - ENVIRONMENT=${ENVIRONMENT}
+      - DEBUG=${DEBUG}
+      - HOST=${HOST}
+      - PORT=${PORT}
+      - SENTIMENT_MODEL_PATH=${SENTIMENT_MODEL_PATH}
+      - SENTIMENT_CACHE_TTL=${SENTIMENT_CACHE_TTL}
+      - SENTIMENT_BATCH_SIZE=${SENTIMENT_BATCH_SIZE}
+      - CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES}
+      - PREDICTION_MODEL_PATH=${PREDICTION_MODEL_PATH}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - CHROMA_HOST=${CHROMA_HOST}
+      - CHROMA_PORT=${CHROMA_PORT}
+      - CHROMA_GAME_NEWS_COLLECTION=${CHROMA_GAME_NEWS_COLLECTION}
+      - GRU_MODEL_PATH=${GRU_MODEL_PATH}
+      - GRU_CONFIG_PATH=${GRU_CONFIG_PATH}
+      - GRU_SCALER_X_PATH=${GRU_SCALER_X_PATH}
+      - GRU_SCALER_Y_PATH=${GRU_SCALER_Y_PATH}
+      - SEQUENCE_LENGTH=${SEQUENCE_LENGTH}
+      - NUM_STOCKS=${NUM_STOCKS}
+      - PREDICTION_BATCH_SIZE=${PREDICTION_BATCH_SIZE}
+      - NAVER_CLIENT_ID=${NAVER_CLIENT_ID}
+      - NAVER_CLIENT_SECRET=${NAVER_CLIENT_SECRET}
+      - NAVER_SEARCH_URL=${NAVER_SEARCH_URL}
+      - TEST_IMAGE_URL=${TEST_IMAGE_URL}
+      - STATIC_FILES_PATH=${STATIC_FILES_PATH}
+      - STATIC_URL_PATH=${STATIC_URL_PATH}
+      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL}
+    env_file:
+      - .env
+    depends_on:
+      - chromadb
+    networks:
+      - ai-network
+    restart: unless-stopped
+
+  chromadb:
+    image: chromadb/chroma:1.0.20
+    entrypoint: []
+    command: ["chroma", "run", "--host", "${HOST}", "--port", "${CHROMA_PORT_INTERNAL}", "--path", "/data"]
+    ports:
+      - "${CHROMA_PORT_EXTERNAL}:${CHROMA_PORT_INTERNAL}"
+    volumes:
+      - ../../chroma_db:/data
+    environment:
+      - CHROMA_SERVER_HOST=${HOST}
+      - CHROMA_SERVER_HTTP_PORT=${CHROMA_PORT_INTERNAL}
+      - ANONYMIZED_TELEMETRY=False
+      # ChromaDB 토큰 인증 설정
+      - CHROMA_SERVER_AUTHN_PROVIDER=${CHROMA_SERVER_AUTHN_PROVIDER}
+      - CHROMA_SERVER_AUTHN_CREDENTIALS_PROVIDER=${CHROMA_SERVER_AUTHN_CREDENTIALS_PROVIDER}
+      - CHROMA_SERVER_AUTHN_CREDENTIALS=${CHROMA_SERVER_AUTHN_CREDENTIALS}
+      - CHROMA_AUTH_TOKEN_TRANSPORT_HEADER=${CHROMA_AUTH_TOKEN_TRANSPORT_HEADER}
+    networks:
+      - ai-network
+    restart: unless-stopped
+
+volumes:
+  chromadb_data:
+    driver: local
+
+networks:
+  ai-network:
+    driver: bridge

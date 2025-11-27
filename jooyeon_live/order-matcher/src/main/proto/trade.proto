@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package ordermatcher;
+
+option java_package = "com.ordermatcher.proto";
+option java_outer_classname = "TradeProtos";
+
+message TradeMessage { 
+    string symbol = 1;
+    int64 ts = 2;
+    int64 price = 3;
+    int64 volume = 4;
+    string side = 5;
+    string changePercent = 6;
+    int64 change = 7;
+}
