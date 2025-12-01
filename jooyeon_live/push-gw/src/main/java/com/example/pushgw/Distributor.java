@@ -1,7 +1,7 @@
 // Distributor.java
 package com.example.pushgw;
 
-import market.EnvelopeOuterClass.CandleUpdate;
+import market.EnvelopeOuterClass.Candle;
 import market.EnvelopeOuterClass.Envelope;
 import market.EnvelopeOuterClass.OrderBookL5;
 import market.EnvelopeOuterClass.Trade;
@@ -21,8 +21,8 @@ public class Distributor {
       Envelope env = Envelope.parseFrom(payload);
 
       // Candle → onCandle 통해 Redis(HSET/ZSET) 처리
-      if (env.getPayloadCase() == Envelope.PayloadCase.CANDLE_UPDATE) {
-        onCandle(env.getCandleUpdate());
+      if (env.getPayloadCase() == Envelope.PayloadCase.CANDLE) {
+        onCandle(env.getCandle());
       }
 
       // OrderBook(L5) → onOrderBook 통해 Redis(HSET) 처리
@@ -55,7 +55,7 @@ public class Distributor {
     }
   }
 
-  public void onCandle(CandleUpdate c) {
+  public void onCandle(Candle c) {
     // --- Redis: 문자열 맵 유지 ---
     Map<String,String> fields = new HashMap<>();
     fields.put("type","candle");

@@ -3,7 +3,7 @@ package com.example.candles;
 import market.EnvelopeOuterClass.Envelope;
 import market.EnvelopeOuterClass.EventType;
 import market.EnvelopeOuterClass.Trade;
-import market.EnvelopeOuterClass.CandleUpdate;
+import market.EnvelopeOuterClass.Candle;
 
 import org.apache.flink.api.common.serialization.Encoder;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
@@ -24,7 +24,6 @@ import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.streaming.api.functions.sink.filesystem.bucketassigners.DateTimeBucketAssigner;
 import org.apache.flink.streaming.api.windowing.assigners.TumblingEventTimeWindows;
-import org.apache.flink.streaming.api.windowing.triggers.ContinuousEventTimeTrigger;
 
 import org.apache.flink.api.common.serialization.SimpleStringEncoder;
 
@@ -43,7 +42,6 @@ public class CandleJob {
     String candlesTopic = env("CANDLES_TOPIC", "candles.krw");
     String hdfsUri = env("HDFS_URI", "hdfs://hdfs-nn:9000");
     long latenessMs = Long.parseLong(env("ALLOWED_LATENESS_MS","2000"));
-    long earlyMs = Long.parseLong(env("EARLY_FIRING_MS","100"));
 
     StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
     env.getConfig().setAutoWatermarkInterval(200);
@@ -108,25 +106,23 @@ public class CandleJob {
         .assignTimestampsAndWatermarks(wm)
         .keyBy(Trade::getSymbol);
 
-    // 1s / 1m: Tumbling + Early Firing + 허용지연
-    SingleOutputStreamOperator<CandleUpdate> sec = trades
+    // 1s / 1m: Tumbling + 허용지연 (Early Firing 제거 - 최종 캔들만 생성)
+    SingleOutputStreamOperator<Candle> sec = trades
         .window(TumblingEventTimeWindows.of(Duration.ofSeconds(1)))
-        .trigger(ContinuousEventTimeTrigger.of(Duration.ofMillis(earlyMs)))
         .allowedLateness(Duration.ofMillis(latenessMs))
         .aggregate(new OhlcAgg(), new AttachWindow("1s"))
-        .returns(TypeInformation.of(CandleUpdate.class));
+        .returns(TypeInformation.of(Candle.class));
 
-    SingleOutputStreamOperator<CandleUpdate> min = trades
+    SingleOutputStreamOperator<Candle> min = trades
         .window(TumblingEventTimeWindows.of(Duration.ofMinutes(1)))
-        .trigger(ContinuousEventTimeTrigger.of(Duration.ofMillis(earlyMs)))
         .allowedLateness(Duration.ofMillis(latenessMs))
         .aggregate(new OhlcAgg(), new AttachWindow("1m"))
-        .returns(TypeInformation.of(CandleUpdate.class));;
+        .returns(TypeInformation.of(Candle.class));
 
     // 1M / 1Y: 캘린더 버킷 + 타이머 (partial 틱마다, final 타이머)
     ZoneId zone = Util.KST;
 
-    DataStream<CandleUpdate> day = trades
+    DataStream<Candle> day = trades
         .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
             t, MonthYearProcess.dayStart(t.getTs(), zone), "D"))
         .returns(Types.TUPLE(
@@ -134,34 +130,34 @@ public class CandleJob {
         .keyBy(t3 -> new MonthYearProcess.Key(
             t3.f0.getSymbol(), (long) t3.f1, (String) t3.f2))
         .process(new MonthYearProcess(zone, latenessMs))
-        .returns(TypeInformation.of(CandleUpdate.class));
+        .returns(TypeInformation.of(Candle.class));
 
-    DataStream<CandleUpdate> mon = trades
+    DataStream<Candle> mon = trades
         .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
             t, MonthYearProcess.monthStart(t.getTs(), zone), "M"))
         .returns(                                         // ★ 추가
             Types.TUPLE(Types.GENERIC(Trade.class), Types.LONG, Types.STRING))
         .keyBy(t3 -> new MonthYearProcess.Key(t3.f0.getSymbol(), (long) t3.f1, (String) t3.f2))
         .process(new MonthYearProcess(zone, latenessMs))
-        .returns(TypeInformation.of(CandleUpdate.class));;
+        .returns(TypeInformation.of(Candle.class));;
 
-    DataStream<CandleUpdate> yr = trades
+    DataStream<Candle> yr = trades
         .map(t -> new org.apache.flink.api.java.tuple.Tuple3<>(
             t, MonthYearProcess.yearStart(t.getTs(), zone), "Y"))
         .returns(                                         // ★ 추가
             Types.TUPLE(Types.GENERIC(Trade.class), Types.LONG, Types.STRING))
         .keyBy(t3 -> new MonthYearProcess.Key(t3.f0.getSymbol(), (long) t3.f1, (String) t3.f2))
         .process(new MonthYearProcess(zone, latenessMs))
-        .returns(TypeInformation.of(CandleUpdate.class));;
+        .returns(TypeInformation.of(Candle.class));;
 
-    DataStream<CandleUpdate> allCandles = sec.union(min).union(day).union(mon).union(yr);
+    DataStream<Candle> allCandles = sec.union(min).union(day).union(mon).union(yr);
 
-    Encoder<CandleUpdate> candleJsonEncoder = (c, out) -> {
+    Encoder<Candle> candleJsonEncoder = (c, out) -> {
         out.write(candleToJsonLine(c).getBytes(StandardCharsets.UTF_8));
         out.write('\n');
     };
 
-    FileSink<CandleUpdate> candlesHdfsSink = FileSink
+    FileSink<Candle> candlesHdfsSink = FileSink
         .forRowFormat(new Path(hdfsUri + "/lake/candles.krw/charts"), candleJsonEncoder)
         .withRollingPolicy(
             DefaultRollingPolicy.builder()
@@ -175,14 +171,14 @@ public class CandleJob {
         .withBucketCheckInterval(60_000L)
         .build();
 
-    // CandleUpdate 스트림을 바로 싱크에 연결
+    // Candle 스트림을 바로 싱크에 연결
     allCandles.sinkTo(candlesHdfsSink);
 
     // === Kafka Sink: candles.krw (Protobuf) ===
-    KafkaSink<CandleUpdate> candleSink = KafkaSink.<CandleUpdate>builder()
+    KafkaSink<Candle> candleSink = KafkaSink.<Candle>builder()
         .setBootstrapServers(bootstrap)
         .setRecordSerializer(
-            KafkaRecordSerializationSchema.<CandleUpdate>builder()
+            KafkaRecordSerializationSchema.<Candle>builder()
                 .setTopic(candlesTopic)
                 .setValueSerializationSchema(new CandleSerde())
                 .setKeySerializationSchema(c -> c.getSymbol().getBytes(StandardCharsets.UTF_8))
@@ -207,7 +203,7 @@ public class CandleJob {
         "\",\"ts\":" + (e.getType() == EventType.TRADE ? e.getTrade().getTs() : 0) + "}";
   }
 
-  static String candleToJsonLine(CandleUpdate c) {
+  static String candleToJsonLine(Candle c) {
   // windowStart/End는 ms epoch 유지. 필요시 ISO8601로 바꿔도 됨.
   return new StringBuilder(256)
       .append("{\"symbol\":\"").append(c.getSymbol()).append('"')
@@ -225,7 +221,7 @@ public class CandleJob {
       .toString();
   }
 
-  static class CandleBucketAssigner implements BucketAssigner<CandleUpdate, String>, Serializable {
+  static class CandleBucketAssigner implements BucketAssigner<Candle, String>, Serializable {
      private static final long serialVersionUID = 1L;
 
     private final ZoneId zone;
@@ -234,7 +230,7 @@ public class CandleJob {
     CandleBucketAssigner(ZoneId zone) { this.zone = zone; }
 
     @Override
-    public String getBucketId(CandleUpdate c, Context context) {
+    public String getBucketId(Candle c, Context context) {
         if (fmt == null) { // 재생성 (task 측에서 초기화)
             fmt = DateTimeFormatter.ofPattern("yyyy/MM/dd/HH");
         }
