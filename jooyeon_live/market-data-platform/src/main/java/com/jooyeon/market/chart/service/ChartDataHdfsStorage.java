@@ -55,38 +55,61 @@ public class ChartDataHdfsStorage {
     
     /**
      * 차트 데이터 HDFS 저장
+     * 최적화: 차트 타입별로 파티션 단위를 다르게 가져가 저장 공간/조회 성능 개선
+     * 경로 구조:
+     *   - 일(D) / 주(W): /charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/part-*.jsonl
+     *   - 월(M):         /charts/{chartType}/{symbol}/{yyyy}/{MM}/part-*.jsonl
+     *   - 년(Y):         /charts/{chartType}/{symbol}/{yyyy}/part-*.jsonl
+     *   - 분/초:         /charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/{HH}/part-*.jsonl
      */
     public void saveChartData(String symbol, String chartType, List<ChartDataDto.StandardCandle> candles) {
         try {
-            // 응답 캔들의 시간 기준으로 파티셔닝하여 저장
-            // 경로 변경: /lake/candles.krw/charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/{HH}/part-*.jsonl
+            // 저장 전에 시간 순서대로 정렬 (과거 → 현재)
+            candles.sort((c1, c2) -> c1.getTimestamp().compareTo(c2.getTimestamp()));
+            
+            boolean isDateOnly = isDateOnlyChartType(chartType);
 
-            // 그룹핑: yyyy/MM/dd/HH → 같은 파일에 기록
+            // 그룹핑: 
+            //  - D/W: yyyy/MM/dd
+            //  - M  : yyyy/MM
+            //  - Y  : yyyy
+            //  - 분/초: yyyy/MM/dd/HH
             Map<String, List<ChartDataDto.StandardCandle>> partitionToCandles = new java.util.HashMap<>();
             for (ChartDataDto.StandardCandle candle : candles) {
                 LocalDateTime ts = candle.getTimestamp();
                 String year = String.valueOf(ts.getYear());
                 String month = String.format("%02d", ts.getMonthValue());
                 String day = String.format("%02d", ts.getDayOfMonth());
-                // 일/주/월/년 차트는 Hour 정보가 없으므로 00시로 고정 저장
-                String hour;
-                if ("D".equals(chartType) || "W".equals(chartType) || "M".equals(chartType) || "Y".equals(chartType)) {
-                    hour = "00";
+
+                String key;
+                if (!isDateOnly) {
+                    // 분/초 차트: 시간 파티션 포함
+                    String hour = String.format("%02d", ts.getHour());
+                    key = String.join("/", year, month, day, hour);
+                } else if ("M".equals(chartType)) {
+                    // 월차트: 월 단위만 파티션
+                    key = String.join("/", year, month);
+                } else if ("Y".equals(chartType)) {
+                    // 연차트: 연 단위만 파티션
+                    key = year;
                 } else {
-                    hour = String.format("%02d", ts.getHour());
+                    // D/W: 일 단위 파티션
+                    key = String.join("/", year, month, day);
                 }
-                String key = String.join("/", year, month, day, hour);
                 partitionToCandles.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(candle);
             }
 
             int total = 0;
             for (Map.Entry<String, List<ChartDataDto.StandardCandle>> entry : partitionToCandles.entrySet()) {
-                String ymdh = entry.getKey();
+                String partitionKey = entry.getKey();
                 List<ChartDataDto.StandardCandle> group = entry.getValue();
+                
+                // 각 파티션 내에서도 시간 순서대로 정렬 (과거 → 현재)
+                group.sort((c1, c2) -> c1.getTimestamp().compareTo(c2.getTimestamp()));
 
-                // 디렉토리: /charts/{chartType}/{symbol}/{yyyy}/{MM}/{dd}/{HH}/
+                // 디렉토리 경로 구성
                 String dirPath = String.format("%s/charts/%s/%s/%s/",
-                        candleProps.hdfs.root, chartType, symbol, ymdh);
+                        candleProps.hdfs.root, chartType, symbol, partitionKey);
                 Path dir = new Path(dirPath);
 
                 if (!hdfs.exists(dir)) {
@@ -104,7 +127,7 @@ public class ChartDataHdfsStorage {
                         new OutputStreamWriter(hdfs.create(path, false)), 256 * 1024)) {
                     for (ChartDataDto.StandardCandle c : group) {
                         long windowStart = c.getTimestamp().atZone(java.time.ZoneId.of("Asia/Seoul")).toInstant().toEpochMilli();
-                        // Flink CandleUpdate 스키마에 맞춰 저장
+                        // Flink Candle 스키마에 맞춰 저장
                         java.util.Map<String, Object> line = new java.util.LinkedHashMap<>();
                         line.put("symbol", c.getSymbol());
                         line.put("timeframe", chartType);
@@ -129,8 +152,8 @@ public class ChartDataHdfsStorage {
             if (partitionToCandles.isEmpty()) {
                 log.warn("차트 데이터가 없어 저장할 파티션이 없습니다: symbol={}, chartType={}", symbol, chartType);
             } else {
-                log.info("차트 데이터 HDFS 저장 총계: symbol={}, chartType={}, totalCount={}, partitions={}",
-                        symbol, chartType, total, partitionToCandles.size());
+                log.info("차트 데이터 HDFS 저장 총계: symbol={}, chartType={}, totalCount={}, partitions={}, dateOnly={}",
+                        symbol, chartType, total, partitionToCandles.size(), isDateOnly);
             }
 
         } catch (Exception e) {
@@ -208,23 +231,60 @@ public class ChartDataHdfsStorage {
     
     /**
      * 특정 기간의 차트 데이터 존재 여부 확인
+     * 최적화: 차트 타입별 파티션 단위에 맞춰 최소 디렉토리만 확인
+     *   - D/W: 일 단위 디렉토리
+     *   - M  : 월 단위 디렉토리
+     *   - Y  : 연 단위 디렉토리
+     *   - 분/초: 시간 단위 디렉토리
      */
     public boolean existsChartData(String symbol, String chartType, LocalDate date) {
         try {
-            // 시간별 분산 저장된 파일들 중 해당 날짜의 파일이 있는지 확인
             String year = String.valueOf(date.getYear());
             String month = String.format("%02d", date.getMonthValue());
             String day = String.format("%02d", date.getDayOfMonth());
-            
-            // 해당 날짜의 모든 시간대 파일 확인
-            for (int hour = 0; hour < 24; hour++) {
-                String hourStr = String.format("%02d", hour);
-                String hdfsPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s.jsonl", 
-                    candleProps.hdfs.root, chartType, year, month, day, hourStr, symbol);
-                
-                Path path = new Path(hdfsPath);
-                if (hdfs.exists(path)) {
-                    return true;
+
+            boolean isDateOnly = isDateOnlyChartType(chartType);
+
+            if (!isDateOnly) {
+                // 분/초 차트: 모든 시간대 확인 (기존 방식 유지)
+                for (int hour = 0; hour < 24; hour++) {
+                    String hourStr = String.format("%02d", hour);
+                    String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s/",
+                        candleProps.hdfs.root, chartType, symbol, year, month, day, hourStr);
+                    Path dir = new Path(dirPath);
+                    if (hdfs.exists(dir)) {
+                        org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+                        if (files != null && files.length > 0) {
+                            return true;
+                        }
+                    }
+                }
+            } else if ("M".equals(chartType)) {
+                // 월차트: 월 디렉토리만 확인
+                String dirPath = String.format("%s/charts/%s/%s/%s/%s/",
+                    candleProps.hdfs.root, chartType, symbol, year, month);
+                Path dir = new Path(dirPath);
+                if (hdfs.exists(dir)) {
+                    org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+                    return files != null && files.length > 0;
+                }
+            } else if ("Y".equals(chartType)) {
+                // 연차트: 연 디렉토리만 확인
+                String dirPath = String.format("%s/charts/%s/%s/%s/",
+                    candleProps.hdfs.root, chartType, symbol, year);
+                Path dir = new Path(dirPath);
+                if (hdfs.exists(dir)) {
+                    org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+                    return files != null && files.length > 0;
+                }
+            } else {
+                // D/W: 일 단위 디렉토리 확인
+                String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/",
+                    candleProps.hdfs.root, chartType, symbol, year, month, day);
+                Path dir = new Path(dirPath);
+                if (hdfs.exists(dir)) {
+                    org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+                    return files != null && files.length > 0;
                 }
             }
             
@@ -238,59 +298,78 @@ public class ChartDataHdfsStorage {
     }
     
     /**
+     * 일/주/월/년 차트인지 확인
+     */
+    private boolean isDateOnlyChartType(String chartType) {
+        return "D".equals(chartType) || "W".equals(chartType) || "M".equals(chartType) || "Y".equals(chartType);
+    }
+    
+    /**
      * 특정 기간의 차트 데이터 조회 (시간별 분산 저장 고려)
+     * 최적화: 
+     *   - D/W: 일 단위 디렉토리에서 조회
+     *   - M  : 월 단위 디렉토리에서 조회 (월별 1번만 스캔)
+     *   - Y  : 연 단위 디렉토리에서 조회 (연별 1번만 스캔)
+     *   - 분/초: 기존과 동일하게 시간별 디렉토리 조회
      */
     public List<ChartDataDto.StandardCandle> getChartData(String symbol, String chartType, 
                                                          LocalDate fromDate, LocalDate toDate) {
         List<ChartDataDto.StandardCandle> allCandles = new ArrayList<>();
         
         try {
+            boolean isDateOnly = isDateOnlyChartType(chartType);
+            
             LocalDate currentDate = fromDate;
+            // 월/년 차트에서 중복 디렉토리 조회를 피하기 위한 방문 체크
+            java.util.Set<String> visitedMonths = new java.util.HashSet<>();
+            java.util.Set<String> visitedYears = new java.util.HashSet<>();
+
             while (!currentDate.isAfter(toDate)) {
                 String year = String.valueOf(currentDate.getYear());
                 String month = String.format("%02d", currentDate.getMonthValue());
                 String day = String.format("%02d", currentDate.getDayOfMonth());
                 
-                // 해당 날짜의 모든 시간대 파일 조회
-                for (int hour = 0; hour < 24; hour++) {
-                    String hourStr = String.format("%02d", hour);
-                    String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s/", 
-                        candleProps.hdfs.root, chartType, symbol, year, month, day, hourStr);
+                if (!isDateOnly) {
+                    // 분/초 차트: 모든 시간대 디렉토리 조회
+                    for (int hour = 0; hour < 24; hour++) {
+                        String hourStr = String.format("%02d", hour);
+                        String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s/", 
+                            candleProps.hdfs.root, chartType, symbol, year, month, day, hourStr);
+                        Path dir = new Path(dirPath);
+                        if (hdfs.exists(dir)) {
+                            readFilesFromDirectory(dir, allCandles, chartType, true);
+                        }
+                    }
+                } else if ("M".equals(chartType)) {
+                    // 월차트: 월 디렉토리에서만 조회 (같은 월은 한 번만 스캔)
+                    String monthKey = String.join("/", year, month);
+                    if (!visitedMonths.contains(monthKey)) {
+                        visitedMonths.add(monthKey);
+                        String dirPath = String.format("%s/charts/%s/%s/%s/", 
+                            candleProps.hdfs.root, chartType, symbol, monthKey);
+                        Path dir = new Path(dirPath);
+                        if (hdfs.exists(dir)) {
+                            readFilesFromDirectory(dir, allCandles, chartType, false);
+                        }
+                    }
+                } else if ("Y".equals(chartType)) {
+                    // 연차트: 연 디렉토리에서만 조회 (같은 해는 한 번만 스캔)
+                    if (!visitedYears.contains(year)) {
+                        visitedYears.add(year);
+                        String dirPath = String.format("%s/charts/%s/%s/%s/", 
+                            candleProps.hdfs.root, chartType, symbol, year);
+                        Path dir = new Path(dirPath);
+                        if (hdfs.exists(dir)) {
+                            readFilesFromDirectory(dir, allCandles, chartType, false);
+                        }
+                    }
+                } else {
+                    // D/W: 일 단위 디렉토리에서 조회
+                    String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/",
+                        candleProps.hdfs.root, chartType, symbol, year, month, day);
                     Path dir = new Path(dirPath);
                     if (hdfs.exists(dir)) {
-                        // 디렉토리 내 파일들 읽기
-                        org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
-                        if (files != null) {
-                            // @chart/ 서비스 파일들 (.jsonl)
-                            List<ChartDataDto.StandardCandle> chartServiceCandles = new ArrayList<>();
-                            // @flink-candle-job/ 서비스 파일들 (Flink Sink)
-                            List<ChartDataDto.StandardCandle> flinkCandles = new ArrayList<>();
-                            
-                            for (org.apache.hadoop.fs.FileStatus f : files) {
-                                if (!f.isDirectory() && f.getPath().getName().startsWith("part-")) {
-                                    String fileName = f.getPath().getName();
-                                    
-                                    if (fileName.endsWith(".jsonl")) {
-                                        // @chart/ 서비스 파일 (.jsonl)
-                                        List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
-                                        chartServiceCandles.addAll(dayCandles);
-                                    } else if (fileName.contains(".inprogress.")) {
-                                        // @flink-candle-job/ 서비스 파일 (Flink Sink)
-                                        List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
-                                        flinkCandles.addAll(dayCandles);
-                                    }
-                                }
-                            }
-                            
-                            // @chart/ 서비스 데이터 추가 (과거 데이터)
-                            allCandles.addAll(chartServiceCandles);
-                            
-                            // @flink-candle-job/ 서비스 데이터 필터링 (실시간 데이터)
-                            if (!flinkCandles.isEmpty()) {
-                                List<ChartDataDto.StandardCandle> filteredFlinkCandles = filterFlinkCandles(flinkCandles, chartType);
-                                allCandles.addAll(filteredFlinkCandles);
-                            }
-                        }
+                        readFilesFromDirectory(dir, allCandles, chartType, false);
                     }
                 }
                 
@@ -300,8 +379,8 @@ public class ChartDataHdfsStorage {
             // 시간순으로 정렬
             allCandles.sort((c1, c2) -> c1.getTimestamp().compareTo(c2.getTimestamp()));
             
-            log.info("차트 데이터 조회 완료: symbol={}, chartType={}, from={}, to={}, count={}", 
-                symbol, chartType, fromDate, toDate, allCandles.size());
+            log.info("차트 데이터 조회 완료: symbol={}, chartType={}, from={}, to={}, count={}, dateOnly={}", 
+                symbol, chartType, fromDate, toDate, allCandles.size(), isDateOnly);
             
             return allCandles;
             
@@ -309,6 +388,49 @@ public class ChartDataHdfsStorage {
             log.error("차트 데이터 조회 실패: symbol={}, chartType={}, from={}, to={}", 
                 symbol, chartType, fromDate, toDate, e);
             throw new RuntimeException("차트 데이터 조회 실패", e);
+        }
+    }
+    
+    /**
+     * 디렉토리에서 파일들을 읽어서 캔들 데이터 수집
+     */
+    private void readFilesFromDirectory(Path dir, List<ChartDataDto.StandardCandle> allCandles, 
+                                      String chartType, boolean includeFlinkData) {
+        try {
+            org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+            if (files != null) {
+                // @chart/ 서비스 파일들 (.jsonl)
+                List<ChartDataDto.StandardCandle> chartServiceCandles = new ArrayList<>();
+                // @flink-candle-job/ 서비스 파일들 (Flink Sink)
+                List<ChartDataDto.StandardCandle> flinkCandles = new ArrayList<>();
+                
+                for (org.apache.hadoop.fs.FileStatus f : files) {
+                    if (!f.isDirectory() && f.getPath().getName().startsWith("part-")) {
+                        String fileName = f.getPath().getName();
+                        
+                        if (fileName.endsWith(".jsonl")) {
+                            // @chart/ 서비스 파일 (.jsonl)
+                            List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
+                            chartServiceCandles.addAll(dayCandles);
+                        } else if (includeFlinkData && fileName.contains(".inprogress.")) {
+                            // @flink-candle-job/ 서비스 파일 (Flink Sink) - 분/초 차트만
+                            List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
+                            flinkCandles.addAll(dayCandles);
+                        }
+                    }
+                }
+                
+                // @chart/ 서비스 데이터 추가 (과거 데이터)
+                allCandles.addAll(chartServiceCandles);
+                
+                // @flink-candle-job/ 서비스 데이터 필터링 (실시간 데이터)
+                if (includeFlinkData && !flinkCandles.isEmpty()) {
+                    List<ChartDataDto.StandardCandle> filteredFlinkCandles = filterFlinkCandles(flinkCandles, chartType);
+                    allCandles.addAll(filteredFlinkCandles);
+                }
+            }
+        } catch (Exception e) {
+            log.error("디렉토리에서 파일 읽기 실패: dir={}", dir, e);
         }
     }
     

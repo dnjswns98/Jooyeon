@@ -17,9 +17,12 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 /**
  * 차트 데이터 스케줄러 서비스
@@ -60,18 +63,18 @@ public class ChartDataSchedulerService {
         // 장기 차트
         new ChartConfig("Y", "연차트", getYearsSince1975(), ChronoUnit.YEARS),   // 년: 그대로 (1975년부터)
         new ChartConfig("M", "월차트", 24, ChronoUnit.YEARS),                    // 월: 2000년부터 (24년)
-        new ChartConfig("W", "주차트", 14, ChronoUnit.YEARS),                    // 주: 2015년부터 (9년)
-        new ChartConfig("D", "일차트", 9, ChronoUnit.YEARS),                    // 일: 3년치
+        // new ChartConfig("W", "주차트", 14, ChronoUnit.YEARS),                    // 주: 2015년부터 (9년) - 주석 처리
+        new ChartConfig("D", "일차트", 9, ChronoUnit.YEARS),                    // 일: 9년치
         
-        // 중기 차트 (1년간)
-        new ChartConfig("60m", "60분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치
-        new ChartConfig("30m", "30분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치
-        new ChartConfig("15m", "15분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치
-        new ChartConfig("5m", "5분차트", 1, ChronoUnit.YEARS),                 // 분단위: 1년치
+        // 중기 차트 (수집 비활성화)
+        // new ChartConfig("60m", "60분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치 - 주석 처리
+        // new ChartConfig("30m", "30분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치 - 주석 처리
+        // new ChartConfig("15m", "15분차트", 1, ChronoUnit.YEARS),                // 분단위: 1년치 - 주석 처리
+        // new ChartConfig("5m", "5분차트", 1, ChronoUnit.YEARS),                 // 분단위: 1년치 - 주석 처리
         new ChartConfig("1m", "1분차트", 6, ChronoUnit.MONTHS),                 // 1분: 6개월
         
         // 단기 차트
-        new ChartConfig("1s", "1초차트", 3, ChronoUnit.DAYS)                    // 1초: 3일치
+        new ChartConfig("1s", "1초차트", 1, ChronoUnit.DAYS)                    // 1초: 1일치 (3일 → 1일로 변경)
     );
     
     private static class ChartConfig {
@@ -193,10 +196,10 @@ public class ChartDataSchedulerService {
         int errorCount = 0;
         
         for (String symbol : stockSymbols) {
-            // // 임시 제한: 삼성전자(005930)만 처리
-            // if (!"005930".equals(symbol)) {
-            //     continue;
-            // }
+            // 임시 제한: 삼성전자(005930)만 처리
+            if (!"005930".equals(symbol)) {
+                continue;
+            }
             try {
                 // 마지막 저장 시각 확인
                 LocalDateTime lastSavedTime = hdfsStorage.getLastSavedTime(symbol, config.type);
@@ -254,8 +257,8 @@ public class ChartDataSchedulerService {
             case "5m" -> response = dbChartApiClient.getMinuteChartPaged(symbol, 5, fromDate, toDate, 2000);
             case "1m" -> response = dbChartApiClient.getMinuteChartPaged(symbol, 1, fromDate, toDate, 2000);
             case "1s" -> {
-                // 1초 캔들은 실시간 틱에서 직접 집계하므로 API 호출 생략
-                log.debug("1초 캔들은 실시간 틱 집계로 생성: symbol={}", symbol);
+                // 1초 캔들: 틱 차트 API를 호출하여 틱 데이터를 1초 단위로 집계
+                collectSecondCandlesFromTicks(symbol, fromDate, toDate);
                 return;
             }
             default -> {
@@ -443,5 +446,129 @@ public class ChartDataSchedulerService {
      */
     public void generateAllYearlyCandlesForSymbol(String symbol) {
         log.info("특정 종목 연간 캔들 생성은 비활성화되었습니다: symbol={}", symbol);
+    }
+    
+    /**
+     * 틱 차트 데이터를 조회하여 1초 캔들로 집계 및 저장
+     * 
+     * 처리 과정:
+     * 1. 날짜별로 틱 차트 API 호출 (하루씩 처리)
+     * 2. 틱 데이터를 표준 캔들로 변환
+     * 3. 1초 단위로 그룹화하여 집계
+     * 4. 1초 캔들로 변환하여 HDFS에 저장
+     */
+    private void collectSecondCandlesFromTicks(String symbol, LocalDate fromDate, LocalDate toDate) {
+        log.info("1초 캔들 수집 시작: symbol={}, from={}, to={}", symbol, fromDate, toDate);
+        
+        LocalDate currentDate = fromDate;
+        int totalSecondCandles = 0;
+        
+        while (!currentDate.isAfter(toDate)) {
+            try {
+                // 1. 틱 차트 API 호출 (하루치, 최대 2000건)
+                ChartDataDto.ChartResponse tickResponse = dbChartApiClient.getTickChart(symbol, currentDate, 2000);
+                
+                if (tickResponse == null || tickResponse.getOutput() == null || tickResponse.getOutput().isEmpty()) {
+                    log.debug("틱 데이터가 없음: symbol={}, date={}", symbol, currentDate);
+                    currentDate = currentDate.plusDays(1);
+                    continue;
+                }
+                
+                // 2. 틱 데이터를 표준 캔들로 변환
+                List<ChartDataDto.StandardCandle> tickCandles = 
+                    chartDataProcessor.convertToStandardCandles(symbol, "T", tickResponse);
+                
+                if (tickCandles.isEmpty()) {
+                    log.debug("변환된 틱 데이터가 없음: symbol={}, date={}", symbol, currentDate);
+                    currentDate = currentDate.plusDays(1);
+                    continue;
+                }
+                
+                // 3. 1초 단위로 그룹화
+                Map<LocalDateTime, List<ChartDataDto.StandardCandle>> secondGroups = 
+                    tickCandles.stream()
+                        .collect(Collectors.groupingBy(
+                            tick -> tick.getTimestamp().withNano(0), // 초 단위로 절삭
+                            TreeMap::new, // 시간순 정렬
+                            Collectors.toList()
+                        ));
+                
+                // 4. 1초 캔들로 집계
+                List<ChartDataDto.StandardCandle> secondCandles = new ArrayList<>();
+                
+                for (Map.Entry<LocalDateTime, List<ChartDataDto.StandardCandle>> entry : secondGroups.entrySet()) {
+                    LocalDateTime secondTimestamp = entry.getKey();
+                    List<ChartDataDto.StandardCandle> ticksInSecond = entry.getValue();
+                    
+                    // 시간순 정렬
+                    ticksInSecond.sort(Comparator.comparing(ChartDataDto.StandardCandle::getTimestamp));
+                    
+                    if (ticksInSecond.isEmpty()) {
+                        continue;
+                    }
+                    
+                    ChartDataDto.StandardCandle firstTick = ticksInSecond.get(0);
+                    ChartDataDto.StandardCandle lastTick = ticksInSecond.get(ticksInSecond.size() - 1);
+                    
+                    // 1초 캔들 생성
+                    ChartDataDto.StandardCandle secondCandle = new ChartDataDto.StandardCandle();
+                    secondCandle.setSymbol(symbol);
+                    secondCandle.setChartType("1s");
+                    secondCandle.setTimestamp(secondTimestamp);
+                    secondCandle.setCreatedAt(LocalDateTime.now());
+                    
+                    // OHLC 계산
+                    secondCandle.setOpen(firstTick.getClose());    // 해당 초 첫 틱의 가격
+                    secondCandle.setClose(lastTick.getClose());    // 해당 초 마지막 틱의 가격
+                    
+                    // 해당 초 내 최고가/최저가 계산
+                    long secondHigh = ticksInSecond.stream()
+                        .mapToLong(ChartDataDto.StandardCandle::getClose)
+                        .max().orElse(0L);
+                    long secondLow = ticksInSecond.stream()
+                        .mapToLong(ChartDataDto.StandardCandle::getClose)
+                        .min().orElse(0L);
+                    
+                    secondCandle.setHigh(secondHigh);
+                    secondCandle.setLow(secondLow);
+                    
+                    // 해당 초 내 거래량/거래대금 합계
+                    long totalVolume = ticksInSecond.stream()
+                        .mapToLong(ChartDataDto.StandardCandle::getVolume)
+                        .sum();
+                    long totalValue = ticksInSecond.stream()
+                        .mapToLong(ChartDataDto.StandardCandle::getValue)
+                        .sum();
+                    
+                    secondCandle.setVolume(totalVolume);
+                    secondCandle.setValue(totalValue);
+                    secondCandle.setIsFinal(true);
+                    secondCandle.setWm(0L);
+                    
+                    secondCandles.add(secondCandle);
+                }
+                
+                // 5. 시간 순서대로 정렬 후 HDFS에 저장
+                if (!secondCandles.isEmpty()) {
+                    // 시간 순서대로 정렬 (과거 → 현재)
+                    secondCandles.sort(Comparator.comparing(ChartDataDto.StandardCandle::getTimestamp));
+                    hdfsStorage.saveChartData(symbol, "1s", secondCandles);
+                    totalSecondCandles += secondCandles.size();
+                    log.info("1초 캔들 저장 완료: symbol={}, date={}, count={}", 
+                        symbol, currentDate, secondCandles.size());
+                }
+                
+                // API 호출 제한을 위한 딜레이
+                Thread.sleep(250); // 틱 차트 API도 4 TPS 제한
+                
+            } catch (Exception e) {
+                log.error("1초 캔들 수집 실패: symbol={}, date={}", symbol, currentDate, e);
+            }
+            
+            currentDate = currentDate.plusDays(1);
+        }
+        
+        log.info("1초 캔들 수집 완료: symbol={}, from={}, to={}, totalCount={}", 
+            symbol, fromDate, toDate, totalSecondCandles);
     }
 }
