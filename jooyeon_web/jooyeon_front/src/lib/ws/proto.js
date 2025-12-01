@@ -1,5 +1,5 @@
 // proto.js
-// Lightweight decoder for market.Envelope and CandleUpdate using protobufjs/light (reflection-enabled)
+// Lightweight decoder for market.Envelope and Candle using protobufjs/light (reflection-enabled)
 import protobuf from 'protobufjs/light'
 
 // Static JSON descriptor compiled from tick.proto (fields only used here)
@@ -63,21 +63,7 @@ const descriptor = {
             isSnapshot: { type: 'bool', id: 7 }
           }
         },
-        Envelope: {
-          fields: {
-            schema_version: { type: 'string', id: 1 },
-            vendor: { type: 'string', id: 2 },
-            tr_id: { type: 'string', id: 3 },
-            type: { type: 'EventType', id: 4 },
-            trade: { type: 'Trade', id: 10 },
-            quote: { type: 'QuoteL1', id: 11 },
-            auc: { type: 'Auction', id: 12 },
-            halt: { type: 'Halt', id: 13 },
-            order_book_l5: { type: 'OrderBookL5', id: 14 },
-            attrs: { keyType: 'string', type: 'string', id: 20 }
-          }
-        },
-        CandleUpdate: {
+        Candle: {
           fields: {
             symbol: { type: 'string', id: 1 },
             timeframe: { type: 'string', id: 2 },
@@ -91,6 +77,21 @@ const descriptor = {
             isFinal: { type: 'bool', id: 10 },
             wm: { type: 'int64', id: 11 }
           }
+        },
+        Envelope: {
+          fields: {
+            schema_version: { type: 'string', id: 1 },
+            vendor: { type: 'string', id: 2 },
+            tr_id: { type: 'string', id: 3 },
+            type: { type: 'EventType', id: 4 },
+            trade: { type: 'Trade', id: 10 },
+            quote: { type: 'QuoteL1', id: 11 },
+            auc: { type: 'Auction', id: 12 },
+            halt: { type: 'Halt', id: 13 },
+            order_book_l5: { type: 'OrderBookL5', id: 14 },
+            candle: { type: 'Candle', id: 15 },
+            attrs: { keyType: 'string', type: 'string', id: 20 }
+          }
         }
       }
     }
@@ -99,22 +100,24 @@ const descriptor = {
 
 const root = protobuf.Root.fromJSON(descriptor)
 const Envelope = root.lookupType('market.Envelope')
-const CandleUpdate = root.lookupType('market.CandleUpdate')
+const Candle = root.lookupType('market.Candle')
 
-export function tryDecodeEnvelope(uint8) {
+export function tryDecodeEnvelope(uint8, { silent = false } = {}) {
   try {
     const msg = Envelope.decode(uint8)
     return Envelope.toObject(msg, { longs: Number, enums: String })
-  } catch {
+  } catch (e) {
+    if (!silent) console.error('[tryDecodeEnvelope] Failed to decode Envelope:', e)
     return null
   }
 }
 
-export function tryDecodeCandle(uint8) {
+export function tryDecodeCandle(uint8, { silent = false } = {}) {
   try {
-    const msg = CandleUpdate.decode(uint8)
-    return CandleUpdate.toObject(msg, { longs: Number })
-  } catch {
+    const msg = Candle.decode(uint8)
+    return Candle.toObject(msg, { longs: Number })
+  } catch (e) {
+    if (!silent) console.error('[tryDecodeCandle] Failed to decode Candle:', e)
     return null
   }
 }
