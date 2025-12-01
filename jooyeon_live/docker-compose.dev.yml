@@ -145,7 +145,7 @@ services:
       - KIS_KEYS_JSON=/run/secrets/kis_keys.json
       - KIS_SYMBOLS_FILE=/run/secrets/kis.txt
       - DB_KEYS_JSON=/run/secrets/db_keys.json
-      - DB_SYMBOLS_FILE=/run/secrets/db.txt
+      - DB_SYMBOLS_FILE=/run/secrets/db2.txt
       
       # Candle API Configuration
       - CANDLES_HDFS_URI=hdfs://hdfs-name:8020
@@ -153,6 +153,10 @@ services:
       - CANDLES_TIMEZONE=Asia/Seoul
       - CANDLES_DEFAULT_LOOKBACKDAYS=5
       - CANDLES_DEFAULT_LIMIT=2000
+      
+      # Redis Configuration (for latest tick/orderbook API)
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
       
       # Hadoop Configuration
       - HADOOP_CONF_DIR=/opt/conf
@@ -162,7 +166,7 @@ services:
       - ./secrets/kis_keys.json:/run/secrets/kis_keys.json:ro
       - ./secrets/db_keys.json:/run/secrets/db_keys.json:ro
       - ./secrets/kis.txt:/run/secrets/kis.txt:ro
-      - ./secrets/db.txt:/run/secrets/db.txt:ro
+      - ./secrets/db2.txt:/run/secrets/db2.txt:ro
       # Hadoop configuration for candle API
       - ./hdfs:/opt/conf:ro
       - hadoop_client_jars:/opt/hadoop-lib:ro
