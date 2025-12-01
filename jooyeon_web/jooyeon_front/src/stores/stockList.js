@@ -31,7 +31,6 @@ export const useStockListStore = defineStore('stockList', {
           : await getStockList(this.page+1, pageSize);
         
         const data = response.data;
-        console.log(data)
         if (data.content && data.content.length > 0) {
           data.content.forEach(stock => {
             const cachedTick = this.tickDataCache.get(stock.stockCode);
@@ -80,12 +79,22 @@ export const useStockListStore = defineStore('stockList', {
 
     async loadLatestTicksFromRedis() {
       try {
-        const response = await getAllLatestTicks();
-        if (response.status === 'success' && response.data) {
+        // 백엔드 `/chart/tick/all` 응답 예시:
+        // { message: "...", status: "success", data: { "005930": { ... }, ... }, total_count: 92 }
+        const payload = await getAllLatestTicks();
+
+        if (
+          payload &&
+          payload.status === 'success' &&
+          payload.data &&
+          typeof payload.data === 'object'
+        ) {
           this.tickDataCache.clear();
-          Object.entries(response.data).forEach(([symbol, tickData]) => {
+          Object.entries(payload.data).forEach(([symbol, tickData]) => {
             this.tickDataCache.set(symbol, tickData);
           });
+        } else {
+          console.warn('[StockListStore] Unexpected tick all response shape:', payload);
         }
       } catch (error) {
         console.error('[StockListStore] Failed to load latest ticks from Redis:', error);
@@ -116,12 +125,11 @@ export const useStockListStore = defineStore('stockList', {
     handleRawMessage(buf) {
       if (!this.isWebSocketConnected) this.handleWsOpen();
       
-      const envelope = tryDecodeEnvelope(buf);
+      const envelope = tryDecodeEnvelope(buf, { silent: true });
       if (!envelope || !envelope.trade) return;
       
       const trade = envelope.trade;
       if (!trade.symbol) return;
-
       const existingStock = this.stocks.get(trade.symbol); // findIndex 대신 .get 사용 (O(1))
       if (existingStock) {
         const price = Number(trade.price);
