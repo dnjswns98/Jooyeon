@@ -87,7 +87,7 @@ export const useRealtimeStockStore = defineStore('realtimeStock', {
     handleRawMessage(buf) {
       if (!this.isWebSocketConnected) this.handleWsOpen();
       
-      const envelope = tryDecodeEnvelope(buf);
+      const envelope = tryDecodeEnvelope(buf, { silent: true });
       if (!envelope || !envelope.trade) return;
       
       const trade = envelope.trade;
