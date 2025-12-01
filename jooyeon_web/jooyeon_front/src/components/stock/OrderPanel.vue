@@ -23,7 +23,12 @@
         <label class="form-label">주문 가격</label>
         <div v-if="priceType === 'limit'" class="input-group">
           <button @click="changePrice(-priceStep)" class="control-btn">-</button>
-          <input type="number" v-model="price" class="price-input" />
+          <input
+            type="number"
+            v-model="price"
+            @input="handlePriceInput"
+            class="price-input"
+          />
           <span class="unit">원</span>
           <button @click="changePrice(priceStep)" class="control-btn">+</button>
         </div>
@@ -111,6 +116,7 @@ const accountStore = useAccountStore();
 const activeTab = ref('buy');
 const priceType = ref('limit'); // 'limit' or 'market'
 const price = ref(0); // For limit orders
+const isPriceManuallyEdited = ref(false); // 사용자가 가격을 직접 조작했는지 여부
 const quantity = ref(null);
 const priceStep = ref(100);
 const pendingOrders = ref([]);
@@ -125,14 +131,22 @@ watch(() => props.stockCode, (newVal, oldVal) => {
   if (newVal !== oldVal) {
     price.value = 0;
     quantity.value = null;
+    isPriceManuallyEdited.value = false;
   }
 });
 
-watch(currentMarketPrice, (newPrice) => {
-  if (price.value === 0 || priceType.value === 'market') {
-    price.value = newPrice;
-  }
-}, { immediate: true });
+watch(
+  currentMarketPrice,
+  (newPrice) => {
+    const next = Number(newPrice) || 0;
+    if (next <= 0) return;
+    // 사용자가 가격을 건드리지 않은 경우에만 현재가를 자동 반영
+    if (!isPriceManuallyEdited.value) {
+      price.value = next;
+    }
+  },
+  { immediate: true }
+);
 
 const orderPrice = computed(() => {
   return priceType.value === 'market' ? currentMarketPrice.value : price.value;
@@ -149,7 +163,14 @@ const formatNumber = (num) => num ? num.toLocaleString('ko-KR') : '0';
 
 const changePrice = (amount) => {
   const newPrice = price.value + amount;
-  if (newPrice > 0) price.value = newPrice;
+  if (newPrice > 0) {
+    price.value = newPrice;
+    isPriceManuallyEdited.value = true;
+  }
+};
+
+const handlePriceInput = () => {
+  isPriceManuallyEdited.value = true;
 };
 
 const changeQuantity = (amount) => {
@@ -159,9 +180,9 @@ const changeQuantity = (amount) => {
 
 const setPriceType = (type) => {
   priceType.value = type;
-  if (type === 'market') {
-    price.value = currentMarketPrice.value;
-  }
+  // 탭 전환 시에도 현재가를 즉시 반영
+  const next = Number(currentMarketPrice.value) || 0;
+  if (next > 0) price.value = next;
 };
 
 const setQuantityByPercentage = (percentage) => {
