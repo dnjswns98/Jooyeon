@@ -216,32 +216,33 @@ function isCalendarTimeframe(tf) {
   return tf === 'D' || tf === 'W' || tf === 'M' || tf === 'Y'
 }
 
-// 현재 기간인지 확인
+// 현재 기간인지 확인 (KST 기준)
 function isCurrentPeriod(tsMs, tf) {
   const now = new Date()
-  const tickDate = new Date(tsMs)
+  const nowKst = toKstDate(now.getTime())
+  const tickKst = toKstDate(tsMs)
   
   switch (tf) {
     case 'D':
-      // 같은 날인지 확인
-      return now.getFullYear() === tickDate.getFullYear() &&
-             now.getMonth() === tickDate.getMonth() &&
-             now.getDate() === tickDate.getDate()
+      // 같은 날인지 확인 (KST 기준)
+      return nowKst.getFullYear() === tickKst.getFullYear() &&
+             nowKst.getMonth() === tickKst.getMonth() &&
+             nowKst.getDate() === tickKst.getDate()
     
     case 'W':
-      // 같은 주인지 확인 (월요일 기준)
-      const nowWeekStart = getWeekStart(now)
-      const tickWeekStart = getWeekStart(tickDate)
+      // 같은 주인지 확인 (월요일 기준, KST)
+      const nowWeekStart = getWeekStart(nowKst)
+      const tickWeekStart = getWeekStart(tickKst)
       return nowWeekStart.getTime() === tickWeekStart.getTime()
     
     case 'M':
-      // 같은 월인지 확인
-      return now.getFullYear() === tickDate.getFullYear() &&
-             now.getMonth() === tickDate.getMonth()
+      // 같은 월인지 확인 (KST 기준)
+      return nowKst.getFullYear() === tickKst.getFullYear() &&
+             nowKst.getMonth() === tickKst.getMonth()
     
     case 'Y':
-      // 같은 년인지 확인
-      return now.getFullYear() === tickDate.getFullYear()
+      // 같은 년인지 확인 (KST 기준)
+      return nowKst.getFullYear() === tickKst.getFullYear()
     
     default:
       return true
@@ -272,7 +273,50 @@ function parseTf(tf) {
     default:            return { ms: 60_000, calendar: false }
   }
 }
-function bucketStartSec(tsMs) { return Math.floor(tsMs / tfMs) * (tfMs / 1000) }
+
+// KST 시간대로 날짜 객체 생성
+function toKstDate(tsMs) {
+  const utcDate = new Date(tsMs)
+  const kstStr = utcDate.toLocaleString('en-US', { timeZone: KST })
+  return new Date(kstStr)
+}
+
+// 캘린더 기반 버킷 시작 시간 계산 (초 단위)
+function calendarBucketStartSec(tsMs, tf) {
+  const kstDate = toKstDate(tsMs)
+  
+  switch (tf) {
+    case 'D':
+      // 일봉: 해당 일의 00:00:00
+      kstDate.setHours(0, 0, 0, 0)
+      return Math.floor(kstDate.getTime() / 1000)
+    
+    case 'M':
+      // 월봉: 해당 월의 1일 00:00:00
+      kstDate.setDate(1)
+      kstDate.setHours(0, 0, 0, 0)
+      return Math.floor(kstDate.getTime() / 1000)
+    
+    case 'Y':
+      // 년봉: 해당 년의 1월 1일 00:00:00
+      kstDate.setMonth(0, 1)
+      kstDate.setHours(0, 0, 0, 0)
+      return Math.floor(kstDate.getTime() / 1000)
+    
+    default:
+      // 일반 시간 기반 버킷
+      return Math.floor(tsMs / tfMs) * (tfMs / 1000)
+  }
+}
+
+function bucketStartSec(tsMs) {
+  // 캘린더 기반 차트는 별도 함수 사용
+  if (isCalendarTimeframe(props.timeframe)) {
+    return calendarBucketStartSec(tsMs, props.timeframe)
+  }
+  // 일반 시간 기반 버킷
+  return Math.floor(tsMs / tfMs) * (tfMs / 1000)
+}
 const pickPrice = (m) => { const v = m.p ?? m.price ?? m.last ?? m.close ?? m.c; return v != null ? Number(v) : null }
 const pickTsMs  = (m) => normTsMs(m.t ?? m.ts ?? Date.now())
 const pickVol   = (m) => Number(m.v ?? m.volume ?? 0)
@@ -297,14 +341,51 @@ function updateVolumeForCurrentBucket() {
 function applyTick(tsMs, price, volInc) {
   if (!synthFromTicks) return
   
-  // 캘린더 기반 차트(D, M, Y)에서 현재 기간인지 확인
+  const bSec = bucketStartSec(tsMs)
+  
+  // 캘린더 기반 차트(D, M, Y)의 경우
   if (isCalendarTimeframe(props.timeframe)) {
+    // 현재 기간이 아니면 무시 (과거 캔들은 업데이트하지 않음)
     if (!isCurrentPeriod(tsMs, props.timeframe)) {
-      return // 현재 기간이 아니면 무시
+      return
     }
+    
+    // 차트에서 해당 버킷의 기존 캔들 찾기
+    const existingData = candle?.data?.() ?? []
+    const existingCandle = existingData.find(c => c.time === bSec)
+    
+    if (existingCandle) {
+      // 기존 캔들 업데이트
+      const updatedBar = {
+        time: bSec,
+        open: existingCandle.open,
+        high: Math.max(existingCandle.high, price),
+        low: Math.min(existingCandle.low, price),
+        close: price
+      }
+      candle.update(updatedBar)
+      
+      // 거래량 업데이트
+      const existingVol = vol?.data?.() ?? []
+      const existingVolData = existingVol.find(v => v.time === bSec)
+      const newVol = (existingVolData?.value ?? 0) + (Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0)
+      const color = price >= existingCandle.open ? '#D64545' : '#4575D6'
+      vol.update({ time: bSec, value: newVol, color })
+    } else {
+      // 새 캔들 생성 (현재 기간의 첫 틱)
+      const newBar = { time: bSec, open: price, high: price, low: price, close: price }
+      candle.update(newBar)
+      vol.update({ time: bSec, value: Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0, color: '#D64545' })
+      
+      // 현재 상태 업데이트
+      curTimeSec = bSec
+      curBar = newBar
+      curVol = Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0
+    }
+    return
   }
   
-  const bSec = bucketStartSec(tsMs)
+  // 일반 시간 기반 차트 (기존 로직)
   if (curTimeSec === null || curTimeSec !== bSec) {
     curTimeSec = bSec
     curVol = 0
@@ -323,7 +404,10 @@ function applyTick(tsMs, price, volInc) {
 function pushCandle(m) {
   if (m.type !== 'candle') return
   if (m.symbol !== props.symbol) return
-  if (m.tf && m.tf !== props.timeframe) return
+  // TF 비교: canonTf로 정규화해서 비교
+  if (m.tf && canonTf(m.tf) !== canonTf(props.timeframe)) {
+    return
+  }
   
   const startMs  = normTsMs(m.windowStart ?? m.time ?? m.ts)
   const startSec = Math.floor(startMs / 1000)
@@ -626,27 +710,9 @@ async function loadCandles() {
       const wantPartial = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y')
       const now = new Date()
       
-      // 과거 데이터를 위해 더 이전 날짜로 요청
-      let toDate
-      if (props.timeframe === '1m') {
-        // 1분봉: 7일 전부터
-        const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-        toDate = weekAgo.toISOString().slice(0, 10)
-      } else if (props.timeframe === 'D') {
-        // 일봉: 6개월 전부터
-        const sixMonthsAgo = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000)
-        toDate = sixMonthsAgo.toISOString().slice(0, 10)
-      } else if (props.timeframe === 'M') {
-        // 월봉: 5년 전부터
-        const fiveYearsAgo = new Date(now.getTime() - 5 * 365 * 24 * 60 * 60 * 1000)
-        toDate = fiveYearsAgo.toISOString().slice(0, 10)
-      } else if (props.timeframe === 'Y') {
-        // 년봉: 30년 전부터
-        const thirtyYearsAgo = new Date(now.getTime() - 30 * 365 * 24 * 60 * 60 * 1000)
-        toDate = thirtyYearsAgo.toISOString().slice(0, 10)
-      } else {
-        toDate = now.toISOString().slice(0, 10)
-      }
+      // 최신 데이터를 보기 위해 현재 날짜를 toDate로 설정
+      // 백엔드의 defaultFromDateFor가 toDate로부터 과거 범위를 자동 계산함
+      const toDate = now.toISOString().slice(0, 10)
       
       const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), 
         toDate, 200, { includePartial: wantPartial, signal: abortCtrl.signal })
@@ -891,7 +957,8 @@ defineExpose({
 <style scoped>
 .chart-card {
   width: 100%;
-  height: 350px;
+  flex: 1;
+  min-height: 400px;
   background: #FFFFFF;
   border: none;
   border-radius: 0;
