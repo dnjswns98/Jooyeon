@@ -152,8 +152,11 @@ const getVolumeClass = (side) => {
   border-radius: 12px;
   border: 1px solid #e9ecef;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  padding: 20px;
-  height: 245px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  height: 220px;
+  flex-shrink: 0;
 }
 
 .card-header {
@@ -200,7 +203,7 @@ const getVolumeClass = (side) => {
 
 .table-container {
   width: 100%;
-  max-height: 400px; /* 최대 높이 설정 */
+  flex: 1;
   overflow-y: auto; /* 세로 스크롤 활성화 */
   border: 1px solid #e9ecef;
   border-radius: 8px;
