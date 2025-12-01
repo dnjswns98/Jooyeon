@@ -33,7 +33,13 @@
                 <td class="align-left">
                   <div class="company-info">
                      <div class="avatar-container">
-                       <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/>
+                       <img 
+                         v-if="!imageErrors[stock.stockCode]"
+                         class="avatar-image" 
+                         :src="makeIconUrl(stock.stockCode)"
+                         @error="imageErrors[stock.stockCode] = true"
+                       />
+                       <span v-else class="avatar-fallback">{{ stock.name?.[0] || stock.stockCode?.[0] || 'S' }}</span>
                      </div>
                     <div>
                       <div class="font-semibold">{{ stock.name }}</div>
@@ -96,6 +102,8 @@ const stockListStore = useStockListStore();
 const recentlyViewedStore = useRecentlyViewedStore();
 const { stocks, loading, hasMore } = storeToRefs(stockListStore);
 const stockArray = computed(() => Array.from(stocks.value.values()));
+
+const imageErrors = ref({});
 
 const route = useRoute();
 const router = useRouter();
@@ -168,7 +176,7 @@ const goToStockDetail = (stock) => {
 function makeIconUrl(code, size = 64) {
   if (!code) return "";
   const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
-  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+  return `https://thumb.tossinvest.com/image/resized/${size}x0/${encodeURIComponent(inner)}`;
 }
 
 </script>
@@ -379,13 +387,18 @@ function makeIconUrl(code, size = 64) {
   height: 100%;
   object-fit: cover;
   border-radius: 50%;
-  overflow: hidden;
 }
 
-.avatar-image {
+.avatar-fallback {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #eef2ff;
+  color: var(--primary-color);
+  font-weight: 600;
+  font-size: 15px;
   border-radius: 50%;
 }
 
