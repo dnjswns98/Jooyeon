@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores/auth.js';
 import { reissue } from '@/api/auth/authApi.js';
 
 const http = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '', // 프록시 쓰면 '' 그대로
+  baseURL: import.meta.env.VITE_API_BASE || import.meta.env.VITE_API_BASE_URL || '', // 프록시 쓰면 '' 그대로
   timeout: 100000,
 })
 
