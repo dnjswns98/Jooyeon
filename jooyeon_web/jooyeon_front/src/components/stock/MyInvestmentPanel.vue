@@ -8,7 +8,13 @@
       <ul v-else class="holding-list">
         <li v-for="holding in holdings" :key="holding.stockCode" class="holding-item" @click="goToStockDetail(holding)">
           <div class="avatar-container">
-            <img class="avatar-image" :src="makeIconUrl(holding.stockCode)"/>
+            <img 
+              v-if="!imageErrors[holding.stockCode]"
+              class="avatar-image" 
+              :src="makeIconUrl(holding.stockCode)"
+              @error="imageErrors[holding.stockCode] = true"
+            />
+            <span v-else class="avatar-fallback">{{ holding.stockName?.[0] || holding.stockCode?.[0] || 'S' }}</span>
           <div class="item-info">
             <span class="stock-name">{{ holding.stockName }}</span>
             <span class="stock-code">{{ holding.stockCode }}</span>
@@ -32,7 +38,7 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { useHoldingStore } from '@/stores/holdingStore';
 import { storeToRefs } from 'pinia';
 import { useRouter } from "vue-router";
@@ -44,6 +50,7 @@ function goToStockDetail(stock) {
 }
 const holdingStore = useHoldingStore();
 const { holdings, loading } = storeToRefs(holdingStore);
+const imageErrors = ref({});
 
 onMounted(() => {
   holdingStore.reset();
@@ -65,7 +72,7 @@ const getChangeClass = (changePercent) => {
 function makeIconUrl(code, size = 64) {
   if (!code) return "";
   const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
-  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+  return `https://thumb.tossinvest.com/image/resized/${size}x0/${encodeURIComponent(inner)}`;
 }
 </script>
 
@@ -79,6 +86,21 @@ function makeIconUrl(code, size = 64) {
   height: 44px;
   object-fit: cover;
   border-radius: 12px;
+}
+
+.avatar-fallback {
+  margin-right: 10px;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #eef2ff;
+  color: #4338ca;
+  font-weight: 600;
+  font-size: 16px;
+  border-radius: 12px;
+  flex-shrink: 0;
 }
 .panel-header h3 {
   margin: 0;

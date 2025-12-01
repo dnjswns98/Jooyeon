@@ -8,7 +8,13 @@
       <ul v-else class="stock-list">
         <li v-for="stock in stocks.values()" :key="stock.stockCode" class="stock-item" @click="goToStockDetail(stock)">
           <div class="avatar-container">
-            <img class="avatar-image" :src="makeIconUrl(stock.stockCode)"/>
+            <img 
+              v-if="!imageErrors[stock.stockCode]"
+              class="avatar-image" 
+              :src="makeIconUrl(stock.stockCode)"
+              @error="imageErrors[stock.stockCode] = true"
+            />
+            <span v-else class="avatar-fallback">{{ stock.name?.[0] || stock.stockCode?.[0] || 'S' }}</span>
           <div class="item-info">
             <span class="stock-name">{{ stock.name }}</span>
             <span class="stock-code">{{ stock.stockCode }}</span>
@@ -46,6 +52,7 @@ function goToStockDetail(stock) {
 
 const realtimeStockStore = useRealtimeStockStore();
 const { stocks, loading, hasMore } = storeToRefs(realtimeStockStore);
+const imageErrors = ref({});
 
 onMounted(async () => {
   if (realtimeStockStore.stocks.size === 0) {
@@ -55,7 +62,7 @@ onMounted(async () => {
 function makeIconUrl(code, size = 64) {
   if (!code) return "";
   const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
-  return `https://images.tossinvest.com/${encodeURIComponent(inner)}?width=${size}&height=${size}`;
+  return `https://thumb.tossinvest.com/image/resized/${size}x0/${encodeURIComponent(inner)}`;
 }
 </script>
 
@@ -69,6 +76,21 @@ function makeIconUrl(code, size = 64) {
   height: 38px;
   object-fit: cover;
   border-radius: 50%;
+}
+
+.avatar-fallback {
+  margin-right: 10px;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #eef2ff;
+  color: #4338ca;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .panel-header h3 {
