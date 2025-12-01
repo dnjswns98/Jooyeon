@@ -44,33 +44,33 @@ public class IngesterService {
         String dbSymbolsFile = appProperties.db().symbolsFile();
 
         // 심볼 소스 (CSV)
-        List<String> kisSymbols = Util.loadSymbols(kisSymbolsFile);
+        // List<String> kisSymbols = Util.loadSymbols(kisSymbolsFile);
         List<String> dbSymbols = Util.loadSymbols(dbSymbolsFile);
 
-        // ===== KIS keys & sessions =====
-        // 키 로드
-        List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey> kisKeys = mapper.readValue(Files.readAllBytes(Path.of(kisKeysPath)),
-                new TypeReference<List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey>>(){});
-        // 세션 생성
-        var kisSessions = new ArrayList<KisSession>();
-        for (var k : kisKeys ) {
-            // ✔ 체결/호가 토픽을 각각 넘김
-            kisSessions.add(new KisSession(kafkaBootstrap, tradesTopic, quotesTopic, kisBaseUrl, kisWsUrl, k));
-        }
+        // // ===== KIS keys & sessions =====
+        // // 키 로드
+        // List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey> kisKeys = mapper.readValue(Files.readAllBytes(Path.of(kisKeysPath)),
+        //         new TypeReference<List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey>>(){});
+        // // 세션 생성
+        // var kisSessions = new ArrayList<KisSession>();
+        // for (var k : kisKeys ) {
+        //     // ✔ 체결/호가 토픽을 각각 넘김
+        //     kisSessions.add(new KisSession(kafkaBootstrap, tradesTopic, quotesTopic, kisBaseUrl, kisWsUrl, k));
+        // }
 
-        // 연결
-        kisSessions.forEach(KisSession::connect);
+        // // 연결
+        // kisSessions.forEach(KisSession::connect);
 
-        var planner = new KisFixedPlanner(kisSlotsPerSess, kisSessions.size(), withQuotes, kisSymbols);
-        var plan = planner.plan();
+        // var planner = new KisFixedPlanner(kisSlotsPerSess, kisSessions.size(), withQuotes, kisSymbols);
+        // var plan = planner.plan();
 
-        // ✅ 1회 적용(세션 내부는 diff라서 중복 적용도 안전)
-        for (int i = 0; i < kisSessions.size(); i++) {
-            var target = plan.get(i);
-            System.out.printf("[PLAN] session#%d assigns %d symbols (withQuotes=%s)%n",
-                    i, target.size(), withQuotes);
-            kisSessions.get(i).applyPlan(target, withQuotes);
-        }
+        // // ✅ 1회 적용(세션 내부는 diff라서 중복 적용도 안전)
+        // for (int i = 0; i < kisSessions.size(); i++) {
+        //     var target = plan.get(i);
+        //     System.out.printf("[PLAN] session#%d assigns %d symbols (withQuotes=%s)%n",
+        //             i, target.size(), withQuotes);
+        //     kisSessions.get(i).applyPlan(target, withQuotes);
+        // }
 
         // ===== Db keys & sessions =====
         List<com.jooyeon.market.MarketDataPlatformApplication.DbApiKey> dbKeys = mapper.readValue(
@@ -79,6 +79,7 @@ public class IngesterService {
         );
 
         var dbSessions = new ArrayList<DbSession>();
+        int sessionIdCounter = 0;
         for (var k : dbKeys) {
             final Supplier<DbAuth.AccessToken> tokenSup = () -> DbAuth.getOrIssueToken(dbBaseUrl, k.appKey, k.appSecret);
 
@@ -88,8 +89,8 @@ public class IngesterService {
             catch (Exception e) { System.err.println("[DB] token prefetch failed: " + e.getMessage()); }
 
             // 같은 키로 여러 세션 만들면 같은 tokenSup 주입 (DB증권은 세션 2개에 각각 50종목)
-            dbSessions.add(new DbSession(kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
-            dbSessions.add(new DbSession(kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
+            dbSessions.add(new DbSession(sessionIdCounter++, kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
+            dbSessions.add(new DbSession(sessionIdCounter++, kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
         }
 
         // ★ 6TPM(분당 6) 보호: 연결 사이에 약간 간격
@@ -105,6 +106,7 @@ public class IngesterService {
             var target = dbPlan.get(i);
             System.out.printf("[Db PLAN] session#%d assigns %d symbols (withQuotes=%s)%n",
                     i, target.size(), withQuotes);
+            System.out.printf("[Db PLAN] session#%d 구독 종목 목록: %s%n", i, target);
             dbSessions.get(i).applyPlan(target, withQuotes);
         }
     }
