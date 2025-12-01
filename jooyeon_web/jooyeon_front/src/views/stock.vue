@@ -130,6 +130,7 @@ const error = computed(() => store.error);
 const ready = ref(false);
 
 const timeframe = ref("1m");
+const activeRawSymbol = ref(null);
 
 const symbolFromUrl = String(route.params.symbol ?? "").trim() || "005930";
 const symbolDraft = ref(symbolFromUrl);
@@ -272,6 +273,22 @@ function applyInitialOrderBook(ev) {
   } catch {}
 }
 
+// 3-1) 시가총액 포맷터 (API: 억 단위 숫자 → UI: '조/억' 문자열)
+function formatMarketCap(ek) {
+  const v = Number(ek);
+  if (!Number.isFinite(v) || v <= 0) return stockData.value.marketCap; // 기존 값 유지
+
+  const trillion = Math.floor(v / 10000); // 조
+  const hundredMillions = v % 10000;      // 억
+
+  if (trillion > 0) {
+    // 예) 98757 → 9조 8,757억
+    return `${trillion}조 ${hundredMillions.toLocaleString('ko-KR')}억`;
+  }
+  // 예) 987 → 987억
+  return `${hundredMillions.toLocaleString('ko-KR')}억`;
+}
+
 // 3) API 결과를 필요한 필드만 반영(없으면 유지)
 function applyApiToUi(dto) {
   if (!dto) return;
@@ -290,6 +307,10 @@ function applyApiToUi(dto) {
   stockData.value.exchangeCode = dto.exchangeCode;
   stockData.value.stockStatus = dto.stockStatus;
   stockData.value.listDate = dto.listDate;
+  // 시가총액: API에서 억 단위 숫자(`marketCap`)를 내려주므로, 조/억 단위 문자열로 변환
+  if (dto.marketCap != null) {
+    stockData.value.marketCap = formatMarketCap(dto.marketCap);
+  }
 }
 
 // 종목 정보 로더
@@ -338,8 +359,6 @@ function canonTf(tf) {
 function handleCandle(m) {
   if (!m) return;
   if (m.symbol !== symbol.value) return;
-  // TF가 함께 오는 경우 현재 선택된 TF만 주입
-  if (m.tf && m.tf !== canonTf(timeframe.value)) return;
   chartRef.value?.pushCandle?.(m);
 }
 
@@ -456,10 +475,40 @@ function resubscribe() {
   client.subscribe(symbol.value, [canonTf(timeframe.value)], true, true);
 }
 
+function makeSymbolRawChannels(sym) {
+  const s = String(sym || "").trim();
+  if (!s) return [];
+  return [
+    `trades:${s}`,
+    `quotes:${s}`,
+    `candles:${s}`,
+  ];
+}
+
+function switchRawChannels(nextSymbol) {
+  const normalized = String(nextSymbol || "").trim();
+  if (!normalized) return;
+
+  if (activeRawSymbol.value && activeRawSymbol.value !== normalized) {
+    client.unsubscribeRaw(makeSymbolRawChannels(activeRawSymbol.value));
+  }
+
+  if (activeRawSymbol.value !== normalized) {
+    client.subscribeRaw(makeSymbolRawChannels(normalized));
+    activeRawSymbol.value = normalized;
+  }
+}
+
+function teardownRawChannels() {
+  if (!activeRawSymbol.value) return;
+  client.unsubscribeRaw(makeSymbolRawChannels(activeRawSymbol.value));
+  activeRawSymbol.value = null;
+}
+
 // RAW Protobuf 디코딩 (심볼 필터링 적용)
 function onRaw(buf) {
   // 1) Envelope 시도 (trades/quotes 채널용)
-  const env = tryDecodeEnvelope(buf);
+  const env = tryDecodeEnvelope(buf, { silent: true });
   if (env) {
     const t = String(env.type || "").toUpperCase();
 
@@ -532,37 +581,62 @@ function onRaw(buf) {
       });
       return;
     }
+    // CANDLE 처리 (Envelope 안에 candle 필드가 있는 경우)
+    if (env.candle) {
+      // 현재 종목만 처리
+      if (env.candle.symbol !== symbol.value) return;
+      
+      handleCandle({
+        type: "candle",
+        symbol: env.candle.symbol,
+        tf: env.candle.timeframe,
+        windowStart: env.candle.windowStart,
+        windowEnd: env.candle.windowEnd,
+        open: env.candle.open,
+        high: env.candle.high,
+        low: env.candle.low,
+        close: env.candle.close,
+        volume: env.candle.volume,
+        isFinal: env.candle.isFinal,
+        wm: env.candle.wm,
+      });
+      return;
+    }
+    return;
   }
 
-  // 2) CandleUpdate 시도 (candles 채널용)
-  const cu = tryDecodeCandle(buf);
-  if (cu && cu.symbol) {
-    // 현재 종목만 처리
-    if (cu.symbol !== symbol.value) return;
+  // 2) Envelope가 아니라면 Candle 단독 메시지인지 확인
+  const singleCandle = tryDecodeCandle(buf, { silent: true });
+  if (singleCandle) {
+    if (singleCandle.symbol !== symbol.value) return;
     handleCandle({
       type: "candle",
-      symbol: cu.symbol,
-      tf: cu.timeframe,
-      windowStart: cu.windowStart,
-      windowEnd: cu.windowEnd,
-      open: cu.open,
-      high: cu.high,
-      low: cu.low,
-      close: cu.close,
-      volume: cu.volume,
-      isFinal: cu.isFinal,
-      wm: cu.wm,
+      symbol: singleCandle.symbol,
+      tf: singleCandle.timeframe,
+      windowStart: singleCandle.windowStart,
+      windowEnd: singleCandle.windowEnd,
+      open: singleCandle.open,
+      high: singleCandle.high,
+      low: singleCandle.low,
+      close: singleCandle.close,
+      volume: singleCandle.volume,
+      isFinal: singleCandle.isFinal,
+      wm: singleCandle.wm,
     });
+    return;
   }
+
+  // 3) 기타 포맷 (Heartbeat 등)은 무시
 }
 
 watch(timeframe, v => { resubscribe() })
 watch(symbol, pushUrl);
+watch(symbol, (next) => switchRawChannels(next));
 
 onMounted(() => {
   pushUrl();
   resubscribe();
-  client.subscribeRaw(["trades", "quotes", "candles"]);
+  switchRawChannels(symbol.value);
 
   loadStock(symbol.value);
 
@@ -588,7 +662,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   client.unsubscribe(symbol.value);
-  client.unsubscribeRaw(["trades", "quotes", "candles"]);
+  teardownRawChannels();
 
   // 등록한 것만 정확히 해제 (다른 화면 영향 X)
   if (stockVueHandlers.open) bus.off("open", stockVueHandlers.open);
@@ -699,6 +773,12 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
+}
+
+.chart-tab-content > :first-child {
+  flex: 1;
+  min-height: 0;
 }
 
 .news-tab-content,
