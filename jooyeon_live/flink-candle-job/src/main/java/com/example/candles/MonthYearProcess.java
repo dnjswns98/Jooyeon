@@ -1,6 +1,6 @@
 package com.example.candles;
 
-import market.EnvelopeOuterClass.CandleUpdate;
+import market.EnvelopeOuterClass.Candle;
 import market.EnvelopeOuterClass.Trade;
 import org.apache.flink.api.common.state.ValueState;
 import org.apache.flink.api.common.state.ValueStateDescriptor;
@@ -10,7 +10,7 @@ import org.apache.flink.util.Collector;
 
 import java.time.*;
 
-public class MonthYearProcess extends KeyedProcessFunction<MonthYearProcess.Key, Tuple3<Trade, Long, String>, CandleUpdate> {
+public class MonthYearProcess extends KeyedProcessFunction<MonthYearProcess.Key, Tuple3<Trade, Long, String>, Candle> {
   public record Key(String symbol, long bucketStart, String tf) {}
   private final ZoneId zone; private final long latenessMs;
   private transient ValueState<OhlcAgg.Acc> state;
@@ -22,7 +22,7 @@ public class MonthYearProcess extends KeyedProcessFunction<MonthYearProcess.Key,
   }
 
   @Override
-  public void processElement(Tuple3<Trade, Long, String> value, Context ctx, Collector<CandleUpdate> out) throws Exception {
+  public void processElement(Tuple3<Trade, Long, String> value, Context ctx, Collector<Candle> out) throws Exception {
     Trade t = value.f0;
 
     OhlcAgg.Acc a = state.value();
@@ -38,21 +38,20 @@ public class MonthYearProcess extends KeyedProcessFunction<MonthYearProcess.Key,
       ctx.timerService().registerEventTimeTimer(endExclusive + latenessMs);
     }
 
-    // 진행 중인 partial도 틱마다 내보내기(초저지연 UX)
-    emit(out, ctx.getCurrentKey(), a, false);
+    // partial 캔들 생성 제거 - 최종 캔들만 생성
   }
 
   @Override
-  public void onTimer(long ts, OnTimerContext ctx, Collector<CandleUpdate> out) throws Exception {
+  public void onTimer(long ts, OnTimerContext ctx, Collector<Candle> out) throws Exception {
     OhlcAgg.Acc a = state.value(); 
     if (a==null || a.open == -1L) return;
     emit(out, ctx.getCurrentKey(), a, true);
     state.clear();
   }
 
-  private void emit(Collector<CandleUpdate> out, Key k, OhlcAgg.Acc a, boolean fin){
+  private void emit(Collector<Candle> out, Key k, OhlcAgg.Acc a, boolean fin){
     long endExclusive = endOf(k.bucketStart(), k.tf());
-    out.collect(CandleUpdate.newBuilder()
+    out.collect(Candle.newBuilder()
       .setSymbol(k.symbol()).setTimeframe(k.tf())
       .setWindowStart(k.bucketStart()).setWindowEnd(endExclusive)
       .setOpen(a.open).setHigh(a.high).setLow(a.low).setClose(a.close).setVolume(a.vol)

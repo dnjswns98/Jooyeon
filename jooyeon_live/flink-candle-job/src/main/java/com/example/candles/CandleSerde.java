@@ -1,8 +1,8 @@
 package com.example.candles;
 
-import market.EnvelopeOuterClass.CandleUpdate;
+import market.EnvelopeOuterClass.Candle;
 import org.apache.flink.api.common.serialization.SerializationSchema;
 
-public class CandleSerde implements SerializationSchema<CandleUpdate> {
-  @Override public byte[] serialize(CandleUpdate element) { return element.toByteArray(); }
+public class CandleSerde implements SerializationSchema<Candle> {
+  @Override public byte[] serialize(Candle element) { return element.toByteArray(); }
 }
