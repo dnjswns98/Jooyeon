@@ -44,33 +44,33 @@ public class IngesterService {
         String dbSymbolsFile = appProperties.db().symbolsFile();
 
         // 심볼 소스 (CSV)
-        // List<String> kisSymbols = Util.loadSymbols(kisSymbolsFile);
+        List<String> kisSymbols = Util.loadSymbols(kisSymbolsFile);
         List<String> dbSymbols = Util.loadSymbols(dbSymbolsFile);
 
-        // // ===== KIS keys & sessions =====
-        // // 키 로드
-        // List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey> kisKeys = mapper.readValue(Files.readAllBytes(Path.of(kisKeysPath)),
-        //         new TypeReference<List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey>>(){});
-        // // 세션 생성
-        // var kisSessions = new ArrayList<KisSession>();
-        // for (var k : kisKeys ) {
-        //     // ✔ 체결/호가 토픽을 각각 넘김
-        //     kisSessions.add(new KisSession(kafkaBootstrap, tradesTopic, quotesTopic, kisBaseUrl, kisWsUrl, k));
-        // }
+        // ===== KIS keys & sessions =====
+        // 키 로드
+        List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey> kisKeys = mapper.readValue(Files.readAllBytes(Path.of(kisKeysPath)),
+                new TypeReference<List<com.jooyeon.market.MarketDataPlatformApplication.KisApiKey>>(){});
+        // 세션 생성
+        var kisSessions = new ArrayList<KisSession>();
+        for (var k : kisKeys ) {
+            // ✔ 체결/호가 토픽을 각각 넘김
+            kisSessions.add(new KisSession(kafkaBootstrap, tradesTopic, quotesTopic, kisBaseUrl, kisWsUrl, k));
+        }
 
-        // // 연결
-        // kisSessions.forEach(KisSession::connect);
+        // 연결
+        kisSessions.forEach(KisSession::connect);
 
-        // var planner = new KisFixedPlanner(kisSlotsPerSess, kisSessions.size(), withQuotes, kisSymbols);
-        // var plan = planner.plan();
+        var planner = new KisFixedPlanner(kisSlotsPerSess, kisSessions.size(), withQuotes, kisSymbols);
+        var plan = planner.plan();
 
-        // // ✅ 1회 적용(세션 내부는 diff라서 중복 적용도 안전)
-        // for (int i = 0; i < kisSessions.size(); i++) {
-        //     var target = plan.get(i);
-        //     System.out.printf("[PLAN] session#%d assigns %d symbols (withQuotes=%s)%n",
-        //             i, target.size(), withQuotes);
-        //     kisSessions.get(i).applyPlan(target, withQuotes);
-        // }
+        // ✅ 1회 적용(세션 내부는 diff라서 중복 적용도 안전)
+        for (int i = 0; i < kisSessions.size(); i++) {
+            var target = plan.get(i);
+            System.out.printf("[PLAN] session#%d assigns %d symbols (withQuotes=%s)%n",
+                    i, target.size(), withQuotes);
+            kisSessions.get(i).applyPlan(target, withQuotes);
+        }
 
         // ===== Db keys & sessions =====
         List<com.jooyeon.market.MarketDataPlatformApplication.DbApiKey> dbKeys = mapper.readValue(
@@ -88,26 +88,25 @@ public class IngesterService {
             catch (DbAuth.RateLimitedException r) { System.err.println("[DB] token prefetch rate-limited; will retry later"); }
             catch (Exception e) { System.err.println("[DB] token prefetch failed: " + e.getMessage()); }
 
-            // 같은 키로 여러 세션 만들면 같은 tokenSup 주입 (DB증권은 세션 2개에 각각 50종목)
-            dbSessions.add(new DbSession(sessionIdCounter++, kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
-            dbSessions.add(new DbSession(sessionIdCounter++, kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup));
+            // 현재 계좌에서는 실시간 WebSocket 세션이 사실상 1개만 허용되는 것으로 보이므로,
+            // 같은 키당 DbSession 하나만 생성한다.
+            dbSessions.add(new DbSession(sessionIdCounter++, kafkaBootstrap, tradesTopic, quotesTopic, dbWsUrl, tokenSup)); // session#0 only
         }
 
-        // ★ 6TPM(분당 6) 보호: 연결 사이에 약간 간격
-        for (int i = 0; i < dbSessions.size(); i++) {
-            if (i > 0) try { Thread.sleep(250); } catch (InterruptedException ignored) {}
-            dbSessions.get(i).connect();
-        }
-
+        // 고정 플랜 계산: 현재는 dbSessions.size() == 1 이므로, 최대 dbSlotsPerSess 종목만 커버
         var dbPlanner = new DbFixedPlanner(dbSlotsPerSess, dbSessions.size(), dbSymbols);
         var dbPlan = dbPlanner.plan();
 
-        for (int i = 0; i < dbSessions.size(); i++) {
-            var target = dbPlan.get(i);
+        if (!dbSessions.isEmpty()) {
+            var sess0 = dbSessions.get(0);
+            var target0 = dbPlan.get(0);
             System.out.printf("[Db PLAN] session#%d assigns %d symbols (withQuotes=%s)%n",
-                    i, target.size(), withQuotes);
-            System.out.printf("[Db PLAN] session#%d 구독 종목 목록: %s%n", i, target);
-            dbSessions.get(i).applyPlan(target, withQuotes);
+                    0, target0.size(), withQuotes);
+            System.out.printf("[Db PLAN] session#%d 구독 종목 목록: %s%n", 0, target0);
+
+            // 단일 세션으로 체결 + 호가 모두 구독
+            sess0.connect();
+            sess0.applyPlan(target0, withQuotes);
         }
     }
 }
