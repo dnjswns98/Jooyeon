@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,7 +39,7 @@ public class StockController {
     @GetMapping("/")
     public ResponseEntity<Page<StockInfoResponseDto>> getStockList(
             @ParameterObject
-            @PageableDefault(size = 20, sort = "marketCap")
+            @PageableDefault(size = 20, sort = "marketCap", direction = Sort.Direction.DESC)
             Pageable pageable
     ) {
         return ResponseEntity.ok(stockService.getStockList(pageable));

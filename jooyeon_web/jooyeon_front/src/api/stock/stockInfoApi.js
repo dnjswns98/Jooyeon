@@ -11,7 +11,8 @@ export const getStockList = async (page = 0, size = 20) => {
             params: {
                 page,
                 size,
-                sort: 'stockCode,asc',
+                // 기본 정렬: 시가총액 내림차순
+                sort: 'marketCap,desc',
             },
         });
 };

@@ -38,7 +38,9 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public List<StockInfoResponseDto> getStockList() {
-        return stockRepository.findAll()
+        // 기본 정렬: 시가총액 내림차순
+        Sort sortSpec = Sort.by(Sort.Direction.DESC, "marketCap");
+        return stockRepository.findAll(sortSpec)
                 .stream()
                 .map(StockInfoResponseDto::fromEntity)
                 .toList();
@@ -46,7 +48,14 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public Page<StockInfoResponseDto> getStockList(Pageable pageable) {
-        return stockRepository.findAll(pageable)
+        // 외부에서 정렬을 주지 않은 경우에도 기본 정렬이 시가총액 내림차순이 되도록 보정
+        Sort sort = pageable.getSort().isUnsorted()
+                ? Sort.by(Sort.Direction.DESC, "marketCap")
+                : pageable.getSort();
+
+        Pageable adjusted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort);
+
+        return stockRepository.findAll(adjusted)
                 .map(StockInfoResponseDto::fromEntity);
     }
 
@@ -62,8 +71,8 @@ public class StockService {
         // 빈 문자열은 null 처리
         String q = (query == null || query.isBlank()) ? null : query.trim();
 
-        // 기본 정렬: name asc
-        Sort sortSpec = Sort.by("name").ascending();
+        // 기본 정렬: 시가총액 내림차순
+        Sort sortSpec = Sort.by(Sort.Direction.DESC, "marketCap");
         if (sort != null && !sort.isBlank()) {
             String[] sp = sort.split(",", 2);
             String field = sp[0];
