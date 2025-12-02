@@ -364,7 +364,7 @@ jooyeon_ai/
 
 ### 홈 화면
 
-![firestation_dispatch](./image/firestation_dispatch.gif)
+![home](./image/home.png)
 
 ### 주식
 
@@ -372,13 +372,13 @@ jooyeon_ai/
 ![hospital_alarm](./image/hospital_alarm.gif)
 
 **주식 상세**  
-![hospital_calling](./image/hospital_calling.gif)
+![stock_detail](./image/stock_detail.gif)
 
 **주식 뉴스**  
 ![hospital_calling](./image/hospital_calling.gif)
 
 **주식 공시지표**  
-![hospital_calling](./image/hospital_calling.gif)
+![stock](./image/stock.png)
 
 ### 게임 화면
 
