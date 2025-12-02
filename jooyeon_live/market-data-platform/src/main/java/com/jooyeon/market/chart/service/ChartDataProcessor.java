@@ -141,8 +141,16 @@ public class ChartDataProcessor {
                     Integer.parseInt(timeStr.substring(2, 4)),  // minute
                     Integer.parseInt(timeStr.substring(4, 6))   // second
                 );
+            } else if ("Y".equals(chartType)) {
+                // 연차트: 해당 년도의 1월 1일로 정규화 (같은 년도 내 중복 방지)
+                LocalDate yearStart = date.withDayOfYear(1);
+                return yearStart.atTime(9, 0, 0);
+            } else if ("M".equals(chartType)) {
+                // 월차트: 해당 월의 1일로 정규화 (같은 월 내 중복 방지)
+                LocalDate monthStart = date.withDayOfMonth(1);
+                return monthStart.atTime(9, 0, 0);
             } else {
-                // 일/주/월차트는 9시로 설정
+                // 일/주차트는 9시로 설정
                 return date.atTime(9, 0, 0);
             }
             

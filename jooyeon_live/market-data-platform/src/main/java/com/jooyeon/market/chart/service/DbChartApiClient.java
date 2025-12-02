@@ -280,12 +280,22 @@ public class DbChartApiClient {
             }
             case "M" -> {
                 // 월차트 전용 필드
-                in.put("InputDate2", toDate.format(DATE_FORMAT));
+                // InputDate1: 해당 월의 1일, InputDate2: 해당 월의 마지막 날
+                // 범위 조회 시 시작 월의 1일과 종료 월의 마지막 날로 설정
+                LocalDate monthStart = fromDate.withDayOfMonth(1);
+                LocalDate monthEnd = toDate.withDayOfMonth(toDate.lengthOfMonth());
+                in.put("InputDate1", monthStart.format(DATE_FORMAT));
+                in.put("InputDate2", monthEnd.format(DATE_FORMAT));
                 in.put("InputPeriodDivCode", "M");
             }
             case "Y" -> {
                 // 연차트 전용 필드
-                in.put("InputDate2", toDate.format(DATE_FORMAT));
+                // InputDate1: 해당 년도의 1월 1일, InputDate2: 해당 년도의 12월 31일
+                // 범위 조회 시 시작 년도의 1월 1일과 종료 년도의 12월 31일로 설정
+                LocalDate yearStart = fromDate.withDayOfYear(1);
+                LocalDate yearEnd = toDate.withMonth(12).withDayOfMonth(31);
+                in.put("InputDate1", yearStart.format(DATE_FORMAT));
+                in.put("InputDate2", yearEnd.format(DATE_FORMAT));
                 in.put("InputPeriodDivCode", "Y");
             }
             default -> {

@@ -103,9 +103,40 @@ public class ChartDataHdfsStorage {
             for (Map.Entry<String, List<ChartDataDto.StandardCandle>> entry : partitionToCandles.entrySet()) {
                 String partitionKey = entry.getKey();
                 List<ChartDataDto.StandardCandle> group = entry.getValue();
-                
+
                 // 각 파티션 내에서도 시간 순서대로 정렬 (과거 → 현재)
                 group.sort((c1, c2) -> c1.getTimestamp().compareTo(c2.getTimestamp()));
+                
+                // 년/월 차트의 경우 같은 파티션 내 중복 제거 (가장 최신 데이터만 유지)
+                if ("Y".equals(chartType) || "M".equals(chartType)) {
+                    if (group.size() > 1) {
+                        // 같은 년도/월에 여러 캔들이 있으면 가장 최신 것만 유지
+                        ChartDataDto.StandardCandle latest = group.get(group.size() - 1);
+                        group.clear();
+                        group.add(latest);
+                        log.debug("년/월 차트 중복 제거: chartType={}, partition={}, 최신 캔들만 유지", 
+                            chartType, partitionKey);
+                    }
+                } else if ("1s".equals(chartType)) {
+                    // 1초 캔들: 같은 타임스탬프를 가진 캔들 중복 제거 (가장 최신 데이터만 유지)
+                    int originalSize = group.size();
+                    Map<LocalDateTime, ChartDataDto.StandardCandle> uniqueCandles = new java.util.LinkedHashMap<>();
+                    for (ChartDataDto.StandardCandle candle : group) {
+                        LocalDateTime key = candle.getTimestamp();
+                        // 같은 타임스탬프가 이미 있으면, createdAt이 더 최신인 것으로 교체
+                        if (!uniqueCandles.containsKey(key) || 
+                            candle.getCreatedAt().isAfter(uniqueCandles.get(key).getCreatedAt())) {
+                            uniqueCandles.put(key, candle);
+                        }
+                    }
+                    group.clear();
+                    group.addAll(uniqueCandles.values());
+                    group.sort((c1, c2) -> c1.getTimestamp().compareTo(c2.getTimestamp()));
+                    if (originalSize > uniqueCandles.size()) {
+                        log.debug("1초 캔들 중복 제거: chartType={}, partition={}, 원본={}, 제거 후={}", 
+                            chartType, partitionKey, originalSize, uniqueCandles.size());
+                    }
+                }
 
                 // 디렉토리 경로 구성
                 String dirPath = String.format("%s/charts/%s/%s/%s/",
@@ -115,6 +146,11 @@ public class ChartDataHdfsStorage {
                 if (!hdfs.exists(dir)) {
                     hdfs.mkdirs(dir);
                     log.info("HDFS 디렉토리 생성: {}", dir);
+                } else {
+                    // 기존 파일 삭제 (같은 파티션의 기존 캔들 제거)
+                    log.debug("기존 파티션 디렉토리 존재, 기존 파일 삭제 시작: chartType={}, symbol={}, partition={}", 
+                        chartType, symbol, partitionKey);
+                    deleteExistingFilesInPartition(dir);
                 }
 
                 // Flink sink 스타일 part 파일명
@@ -242,20 +278,20 @@ public class ChartDataHdfsStorage {
             String year = String.valueOf(date.getYear());
             String month = String.format("%02d", date.getMonthValue());
             String day = String.format("%02d", date.getDayOfMonth());
-
+            
             boolean isDateOnly = isDateOnlyChartType(chartType);
 
             if (!isDateOnly) {
                 // 분/초 차트: 모든 시간대 확인 (기존 방식 유지)
-                for (int hour = 0; hour < 24; hour++) {
-                    String hourStr = String.format("%02d", hour);
+            for (int hour = 0; hour < 24; hour++) {
+                String hourStr = String.format("%02d", hour);
                     String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s/",
                         candleProps.hdfs.root, chartType, symbol, year, month, day, hourStr);
                     Path dir = new Path(dirPath);
                     if (hdfs.exists(dir)) {
                         org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
                         if (files != null && files.length > 0) {
-                            return true;
+                    return true;
                         }
                     }
                 }
@@ -331,12 +367,12 @@ public class ChartDataHdfsStorage {
                 
                 if (!isDateOnly) {
                     // 분/초 차트: 모든 시간대 디렉토리 조회
-                    for (int hour = 0; hour < 24; hour++) {
-                        String hourStr = String.format("%02d", hour);
-                        String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s/", 
-                            candleProps.hdfs.root, chartType, symbol, year, month, day, hourStr);
-                        Path dir = new Path(dirPath);
-                        if (hdfs.exists(dir)) {
+                for (int hour = 0; hour < 24; hour++) {
+                    String hourStr = String.format("%02d", hour);
+                    String dirPath = String.format("%s/charts/%s/%s/%s/%s/%s/%s/", 
+                        candleProps.hdfs.root, chartType, symbol, year, month, day, hourStr);
+                    Path dir = new Path(dirPath);
+                    if (hdfs.exists(dir)) {
                             readFilesFromDirectory(dir, allCandles, chartType, true);
                         }
                     }
@@ -397,38 +433,38 @@ public class ChartDataHdfsStorage {
     private void readFilesFromDirectory(Path dir, List<ChartDataDto.StandardCandle> allCandles, 
                                       String chartType, boolean includeFlinkData) {
         try {
-            org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
-            if (files != null) {
-                // @chart/ 서비스 파일들 (.jsonl)
-                List<ChartDataDto.StandardCandle> chartServiceCandles = new ArrayList<>();
-                // @flink-candle-job/ 서비스 파일들 (Flink Sink)
-                List<ChartDataDto.StandardCandle> flinkCandles = new ArrayList<>();
-                
-                for (org.apache.hadoop.fs.FileStatus f : files) {
-                    if (!f.isDirectory() && f.getPath().getName().startsWith("part-")) {
-                        String fileName = f.getPath().getName();
-                        
-                        if (fileName.endsWith(".jsonl")) {
-                            // @chart/ 서비스 파일 (.jsonl)
-                            List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
-                            chartServiceCandles.addAll(dayCandles);
+                        org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+                        if (files != null) {
+                            // @chart/ 서비스 파일들 (.jsonl)
+                            List<ChartDataDto.StandardCandle> chartServiceCandles = new ArrayList<>();
+                            // @flink-candle-job/ 서비스 파일들 (Flink Sink)
+                            List<ChartDataDto.StandardCandle> flinkCandles = new ArrayList<>();
+                            
+                            for (org.apache.hadoop.fs.FileStatus f : files) {
+                                if (!f.isDirectory() && f.getPath().getName().startsWith("part-")) {
+                                    String fileName = f.getPath().getName();
+                                    
+                                    if (fileName.endsWith(".jsonl")) {
+                                        // @chart/ 서비스 파일 (.jsonl)
+                                        List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
+                                        chartServiceCandles.addAll(dayCandles);
                         } else if (includeFlinkData && fileName.contains(".inprogress.")) {
                             // @flink-candle-job/ 서비스 파일 (Flink Sink) - 분/초 차트만
-                            List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
-                            flinkCandles.addAll(dayCandles);
-                        }
-                    }
-                }
-                
-                // @chart/ 서비스 데이터 추가 (과거 데이터)
-                allCandles.addAll(chartServiceCandles);
-                
-                // @flink-candle-job/ 서비스 데이터 필터링 (실시간 데이터)
+                                        List<ChartDataDto.StandardCandle> dayCandles = readChartDataFromFile(f.getPath());
+                                        flinkCandles.addAll(dayCandles);
+                                    }
+                                }
+                            }
+                            
+                            // @chart/ 서비스 데이터 추가 (과거 데이터)
+                            allCandles.addAll(chartServiceCandles);
+                            
+                            // @flink-candle-job/ 서비스 데이터 필터링 (실시간 데이터)
                 if (includeFlinkData && !flinkCandles.isEmpty()) {
-                    List<ChartDataDto.StandardCandle> filteredFlinkCandles = filterFlinkCandles(flinkCandles, chartType);
-                    allCandles.addAll(filteredFlinkCandles);
-                }
-            }
+                                List<ChartDataDto.StandardCandle> filteredFlinkCandles = filterFlinkCandles(flinkCandles, chartType);
+                                allCandles.addAll(filteredFlinkCandles);
+                            }
+                        }
         } catch (Exception e) {
             log.error("디렉토리에서 파일 읽기 실패: dir={}", dir, e);
         }
@@ -515,6 +551,49 @@ public class ChartDataHdfsStorage {
         }
         
         return candles;
+    }
+    
+    /**
+     * 파티션 디렉토리의 기존 파일들 삭제
+     * 같은 일/월/년 파티션에 저장된 기존 캔들 파일을 삭제하여 중복 방지
+     */
+    private void deleteExistingFilesInPartition(Path dir) {
+        try {
+            log.debug("파티션 디렉토리 확인: {}", dir);
+            org.apache.hadoop.fs.FileStatus[] files = hdfs.listStatus(dir);
+            
+            if (files == null) {
+                log.debug("파티션 디렉토리가 비어있음: {}", dir);
+                return;
+            }
+            
+            log.debug("파티션 디렉토리 파일 수: {}, dir={}", files.length, dir);
+            
+            int deletedCount = 0;
+            for (org.apache.hadoop.fs.FileStatus file : files) {
+                String fileName = file.getPath().getName();
+                log.debug("파일 확인: name={}, isDirectory={}, dir={}", fileName, file.isDirectory(), dir);
+                
+                if (!file.isDirectory() && fileName.startsWith("part-")) {
+                    boolean deleted = hdfs.delete(file.getPath(), false);
+                    if (deleted) {
+                        deletedCount++;
+                        log.info("기존 파일 삭제 성공: {}", file.getPath());
+                    } else {
+                        log.warn("기존 파일 삭제 실패 (파일이 없거나 삭제 실패): {}", file.getPath());
+                    }
+                }
+            }
+            
+            if (deletedCount > 0) {
+                log.info("파티션 기존 파일 삭제 완료: dir={}, deletedCount={}", dir, deletedCount);
+            } else {
+                log.debug("삭제할 기존 파일이 없음: dir={}", dir);
+            }
+        } catch (Exception e) {
+            log.error("파티션 기존 파일 삭제 실패: dir={}", dir, e);
+            // 삭제 실패해도 계속 진행 (새 파일은 저장됨)
+        }
     }
     
     /**
