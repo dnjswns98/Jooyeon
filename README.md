@@ -383,7 +383,7 @@ jooyeon_ai/
 ### 게임 화면
 
 **메인 화면**  
-![ambulance_waiting](./image/ambulance_waiting.gif)
+![game_main](./image/game.png)
 
 **다음 턴 시작시 뉴스 제공 화면**   
 ![ambulance_input](./image/ambulance_input.gif)
