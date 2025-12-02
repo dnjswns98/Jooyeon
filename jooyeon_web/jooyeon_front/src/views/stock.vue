@@ -633,14 +633,24 @@ watch(timeframe, v => { resubscribe() })
 watch(symbol, pushUrl);
 watch(symbol, (next) => switchRawChannels(next));
 
-onMounted(() => {
+onMounted(async () => {
+  // 웹소켓 연결 확인 및 연결
+  if (!client.connected && !client.connecting) {
+    await client.connect();
+  }
+  
   pushUrl();
   resubscribe();
   switchRawChannels(symbol.value);
 
   loadStock(symbol.value);
 
-  const onOpen = () => (status.value = "connected");
+  const onOpen = () => {
+    status.value = "connected";
+    // 연결되면 재구독
+    resubscribe();
+    switchRawChannels(symbol.value);
+  };
   const onClose = () => (status.value = "closed");
   const onError = () => (status.value = "error");
   // 저장해두고 언마운트 때 해제

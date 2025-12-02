@@ -377,8 +377,8 @@ function applyTick(tsMs, price, volInc) {
       const color = price >= existingCandle.open ? '#D64545' : '#4575D6'
       vol.update({ time: bSec, value: newVol, color })
       
-      // 캔들 통계 업데이트
-      emitCandleStats()
+      // 캔들 통계 업데이트 (쓰로틀링)
+      emitCandleStatsThrottled()
     }
     // 기존 캔들이 없으면 새로 생성하지 않음 (서버에서 캔들이 올 때까지 대기)
     return
@@ -657,12 +657,13 @@ let dailyCandleCacheTime = 0
 // 년봉 데이터를 별도로 조회하여 통계 계산
 let yearlyCandleCache = null
 let yearlyCandleCacheTime = 0
-const CACHE_DURATION = 60 * 1000 // 1분 캐시
+const DAILY_CACHE_DURATION = 60 * 1000 // 일봉: 1분 캐시
+const YEARLY_CACHE_DURATION = 60 * 60 * 1000 // 년봉: 1시간 캐시 (년봉은 자주 변하지 않음)
 
 async function loadDailyCandlesForStats() {
   const now = Date.now()
   // 캐시가 있고 1분 이내면 재사용
-  if (dailyCandleCache && (now - dailyCandleCacheTime) < CACHE_DURATION) {
+  if (dailyCandleCache && (now - dailyCandleCacheTime) < DAILY_CACHE_DURATION) {
     return dailyCandleCache
   }
   
@@ -701,8 +702,8 @@ async function loadDailyCandlesForStats() {
 
 async function loadYearlyCandlesForStats() {
   const now = Date.now()
-  // 캐시가 있고 1분 이내면 재사용
-  if (yearlyCandleCache && (now - yearlyCandleCacheTime) < CACHE_DURATION) {
+  // 캐시가 있고 1시간 이내면 재사용 (년봉은 자주 변하지 않음)
+  if (yearlyCandleCache && (now - yearlyCandleCacheTime) < YEARLY_CACHE_DURATION) {
     return yearlyCandleCache
   }
   
@@ -739,7 +740,23 @@ async function loadYearlyCandlesForStats() {
   }
 }
 
-// 캔들 통계 계산 및 이벤트 발생 (KST 기준)
+// 캔들 통계 계산 및 이벤트 발생 (KST 기준, 쓰로틀링 적용)
+let statsUpdateTimer = null
+const STATS_UPDATE_INTERVAL = 30 * 1000 // 30초마다 최대 1회 업데이트 (년봉 API 호출 최소화)
+
+function emitCandleStatsThrottled() {
+  // 1초봉일 때는 통계 업데이트 하지 않음 (API 호출 방지)
+  if (props.timeframe === '1s') return
+  
+  // 이미 타이머가 있으면 무시
+  if (statsUpdateTimer) return
+  
+  statsUpdateTimer = setTimeout(() => {
+    statsUpdateTimer = null
+    emitCandleStats()
+  }, STATS_UPDATE_INTERVAL)
+}
+
 async function emitCandleStats() {
   const now = new Date()
   const nowKst = toKstDate(now.getTime())
@@ -902,8 +919,10 @@ async function loadCandles() {
       }
     }
     
-    // 초기 로드 후 캔들 통계 업데이트 (일봉 데이터 기준)
-    emitCandleStats()
+    // 초기 로드 후 캔들 통계 업데이트 (일봉 데이터 기준, 1초봉 제외)
+    if (props.timeframe !== '1s') {
+      emitCandleStats()
+    }
   } catch (e) {
     if (e?.name !== 'AbortError') console.error('stream error', e)
   }
