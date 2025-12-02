@@ -355,7 +355,7 @@ function applyTick(tsMs, price, volInc) {
     const existingCandle = existingData.find(c => c.time === bSec)
     
     if (existingCandle) {
-      // 기존 캔들 업데이트
+      // 기존 캔들만 업데이트 (서버에서 온 캔들만)
       const updatedBar = {
         time: bSec,
         open: existingCandle.open,
@@ -363,7 +363,12 @@ function applyTick(tsMs, price, volInc) {
         low: Math.min(existingCandle.low, price),
         close: price
       }
-      candle.update(updatedBar)
+      
+      // wick 색상이 제대로 업데이트되도록 캔들을 다시 설정
+      // lightweight-charts는 update만으로는 wick 색상이 갱신되지 않을 수 있음
+      const allData = candle?.data?.() ?? []
+      const updatedData = allData.map(c => c.time === bSec ? updatedBar : c)
+      candle.setData(updatedData)
       
       // 거래량 업데이트
       const existingVol = vol?.data?.() ?? []
@@ -371,35 +376,79 @@ function applyTick(tsMs, price, volInc) {
       const newVol = (existingVolData?.value ?? 0) + (Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0)
       const color = price >= existingCandle.open ? '#D64545' : '#4575D6'
       vol.update({ time: bSec, value: newVol, color })
-    } else {
-      // 새 캔들 생성 (현재 기간의 첫 틱)
-      const newBar = { time: bSec, open: price, high: price, low: price, close: price }
-      candle.update(newBar)
-      vol.update({ time: bSec, value: Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0, color: '#D64545' })
       
-      // 현재 상태 업데이트
-      curTimeSec = bSec
-      curBar = newBar
-      curVol = Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0
+      // 캔들 통계 업데이트
+      emitCandleStats()
     }
+    // 기존 캔들이 없으면 새로 생성하지 않음 (서버에서 캔들이 올 때까지 대기)
     return
   }
   
-  // 일반 시간 기반 차트 (기존 로직)
-  if (curTimeSec === null || curTimeSec !== bSec) {
+  // 일반 시간 기반 차트 (1분, 1초 등): 실시간 캔들 생성/업데이트
+  const allData = candle?.data?.() ?? []
+  const existingCandle = allData.find(c => c.time === bSec)
+  
+  if (existingCandle) {
+    // 기존 캔들 업데이트
+    const updatedBar = {
+      time: bSec,
+      open: existingCandle.open,
+      high: Math.max(existingCandle.high, price),
+      low: Math.min(existingCandle.low, price),
+      close: price
+    }
+    
+    // wick 색상이 제대로 업데이트되도록 캔들을 다시 설정
+    const updatedData = allData.map(c => c.time === bSec ? updatedBar : c)
+    candle.setData(updatedData)
+    
+    // 거래량 업데이트
+    const existingVol = vol?.data?.() ?? []
+    const existingVolData = existingVol.find(v => v.time === bSec)
+    const newVol = (existingVolData?.value ?? 0) + (Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0)
+    const color = price >= existingCandle.open ? '#D64545' : '#4575D6'
+    vol.update({ time: bSec, value: newVol, color })
+    
+    // 현재 상태 업데이트
     curTimeSec = bSec
-    curVol = 0
-    curBar = { time: bSec, open: price, high: price, low: price, close: price }
-    candle.update(curBar)
-    vol.update({ time: bSec, value: 0 })
+    curBar = updatedBar
+    curVol = newVol
+    
+    // 캔들 통계 업데이트
+    emitCandleStats()
+  } else {
+    // 새 캔들 생성 (일반 시간 기반 차트는 실시간으로 생성)
+    if (curTimeSec === null || curTimeSec !== bSec) {
+      curTimeSec = bSec
+      curVol = 0
+      curBar = { time: bSec, open: price, high: price, low: price, close: price }
+    }
+    curBar.close = price
+    curBar.high = Math.max(curBar.high, price)
+    curBar.low  = Math.min(curBar.low,  price)
+    
+    // wick 색상이 제대로 업데이트되도록 캔들을 다시 설정
+    // candle.update()로 추가한 캔들도 포함되도록 다시 가져오기
+    const currentData = candle?.data?.() ?? []
+    const existingInChart = currentData.find(c => c.time === bSec)
+    
+    if (existingInChart) {
+      // 이미 차트에 있으면 업데이트
+      const updatedData = currentData.map(c => c.time === bSec ? curBar : c)
+      candle.setData(updatedData)
+    } else {
+      // 차트에 없으면 추가
+      const newData = [...currentData, curBar].sort((a, b) => a.time - b.time)
+      candle.setData(newData)
+    }
+    
+    const add = Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0
+    curVol += add
+    updateVolumeForCurrentBucket()
+    
+    // 캔들 통계 업데이트
+    emitCandleStats()
   }
-  curBar.close = price
-  curBar.high = Math.max(curBar.high, price)
-  curBar.low  = Math.min(curBar.low,  price)
-  candle.update(curBar)
-  const add = Number.isFinite(volInc) ? Math.max(0, Number(volInc)) : 0
-  curVol += add
-  updateVolumeForCurrentBucket()
 }
 function pushCandle(m) {
   if (m.type !== 'candle') return
@@ -421,7 +470,24 @@ function pushCandle(m) {
   
   const bar = { time: startSec, open:+m.open, high:+m.high, low:+m.low, close:+m.close }
   const volumeNum = Number(m.volume ?? 0)
-  candle.update(bar)
+  
+  // 캘린더 기반 차트에서는 setData로 업데이트하여 applyTick에서 찾을 수 있도록 함
+  if (isCalendarTimeframe(props.timeframe)) {
+    const allData = candle?.data?.() ?? []
+    const existingIndex = allData.findIndex(c => c.time === startSec)
+    if (existingIndex >= 0) {
+      // 기존 캔들 업데이트
+      const updatedData = allData.map((c, i) => i === existingIndex ? bar : c)
+      candle.setData(updatedData)
+    } else {
+      // 새 캔들 추가 (서버에서 온 캔들)
+      const newData = [...allData, bar].sort((a, b) => a.time - b.time)
+      candle.setData(newData)
+    }
+  } else {
+    candle.update(bar)
+  }
+  
   curTimeSec = startSec
   curBar = bar
   curVol = volumeNum
@@ -439,7 +505,21 @@ function pushCandle(m) {
     curTimeSec = Math.floor(normTsMs(m.windowEnd ?? (startMs + tfMs)) / 1000)
     curBar = { time: curTimeSec, open: bar.close, high: bar.close, low: bar.close, close: bar.close }
     curVol = 0
-    candle.update(curBar)
+    
+    // 캘린더 기반 차트에서는 setData로 업데이트
+    if (isCalendarTimeframe(props.timeframe)) {
+      const allData = candle?.data?.() ?? []
+      const existingIndex = allData.findIndex(c => c.time === curTimeSec)
+      if (existingIndex >= 0) {
+        const updatedData = allData.map((c, i) => i === existingIndex ? curBar : c)
+        candle.setData(updatedData)
+      } else {
+        const newData = [...allData, curBar].sort((a, b) => a.time - b.time)
+        candle.setData(newData)
+      }
+    } else {
+      candle.update(curBar)
+    }
     vol.update({ time: curTimeSec, value: 0 })
   }
 }
@@ -571,22 +651,109 @@ function makeTimeFormatter() {
   }
 }
 
-// 캔들 통계 계산 및 이벤트 발생
-function emitCandleStats() {
-  const data = candle?.data?.() ?? []
-  if (!data.length) return
+// 일봉 데이터를 별도로 조회하여 통계 계산
+let dailyCandleCache = null
+let dailyCandleCacheTime = 0
+// 년봉 데이터를 별도로 조회하여 통계 계산
+let yearlyCandleCache = null
+let yearlyCandleCacheTime = 0
+const CACHE_DURATION = 60 * 1000 // 1분 캐시
+
+async function loadDailyCandlesForStats() {
+  const now = Date.now()
+  // 캐시가 있고 1분 이내면 재사용
+  if (dailyCandleCache && (now - dailyCandleCacheTime) < CACHE_DURATION) {
+    return dailyCandleCache
+  }
   
+  try {
+    const nowDate = new Date()
+    const toDate = nowDate.toISOString().slice(0, 10)
+    
+    // 일봉 데이터 조회 (최근 데이터만)
+    const resp = await fetchPageNdjson(props.symbol, 'D', toDate, 30, { 
+      includePartial: true, 
+      signal: abortCtrl?.signal 
+    })
+    
+    const dailyCandles = []
+    for await (const c of ndjsonStream(resp)) {
+      const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
+      if (!Number.isFinite(tSec)) continue
+      dailyCandles.push({ 
+        time: tSec, 
+        open: +c.open, 
+        high: +c.high, 
+        low: +c.low, 
+        close: +c.close, 
+        volume: +(c.volume ?? 0) 
+      })
+    }
+    
+    dailyCandleCache = dailyCandles
+    dailyCandleCacheTime = now
+    return dailyCandles
+  } catch (e) {
+    if (e?.name !== 'AbortError') console.error('일봉 데이터 조회 실패:', e)
+    return dailyCandleCache || []
+  }
+}
+
+async function loadYearlyCandlesForStats() {
+  const now = Date.now()
+  // 캐시가 있고 1분 이내면 재사용
+  if (yearlyCandleCache && (now - yearlyCandleCacheTime) < CACHE_DURATION) {
+    return yearlyCandleCache
+  }
+  
+  try {
+    const nowDate = new Date()
+    const toDate = nowDate.toISOString().slice(0, 10)
+    
+    // 년봉 데이터 조회 (최근 50년)
+    const resp = await fetchPageNdjson(props.symbol, 'Y', toDate, 50, { 
+      includePartial: true, 
+      signal: abortCtrl?.signal 
+    })
+    
+    const yearlyCandles = []
+    for await (const c of ndjsonStream(resp)) {
+      const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
+      if (!Number.isFinite(tSec)) continue
+      yearlyCandles.push({ 
+        time: tSec, 
+        open: +c.open, 
+        high: +c.high, 
+        low: +c.low, 
+        close: +c.close, 
+        volume: +(c.volume ?? 0) 
+      })
+    }
+    
+    yearlyCandleCache = yearlyCandles
+    yearlyCandleCacheTime = now
+    return yearlyCandles
+  } catch (e) {
+    if (e?.name !== 'AbortError') console.error('년봉 데이터 조회 실패:', e)
+    return yearlyCandleCache || []
+  }
+}
+
+// 캔들 통계 계산 및 이벤트 발생 (KST 기준)
+async function emitCandleStats() {
   const now = new Date()
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const thisYear = now.getFullYear()
+  const nowKst = toKstDate(now.getTime())
+  const todayKst = new Date(nowKst.getFullYear(), nowKst.getMonth(), nowKst.getDate())
+  const thisYearKst = nowKst.getFullYear()
   
   let dailyLow = null, dailyHigh = null
   let yearlyLow = null, yearlyHigh = null
   
-  // 일간 통계 (오늘 캔들들)
-  const todayCandles = data.filter(c => {
-    const candleDate = new Date(c.time * 1000)
-    return candleDate >= today
+  // 일간 통계: 일봉 데이터 기준
+  const dailyCandles = await loadDailyCandlesForStats()
+  const todayCandles = dailyCandles.filter(c => {
+    const candleKst = toKstDate(c.time * 1000)
+    return candleKst >= todayKst
   })
   
   if (todayCandles.length > 0) {
@@ -594,15 +761,16 @@ function emitCandleStats() {
     dailyHigh = Math.max(...todayCandles.map(c => c.high))
   }
   
-  // 연간 통계 (올해 캔들들)
-  const yearCandles = data.filter(c => {
-    const candleDate = new Date(c.time * 1000)
-    return candleDate.getFullYear() === thisYear
+  // 연간 통계: 년봉 데이터 기준
+  const yearlyCandles = await loadYearlyCandlesForStats()
+  const thisYearCandles = yearlyCandles.filter(c => {
+    const candleKst = toKstDate(c.time * 1000)
+    return candleKst.getFullYear() === thisYearKst
   })
   
-  if (yearCandles.length > 0) {
-    yearlyLow = Math.min(...yearCandles.map(c => c.low))
-    yearlyHigh = Math.max(...yearCandles.map(c => c.high))
+  if (thisYearCandles.length > 0) {
+    yearlyLow = Math.min(...thisYearCandles.map(c => c.low))
+    yearlyHigh = Math.max(...thisYearCandles.map(c => c.high))
   }
   
   // 부모로 이벤트 전달
@@ -675,53 +843,24 @@ async function loadCandles() {
     const seed = restorePending()
     const buf = []
     
-    // 1초봉의 경우 localStorage에서 캔들 데이터 로드
-    if (props.timeframe === '1s') {
-      const storedCandles = getStoredCandles()
-      
-      // 저장된 캔들들을 차트 데이터로 변환
-      for (const stored of storedCandles) {
-        if (stored.bar && typeof stored.time === 'number') {
-          buf.push({
-            time: stored.time,
-            open: stored.bar.open,
-            high: stored.bar.high,
-            low: stored.bar.low,
-            close: stored.bar.close,
-            volume: stored.vol || 0
-          })
-        }
-      }
-      
-      // 저장된 데이터가 부족하면 서버에서 추가 로드
-      if (storedCandles.length < 60) {
-        const now = new Date()
-        const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), 
-          now.toISOString().slice(0, 10), 120, { includePartial: true, signal: abortCtrl.signal })
-        
-        for await (const c of ndjsonStream(resp)) {
-          const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
-          if (!Number.isFinite(tSec)) continue
-          buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
-        }
-      }
-    } else {
-      // 다른 차트는 fetchPageNdjson 사용
-      const wantPartial = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y')
-      const now = new Date()
-      
-      // 최신 데이터를 보기 위해 현재 날짜를 toDate로 설정
-      // 백엔드의 defaultFromDateFor가 toDate로부터 과거 범위를 자동 계산함
-      const toDate = now.toISOString().slice(0, 10)
-      
-      const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), 
-        toDate, 200, { includePartial: wantPartial, signal: abortCtrl.signal })
-      
-      for await (const c of ndjsonStream(resp)) {
-        const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
-        if (!Number.isFinite(tSec)) continue
-        buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
-      }
+    // 모든 차트는 fetchPageNdjson 사용
+    const wantPartial = (props.timeframe === 'D' || props.timeframe === 'M' || props.timeframe === 'Y' || props.timeframe === '1s')
+    const now = new Date()
+    
+    // 최신 데이터를 보기 위해 현재 날짜를 toDate로 설정
+    // 백엔드의 defaultFromDateFor가 toDate로부터 과거 범위를 자동 계산함
+    const toDate = now.toISOString().slice(0, 10)
+    
+    // 1초봉은 더 많은 데이터를 요청 (최근 1일치)
+    const count = props.timeframe === '1s' ? 2000 : 200
+    
+    const resp = await fetchPageNdjson(props.symbol, canonTf(props.timeframe), 
+      toDate, count, { includePartial: wantPartial, signal: abortCtrl.signal })
+    
+    for await (const c of ndjsonStream(resp)) {
+      const tSec = Math.floor(Number(c.windowStart ?? c.ts ?? c.time) / 1000)
+      if (!Number.isFinite(tSec)) continue
+      buf.push({ time:tSec, open:+c.open, high:+c.high, low:+c.low, close:+c.close, volume:+(c.volume ?? 0) })
     }
 
     buf.sort((a,b)=>a.time-b.time)
@@ -763,7 +902,7 @@ async function loadCandles() {
       }
     }
     
-    // 초기 로드 후 캔들 통계 업데이트
+    // 초기 로드 후 캔들 통계 업데이트 (일봉 데이터 기준)
     emitCandleStats()
   } catch (e) {
     if (e?.name !== 'AbortError') console.error('stream error', e)
@@ -894,7 +1033,7 @@ onMounted(() => {
       wickUpColor:'#D64545', 
       wickDownColor:'#4575D6',
       priceFormat:{ type:'price', precision:0, minMove:1 },
-      lastValueVisible: false,
+      lastValueVisible: true,
       priceLineVisible: false
     }, 0)
   vol = chart.addSeries(HistogramSeries, { priceFormat:{ type:'volume' } }, 1)
@@ -930,6 +1069,11 @@ watch(() => props.timeframe, (tf) => {
   if (!isOneSecondTimeframe()) {
     clearPending()
   }
+  // 일봉/년봉 캐시 초기화 (차트 단위 변경 시)
+  dailyCandleCache = null
+  dailyCandleCacheTime = 0
+  yearlyCandleCache = null
+  yearlyCandleCacheTime = 0
   chart?.applyOptions?.({
     timeScale: { secondsVisible: tfMs < 60_000, tickMarkFormatter: makeTickFormatter() },
     localization: { locale:'ko-KR', dateFormat:'MM월 dd일', timeFormatter: makeTimeFormatter() },
@@ -944,6 +1088,11 @@ watch(() => props.symbol, () => {
   if (!isOneSecondTimeframe()) {
     clearPending()
   }
+  // 일봉/년봉 캐시 초기화 (심볼 변경 시)
+  dailyCandleCache = null
+  dailyCandleCacheTime = 0
+  yearlyCandleCache = null
+  yearlyCandleCacheTime = 0
   loadCandles()
 })
 
