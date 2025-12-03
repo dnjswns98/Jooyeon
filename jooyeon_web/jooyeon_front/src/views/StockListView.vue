@@ -54,9 +54,7 @@
                   </div>
                 </td>
                 <td class="align-right">
-                  <div v-if="stock.price !== null" :class="stock.changePercent < 0
-                  ? 'text-negative'
-                  : 'text-positive'">
+                  <div v-if="stock.price !== null" :class="getChangeClass(stock)">
                     <div>{{ stock.changePercent }}%</div>
                     <div class="text-sm">{{ Number(stock.change).toLocaleString() }}</div>
                   </div>
@@ -177,6 +175,26 @@ function makeIconUrl(code, size = 64) {
   if (!code) return "";
   const inner = `https://static.toss.im/png-icons/securities/icn-sec-fill-${code}.png`;
   return `https://thumb.tossinvest.com/image/resized/${size}x0/${encodeURIComponent(inner)}`;
+}
+
+// 등락률과 등락금액이 모두 0인 경우 회색으로 표시
+function getChangeClass(stock) {
+  // 등락률을 숫자로 변환 (문자열 "0.00%" 또는 숫자 0 모두 처리)
+  const changePercentNum = typeof stock.changePercent === 'string' 
+    ? parseFloat(stock.changePercent.replace('%', '')) 
+    : Number(stock.changePercent);
+  const changeNum = Number(stock.change);
+  
+  // 등락률이 0.00%이고 등락금액이 0인 경우 회색
+  if (changePercentNum === 0 && changeNum === 0) {
+    return 'text-neutral';
+  }
+  // 등락률이 음수인 경우 파란색
+  if (changePercentNum < 0) {
+    return 'text-negative';
+  }
+  // 등락률이 양수인 경우 빨간색
+  return 'text-positive';
 }
 
 </script>
@@ -359,6 +377,11 @@ function makeIconUrl(code, size = 64) {
 
 .text-negative {
   color: #2563eb;
+  font-weight: 600;
+}
+
+.text-neutral {
+  color: #787878;
   font-weight: 600;
 }
 
