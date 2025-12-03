@@ -369,7 +369,7 @@ jooyeon_ai/
 ### 주식
 
 **주식 목록**   
-![hospital_alarm](./image/hospital_alarm.gif)
+![stock_list](./image/stock_list.gif)
 
 **주식 상세**  
 ![stock_detail](./image/stock_detail.gif)
