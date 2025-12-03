@@ -294,18 +294,13 @@ jooyeon_ai/
 
 | **박상준**<br/>(Infra) | **이창환**<br/>(Backend) | **박원준**<br/>(Backend) | **김채일**<br/>(Infra) | **이경재**<br/>(Frontend) | **송하윤**<br/>(AI) |
 |:----------:|:----------:|:----------:|:----------:|:----------:|:----------:|
-| **Infra**<br/>AWS EC2<br/>Docker<br/>Nginx<br/>SSL<br/> | **Backend**<br/>Spring Boot<br/>Apache Kafka<br/>Apache Flink<br/>Apache Hadoop<br/>실시간 데이터 파이프라인 설계 | **Backend**<br/>Spring Boot<br/>Spring Data JPA<br/>MySQL<br/>SSE<br/>Spring Security<br/>JWT<br/>Spring Kafka<br/>턴제 게임 | **Infra**<br/>AWS EC2<br/>Docker<br/>Nginx<br/>SSL<br/>Prometheus<br/>Grafana<br/>Jenkins<br/>DART API 연결<br/> | **Frontend**<br/>React 18<br/>TailwindCSS<br/>WebRTC<br/>OpenVidu<br/>사용자 UI/UX<br/>컴포넌트 설계 | **AI**<br/>Docker<br/>Python<br/>Langchain<br/>AI 모델 설계<br/>주식 뉴스 |
+| **Infra**<br/>AWS EC2<br/>Docker<br/>Nginx<br/>SSL<br/> | **Backend**<br/>Spring Boot<br/>Apache Kafka<br/>Apache Flink<br/>Apache Hadoop<br/>실시간 데이터 파이프라인 설계 및 실시간 차트 구현현 | **Backend**<br/>Spring Boot<br/>Spring Data JPA<br/>MySQL<br/>SSE<br/>Spring Security<br/>JWT<br/>Spring Kafka<br/>턴제 게임 | **Infra**<br/>AWS EC2<br/>Docker<br/>Nginx<br/>SSL<br/>Prometheus<br/>Grafana<br/>Jenkins<br/>DART API 연결<br/> | **Frontend**<br/>React 18<br/>TailwindCSS<br/>WebRTC<br/>OpenVidu<br/>사용자 UI/UX<br/>컴포넌트 설계 | **AI**<br/>Docker<br/>Python<br/>Langchain<br/>AI 모델 설계<br/>주식 뉴스 |
 
 
 ---
 ## 📊 ERD Diagram
 
 ![img.png](./image/erd.png)
-
----
-## 📋 Porting Manual
-
-[Porting Manual](./exec/Porting_Manual.pdf)
 
 ---
 
@@ -374,9 +369,6 @@ jooyeon_ai/
 **주식 상세**  
 ![stock_detail](./image/stock_detail.gif)
 
-**주식 뉴스**  
-![hospital_calling](./image/hospital_calling.gif)
-
 **주식 공시지표**  
 ![stock](./image/stock.png)
 
@@ -384,9 +376,3 @@ jooyeon_ai/
 
 **메인 화면**  
 ![game_main](./image/game.png)
-
-**다음 턴 시작시 뉴스 제공 화면**   
-![ambulance_input](./image/ambulance_input.gif)
-
-**뉴스 상세 화면**    
-![ambulance_webrtc](./image/ambulance_webrtc.gif)
